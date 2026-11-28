@@ -29,5 +29,17 @@ public class KbDocumentChunk {
 
     private Integer charCount;
 
+    /** 主知识点（契约 7.3）：一个切片只能有一个主知识点 */
+    private Long knowledgePointId;
+
+    private Integer pageNo;
+
+    private String chapter;
+
+    private String heading;
+
+    /** DEFINITION / THEOREM / EXAMPLE / EXERCISE / OTHER */
+    private String contentType;
+
     private LocalDateTime createTime;
 }

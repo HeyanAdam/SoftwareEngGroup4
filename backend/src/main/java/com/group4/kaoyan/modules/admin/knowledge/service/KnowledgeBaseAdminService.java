@@ -1,0 +1,186 @@
+package com.group4.kaoyan.modules.admin.knowledge.service;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.group4.kaoyan.common.BizException;
+import com.group4.kaoyan.common.R;
+import com.group4.kaoyan.modules.admin.knowledge.dto.VoSupport;
+import com.group4.kaoyan.modules.knowledge.KnowledgeConstants;
+import com.group4.kaoyan.modules.knowledge.entity.KbDocument;
+import com.group4.kaoyan.modules.knowledge.entity.KbKnowledgeBase;
+import com.group4.kaoyan.modules.knowledge.entity.KnowledgePoint;
+import com.group4.kaoyan.modules.knowledge.mapper.DocumentMapper;
+import com.group4.kaoyan.modules.knowledge.mapper.KbMapper;
+import com.group4.kaoyan.modules.knowledge.mapper.KnowledgePointMapper;
+import com.group4.kaoyan.modules.knowledge.service.KnowledgeService;
+import com.group4.kaoyan.modules.knowledge.service.RetrievalService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 知识库管理端服务（契约 11.1、11.6）。
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class KnowledgeBaseAdminService {
+
+    private final KbMapper kbMapper;
+    private final DocumentMapper documentMapper;
+    private final KnowledgePointMapper knowledgePointMapper;
+    private final KnowledgeService knowledgeService;
+    private final RetrievalService retrievalService;
+
+    public record KbVO(Long id, String name, String subject, String description, Integer visibility,
+                       String publishStatus, Integer docCount, Integer status,
+                       String createTime, String updateTime) {
+    }
+
+    public record CreateReq(String name, String subject, String description, Integer visibility) {
+    }
+
+    public record UpdateReq(String name, String subject, String description, Integer visibility,
+                            String publishStatus) {
+    }
+
+    public record RetrievalTestReq(String query, Integer topK, String subject,
+                                   List<Long> knowledgePointIds) {
+    }
+
+    public record RetrievalItem(Long knowledgePointId, String knowledgePointName, Long documentId,
+                                String documentName, Long chunkId, Integer pageNo, Float score,
+                                String snippet) {
+    }
+
+    public record RetrievalTestResp(List<RetrievalItem> items) {
+    }
+
+    public record RebuildResp(int documentCount) {
+    }
+
+    // ---------- 知识库 ----------
+
+    public R.PageData<KbVO> list(long pageNum, long pageSize) {
+        IPage<KbKnowledgeBase> p = kbMapper.selectPage(
+                new Page<>(Math.max(1, pageNum), Math.max(1, Math.min(200, pageSize))),
+                Wrappers.<KbKnowledgeBase>lambdaQuery().orderByDesc(KbKnowledgeBase::getId));
+        return R.PageData.of(p.getTotal(), p.getRecords().stream().map(this::toVo).toList(),
+                p.getCurrent(), p.getSize());
+    }
+
+    public KbVO get(Long kbId) {
+        return toVo(requireKb(kbId));
+    }
+
+    public KbVO create(CreateReq req) {
+        if (req == null) {
+            throw new BizException("请求体不能为空");
+        }
+        if (req.name() == null || req.name().isBlank()) {
+            throw new BizException("知识库名称不能为空");
+        }
+        String subject = req.subject() == null || req.subject().isBlank() ? null : req.subject().trim();
+        if (subject != null && !KnowledgeConstants.SUBJECT_MATH1.equals(subject)) {
+            throw new BizException("不支持的科目：" + subject);
+        }
+        KbKnowledgeBase kb = knowledgeService.create(req.name(), subject, req.description(),
+                req.visibility());
+        return toVo(kb);
+    }
+
+    public KbVO update(Long kbId, UpdateReq req) {
+        if (req == null) {
+            throw new BizException("请求体不能为空");
+        }
+        String subject = req.subject();
+        if (subject != null && subject.isBlank()) {
+            subject = null;
+        }
+        if (subject != null && !KnowledgeConstants.SUBJECT_MATH1.equals(subject.trim())) {
+            throw new BizException("不支持的科目：" + subject);
+        }
+        KbKnowledgeBase kb = knowledgeService.update(kbId, req.name(), subject, req.description(),
+                req.visibility(), req.publishStatus());
+        return toVo(kb);
+    }
+
+    public void delete(Long kbId) {
+        knowledgeService.deleteKnowledgeBase(kbId);
+    }
+
+    // ---------- 重建与检索测试 ----------
+
+    public RebuildResp rebuildVectors(Long kbId) {
+        int count = knowledgeService.reindexKnowledgeBase(kbId);
+        return new RebuildResp(count);
+    }
+
+    /**
+     * 后台检索测试：与真实答疑共用检索核心，但允许指定科目与知识点。
+     * 命中范围是“处理完成（READY）”的切片，包含尚未发布的草稿文档，
+     * 这样运营可以先验证命中效果再执行发布；学生答疑仍只认 PUBLISHED。
+     */
+    public RetrievalTestResp retrievalTest(Long kbId, RetrievalTestReq req) {
+        requireKb(kbId);
+        if (req == null || req.query() == null || req.query().isBlank()) {
+            throw new BizException("检索问题不能为空");
+        }
+        int topK = req.topK() == null || req.topK() <= 0 ? 5 : Math.min(req.topK(), 50);
+        List<Long> kpIds = req.knowledgePointIds() == null ? List.of()
+                : req.knowledgePointIds().stream().filter(id -> id != null && id > 0).distinct().toList();
+        RetrievalService.Query q = new RetrievalService.Query(kbId, req.subject(), kpIds, true, topK, null, true);
+        List<RetrievalService.Retrieved> hits = retrievalService.retrieve(q, req.query());
+
+        Map<Long, String> kpNames = kpIds.isEmpty() ? Map.of() : kpIds.stream()
+                .map(knowledgePointMapper::selectById)
+                .filter(java.util.Objects::nonNull)
+                .collect(java.util.stream.Collectors.toMap(KnowledgePoint::getId, KnowledgePoint::getName));
+        Map<Long, String> docNames = new HashMap<>();
+        if (!hits.isEmpty()) {
+            List<Long> docIds = hits.stream().map(RetrievalService.Retrieved::docId).distinct().toList();
+            for (KbDocument d : documentMapper.selectList(Wrappers.<KbDocument>lambdaQuery()
+                    .in(KbDocument::getId, docIds))) {
+                docNames.put(d.getId(), d.getOriginalFilename());
+            }
+        }
+        List<RetrievalItem> items = hits.stream().map(h -> new RetrievalItem(
+                h.knowledgePointId() <= 0 ? null : h.knowledgePointId(),
+                kpNames.get(h.knowledgePointId()),
+                h.docId(),
+                docNames.getOrDefault(h.docId(), h.docName()),
+                h.chunkId(),
+                h.pageNo() > 0 ? h.pageNo() : null,
+                h.score(),
+                snippet(h.content(), 200))).toList();
+        log.info("检索测试 kbId={}，query={}，命中 {} 条", kbId, req.query(), items.size());
+        return new RetrievalTestResp(items);
+    }
+
+    private static String snippet(String content, int max) {
+        if (content == null) {
+            return "";
+        }
+        String flat = content.replaceAll("\\s+", " ").trim();
+        return flat.length() <= max ? flat : flat.substring(0, max) + "…";
+    }
+
+    private KbKnowledgeBase requireKb(Long kbId) {
+        KbKnowledgeBase kb = kbMapper.selectById(kbId);
+        if (kb == null) {
+            throw new BizException(404, "知识库不存在：" + kbId);
+        }
+        return kb;
+    }
+
+    private KbVO toVo(KbKnowledgeBase kb) {
+        return new KbVO(kb.getId(), kb.getName(), kb.getSubject(), kb.getDescription(),
+                kb.getVisibility(), kb.getPublishStatus(), kb.getDocCount(), kb.getStatus(),
+                VoSupport.iso(kb.getCreateTime()), VoSupport.iso(kb.getUpdateTime()));
+    }
+}

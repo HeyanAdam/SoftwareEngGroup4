@@ -11,6 +11,7 @@ import io.milvus.param.R;
 import io.milvus.param.collection.CollectionSchemaParam;
 import io.milvus.param.collection.CreateCollectionParam;
 import io.milvus.param.collection.DescribeCollectionParam;
+import io.milvus.param.collection.DropCollectionParam;
 import io.milvus.param.collection.FieldType;
 import io.milvus.param.collection.FlushParam;
 import io.milvus.param.collection.LoadCollectionParam;
@@ -28,10 +29,22 @@ import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.stereotype.Component;
 
+/**
+ * Milvus 向量库实现（数一知识库 v2 Collection）。
+ *
+ * <p>字段：id / vector / chunk_id / doc_id / kb_id / user_id / content / source_filename
+ * / subject / knowledge_point_id / page_no / chapter / content_type。</p>
+ *
+ * <p>升级策略：启动时校验 collection 是否含 v2 元数据字段；若为旧版（只有 v1 字段），
+ * 直接删除重建并提示重灌向量——向量数据可由 MySQL 切片完整重建，不做原地 schema 迁移。</p>
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class MilvusVectorStore implements VectorStore, InitializingBean, DisposableBean {
+
+    private static final List<String> V2_FIELDS = List.of(
+            "subject", "knowledge_point_id", "page_no", "chapter", "content_type");
 
     private final AiProperties props;
     private MilvusServiceClient client;
@@ -61,11 +74,24 @@ public class MilvusVectorStore implements VectorStore, InitializingBean, Disposa
 
     @Override
     public void ensureCollection() {
-        AiProperties.Milvus cfg = props.getMilvus();
-        if (exists(cfg.getCollection())) {
-            load(cfg.getCollection());
+        if (client == null) {
             return;
         }
+        String collection = props.getMilvus().getCollection();
+        if (exists(collection)) {
+            if (hasV2Fields(collection)) {
+                load(collection);
+                return;
+            }
+            log.warn("collection {} 缺少 v2 元数据字段，向量可由切片重建，执行删除后重建", collection);
+            client.dropCollection(DropCollectionParam.newBuilder()
+                    .withCollectionName(collection).build());
+        }
+        create(collection);
+    }
+
+    private void create(String collection) {
+        AiProperties.Milvus cfg = props.getMilvus();
         CollectionSchemaParam schema = CollectionSchemaParam.newBuilder()
                 .addFieldType(field("id", DataType.Int64, true))
                 .addFieldType(FieldType.newBuilder().withName("vector")
@@ -78,44 +104,77 @@ public class MilvusVectorStore implements VectorStore, InitializingBean, Disposa
                         .withDataType(DataType.VarChar).withMaxLength(4096).build())
                 .addFieldType(FieldType.newBuilder().withName("source_filename")
                         .withDataType(DataType.VarChar).withMaxLength(512).build())
+                .addFieldType(FieldType.newBuilder().withName("subject")
+                        .withDataType(DataType.VarChar).withMaxLength(64).build())
+                .addFieldType(field("knowledge_point_id", DataType.Int64, false))
+                .addFieldType(field("page_no", DataType.Int64, false))
+                .addFieldType(FieldType.newBuilder().withName("chapter")
+                        .withDataType(DataType.VarChar).withMaxLength(255).build())
+                .addFieldType(FieldType.newBuilder().withName("content_type")
+                        .withDataType(DataType.VarChar).withMaxLength(32).build())
                 .build();
         client.createCollection(CreateCollectionParam.newBuilder()
-                .withCollectionName(cfg.getCollection())
+                .withCollectionName(collection)
                 .withSchema(schema)
                 .withShardsNum(1)
                 .build());
         client.createIndex(CreateIndexParam.newBuilder()
-                .withCollectionName(cfg.getCollection())
+                .withCollectionName(collection)
                 .withFieldName("vector")
                 .withIndexType(IndexType.HNSW)
                 .withMetricType(MetricType.COSINE)
                 .withExtraParam("{\"M\":16,\"efConstruction\":200}")
                 .build());
-        load(cfg.getCollection());
-        log.info("已创建 Milvus collection {}（维度 {}）", cfg.getCollection(), cfg.getDimension());
+        load(collection);
+        log.info("已创建 Milvus collection {}（维度 {}，v2 元数据字段齐全）",
+                collection, cfg.getDimension());
     }
 
     private FieldType field(String name, DataType type, boolean pk) {
         return FieldType.newBuilder().withName(name).withDataType(type).withPrimaryKey(pk).build();
     }
 
+    private DescribeCollectionResponse describe(String collection) {
+        R<DescribeCollectionResponse> resp = client.describeCollection(
+                DescribeCollectionParam.newBuilder().withCollectionName(collection).build());
+        return resp == null ? null : resp.getData();
+    }
+
     private boolean exists(String collection) {
         try {
-            R<DescribeCollectionResponse> resp = client.describeCollection(
-                    DescribeCollectionParam.newBuilder().withCollectionName(collection).build());
-            return resp.getData() != null && resp.getData().getSchema() != null;
+            DescribeCollectionResponse data = describe(collection);
+            return data != null && data.getSchema() != null;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean hasV2Fields(String collection) {
+        try {
+            DescribeCollectionResponse data = describe(collection);
+            if (data == null || data.getSchema() == null) {
+                return false;
+            }
+            List<String> names = new ArrayList<>();
+            data.getSchema().getFieldsList().forEach(f -> names.add(f.getName()));
+            return names.containsAll(V2_FIELDS);
         } catch (Exception e) {
             return false;
         }
     }
 
     private void load(String collection) {
-        client.loadCollection(LoadCollectionParam.newBuilder().withCollectionName(collection).build());
+        try {
+            client.loadCollection(LoadCollectionParam.newBuilder()
+                    .withCollectionName(collection).build());
+        } catch (Exception e) {
+            log.warn("Milvus load collection 失败：{}", e.getMessage());
+        }
     }
 
     @Override
     public void upsert(List<VectorRecord> records) {
-        if (records == null || records.isEmpty()) {
+        if (records == null || records.isEmpty() || client == null) {
             return;
         }
         String collection = props.getMilvus().getCollection();
@@ -127,6 +186,11 @@ public class MilvusVectorStore implements VectorStore, InitializingBean, Disposa
         List<Long> userIds = new ArrayList<>();
         List<String> contents = new ArrayList<>();
         List<String> filenames = new ArrayList<>();
+        List<String> subjects = new ArrayList<>();
+        List<Long> kpIds = new ArrayList<>();
+        List<Long> pageNos = new ArrayList<>();
+        List<String> chapters = new ArrayList<>();
+        List<String> contentTypes = new ArrayList<>();
 
         for (VectorRecord r : records) {
             ids.add(r.id());
@@ -137,6 +201,11 @@ public class MilvusVectorStore implements VectorStore, InitializingBean, Disposa
             userIds.add(r.userId());
             contents.add(truncate(r.content(), 4000));
             filenames.add(truncate(r.sourceFilename(), 500));
+            subjects.add(truncate(r.subject(), 60));
+            kpIds.add(r.knowledgePointId());
+            pageNos.add((long) r.pageNo());
+            chapters.add(truncate(r.chapter(), 250));
+            contentTypes.add(truncate(r.contentType(), 30));
         }
 
         List<InsertParam.Field> fields = new ArrayList<>();
@@ -148,6 +217,11 @@ public class MilvusVectorStore implements VectorStore, InitializingBean, Disposa
         fields.add(new InsertParam.Field("user_id", userIds));
         fields.add(new InsertParam.Field("content", contents));
         fields.add(new InsertParam.Field("source_filename", filenames));
+        fields.add(new InsertParam.Field("subject", subjects));
+        fields.add(new InsertParam.Field("knowledge_point_id", kpIds));
+        fields.add(new InsertParam.Field("page_no", pageNos));
+        fields.add(new InsertParam.Field("chapter", chapters));
+        fields.add(new InsertParam.Field("content_type", contentTypes));
 
         client.insert(InsertParam.newBuilder()
                 .withCollectionName(collection)
@@ -164,22 +238,25 @@ public class MilvusVectorStore implements VectorStore, InitializingBean, Disposa
             return List.of();
         }
         try {
-            SearchParam param = SearchParam.newBuilder()
+            SearchParam.Builder builder = SearchParam.newBuilder()
                     .withCollectionName(props.getMilvus().getCollection())
                     .withMetricType(MetricType.COSINE)
-                    .withOutFields(Arrays.asList("chunk_id", "doc_id", "kb_id", "content", "source_filename"))
+                    .withOutFields(Arrays.asList("chunk_id", "doc_id", "kb_id", "content",
+                            "source_filename", "subject", "knowledge_point_id", "page_no",
+                            "chapter", "content_type"))
                     .withTopK(topK)
                     .withVectors(List.of(toList(query)))
-                    .withVectorFieldName("vector")
-                    .withExpr(expr)
-                    .build();
-            R<io.milvus.grpc.SearchResults> resp = client.search(param);
-            if (resp.getData() == null) {
+                    .withVectorFieldName("vector");
+            if (expr != null && !expr.isBlank()) {
+                builder.withExpr(expr);
+            }
+            R<io.milvus.grpc.SearchResults> resp = client.search(builder.build());
+            if (resp == null || resp.getData() == null) {
                 return List.of();
             }
             return parseHits(new SearchResultsWrapper(resp.getData().getResults()));
         } catch (Exception e) {
-            log.warn("Milvus 检索失败：{}", e.getMessage());
+            log.warn("Milvus 检索失败（expr={}）：{}", expr, e.getMessage());
             return List.of();
         }
     }
@@ -192,6 +269,11 @@ public class MilvusVectorStore implements VectorStore, InitializingBean, Disposa
         List<?> kbIdCol = wrapper.getFieldData("kb_id", 0);
         List<?> contentCol = wrapper.getFieldData("content", 0);
         List<?> nameCol = wrapper.getFieldData("source_filename", 0);
+        List<?> subjectCol = wrapper.getFieldData("subject", 0);
+        List<?> kpIdCol = wrapper.getFieldData("knowledge_point_id", 0);
+        List<?> pageNoCol = wrapper.getFieldData("page_no", 0);
+        List<?> chapterCol = wrapper.getFieldData("chapter", 0);
+        List<?> contentTypeCol = wrapper.getFieldData("content_type", 0);
         for (int i = 0; i < scores.size(); i++) {
             hits.add(new Hit(
                     toLong(chunkIdCol, i),
@@ -199,7 +281,12 @@ public class MilvusVectorStore implements VectorStore, InitializingBean, Disposa
                     toLong(kbIdCol, i),
                     toStringValue(contentCol, i),
                     toStringValue(nameCol, i),
-                    scores.get(i).getScore()));
+                    scores.get(i).getScore(),
+                    toStringValue(subjectCol, i),
+                    toLong(kpIdCol, i),
+                    (int) toLong(pageNoCol, i),
+                    toStringValue(chapterCol, i),
+                    toStringValue(contentTypeCol, i)));
         }
         return hits;
     }
@@ -212,6 +299,15 @@ public class MilvusVectorStore implements VectorStore, InitializingBean, Disposa
     @Override
     public void deleteByKbId(long kbId) {
         deleteByExpr("kb_id == " + kbId);
+    }
+
+    @Override
+    public void deleteByChunkIds(List<Long> chunkIds) {
+        if (chunkIds == null || chunkIds.isEmpty()) {
+            return;
+        }
+        String ids = chunkIds.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(", "));
+        deleteByExpr("chunk_id in [" + ids + "]");
     }
 
     private void deleteByExpr(String expr) {

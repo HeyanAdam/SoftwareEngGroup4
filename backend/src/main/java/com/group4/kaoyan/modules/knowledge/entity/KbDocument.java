@@ -41,6 +41,24 @@ public class KbDocument {
 
     private String errorMsg;
 
+    /** 科目：数学一（契约 7.2） */
+    private String subject;
+
+    /** SYLLABUS / TEXTBOOK / LECTURE / KNOWLEDGE_CARD / PAST_EXAM / OTHER */
+    private String docType;
+
+    private String sourceName;
+
+    private String sourceUrl;
+
+    /** OFFICIAL / UNIVERSITY / TEAM_REVIEWED / PERSONAL */
+    private String authority;
+
+    private Integer examYear;
+
+    /** DRAFT / PUBLISHED / ARCHIVED：READY 不等于可检索，只有 PUBLISHED 参与学生答疑 */
+    private String publishStatus;
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;
