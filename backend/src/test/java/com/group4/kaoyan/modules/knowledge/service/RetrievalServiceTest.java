@@ -40,6 +40,7 @@ class RetrievalServiceTest {
     private KbMapper kbMapper;
     private DocumentMapper documentMapper;
     private AiProperties props;
+    private SubjectRecognitionService subjectRecognitionService;
     private RetrievalService service;
 
     @BeforeEach
@@ -49,10 +50,12 @@ class RetrievalServiceTest {
         vectorStore = mock(VectorStore.class);
         kbMapper = mock(KbMapper.class);
         documentMapper = mock(DocumentMapper.class);
+        subjectRecognitionService = mock(SubjectRecognitionService.class);
         props = new AiProperties();
         props.getMilvus().setTopK(6);
         props.getMilvus().setScoreThreshold(0.3);
-        service = new RetrievalService(embeddingClient, vectorStore, kbMapper, documentMapper, props);
+        service = new RetrievalService(embeddingClient, vectorStore, kbMapper, documentMapper,
+                props, subjectRecognitionService);
     }
 
     private KbKnowledgeBase kb(Long id, int visibility) {
@@ -182,5 +185,39 @@ class RetrievalServiceTest {
     void blankQueryRejected() {
         assertThrows(BizException.class, () -> service.retrieve(
                 new RetrievalService.Query(1L, null, null, true, 0, null), "  "));
+    }
+
+    @Test
+    @DisplayName("学生答疑链路先做科目识别，识别结果进入 Milvus 过滤")
+    void recognizedSubjectIsApplied() {
+        when(kbMapper.selectById(1L)).thenReturn(kb(1L, 1));
+        when(documentMapper.selectList(any())).thenReturn(List.of(doc(10L, 1L)));
+        when(subjectRecognitionService.recognize("中值定理怎么用")).thenReturn("数学一");
+        when(embeddingClient.embedOne("中值定理怎么用")).thenReturn(new float[]{0.1f});
+
+        service.retrieve(1L, "中值定理怎么用", true);
+
+        org.mockito.ArgumentCaptor<String> expr =
+                org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(vectorStore).search(any(), expr.capture(), anyInt());
+        assertTrue(expr.getValue().startsWith("subject == \"数学一\""),
+                "识别到科目后必须先按科目过滤：" + expr.getValue());
+    }
+
+    @Test
+    @DisplayName("识别不到科目时只按知识库范围收窄，不放开成全库")
+    void unrecognizedSubjectKeepsScope() {
+        when(kbMapper.selectById(1L)).thenReturn(kb(1L, 1));
+        when(documentMapper.selectList(any())).thenReturn(List.of(doc(11L, 1L)));
+        when(subjectRecognitionService.recognize("考研总分多少")).thenReturn(null);
+        when(embeddingClient.embedOne(anyString())).thenReturn(new float[]{0.1f});
+        when(vectorStore.search(any(), anyString(), anyInt())).thenReturn(List.of());
+
+        service.retrieve(1L, "考研总分多少", true);
+
+        org.mockito.ArgumentCaptor<String> expr =
+                org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(vectorStore).search(any(), expr.capture(), anyInt());
+        assertEquals("kb_id in [1] && doc_id in [11]", expr.getValue());
     }
 }

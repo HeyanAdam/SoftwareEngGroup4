@@ -41,6 +41,7 @@ public class RetrievalService {
     private final KbMapper kbMapper;
     private final DocumentMapper documentMapper;
     private final AiProperties props;
+    private final SubjectRecognitionService subjectRecognitionService;
 
     /**
      * 命中片段。前 5 个字段保持原有顺序，聊天模块仍按 {@code docName/docId/chunkId/score/content}
@@ -87,9 +88,22 @@ public class RetrievalService {
 
     /**
      * 显式传入“是否管理员视角”的检索入口：不读取任何线程上下文，HTTP / 后台任务通用。
+     *
+     * <p>学生答疑链路走的正是这个入口（B 文档第 7 步：问题 → 科目识别 → Embedding
+     * → Milvus 检索已发布切片）。科目在这里由 {@link SubjectRecognitionService} 识别，
+     * 识别不到时 {@code subject} 为 {@code null}，检索只按知识库/文档范围收窄，
+     * 不会放宽成无条件全库检索。管理端检索测试要显式指定科目时，
+     * 请改用 {@link #retrieve(Query, String)}，不要走本方法，避免被识别结果覆盖。</p>
      */
     public List<Retrieved> retrieve(Long kbId, String query, boolean adminScope) {
-        return retrieve(new Query(kbId, null, null, adminScope, 0, null), query);
+        String subject = null;
+        try {
+            subject = subjectRecognitionService.recognize(query);
+        } catch (Exception e) {
+            // 科目识别是增强能力，识别失败不能阻断答疑
+            log.warn("科目识别异常，本次不限定科目：{}", e.getMessage());
+        }
+        return retrieve(new Query(kbId, subject, null, adminScope, 0, null), query);
     }
 
     /** 统一检索入口：先按元数据过滤，再按余弦相似度取 TopK，最后过阈值。 */
