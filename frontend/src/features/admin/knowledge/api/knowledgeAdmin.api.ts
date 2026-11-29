@@ -4,8 +4,11 @@
  * 规则：
  * 1. 路径只在这里定义，组件不写 URL；
  * 2. 一律走 /api/v1/admin + 后台 token（sa_admin_token），绝不碰学生端 sa_token；
- * 3. 第一阶段走 Mock（B 的后端管理接口尚未合入集成分支），B 合入后把
- *    KNOWLEDGE_ADMIN_MOCK 改为 false 即切到真实接口，组件与类型无需改动。
+ * 3. 第二阶段已切真实接口（B 的 PR #60 已合入集成分支）：KNOWLEDGE_ADMIN_MOCK = false，
+ *    Mock 保留作 403/500/超时/零命中的场景演示与单测夹具，不再参与线上请求。
+ * 4. 字段口径按后端真实 VO 对齐：reparse 返回 null、rebuild 返回 {documentCount}、
+ *    导入接口收裸文本、ImportResult 为 {created,updated,skipped,errors}、
+ *    知识库/文档/题目列表只支持 page/size（含少量状态参数），其余筛选走本地过滤。
  */
 import { adminDel, adminGet, adminPost, adminPut, adminRequest } from '../../../../shared/api/request'
 import type { ApiResult } from '../../../../shared/types/auth'
@@ -27,13 +30,14 @@ import type {
   QuestionQuery,
   RetrievalTestItem,
   RetrievalTestPayload,
+  RebuildResult,
   UploadDocumentMeta,
   UpdateChunkPayload,
   UpdateDocumentPayload,
 } from '../types'
 
-/** 阶段一开关：true = Mock；B 的 PR 合入集成分支并完成联调后置 false */
-export const KNOWLEDGE_ADMIN_MOCK = true
+/** 阶段开关：true = Mock；已切真实接口，保留开关便于断网演示 */
+export const KNOWLEDGE_ADMIN_MOCK = false
 
 /** 契约 §11 的管理端路径（相对 /api/v1/admin） */
 export const KNOWLEDGE_ADMIN_PATHS = {
@@ -87,6 +91,16 @@ export function normalizePage<T>(
   }
 }
 
+/** 导入结果收敛：后端 ImportResult 只有 created/updated/skipped/errors，缺字段一律当 0 */
+export function normalizeImportResult(data: ImportResult | null | undefined): ImportResult {
+  return {
+    created: data?.created ?? 0,
+    updated: data?.updated ?? 0,
+    skipped: data?.skipped ?? 0,
+    errors: Array.isArray(data?.errors) ? data.errors : [],
+  }
+}
+
 /** 管理端 multipart：request.ts 里的 upload() 走学生 token，这里必须用后台实例 */
 async function adminUpload<T>(
   url: string,
@@ -110,13 +124,9 @@ async function adminUpload<T>(
 
 export function listKnowledgeBases(query: KnowledgeBaseQuery): Promise<PageData<KnowledgeBase>> {
   if (KNOWLEDGE_ADMIN_MOCK) return knowledgeAdminMock.listKnowledgeBases(query)
+  // 后端 KbAdminController.list 只接受 page/size，keyword 由页面本地过滤
   return adminGet<PageData<KnowledgeBase>>(KNOWLEDGE_ADMIN_PATHS.bases, {
-    params: {
-      keyword: query.keyword || undefined,
-      subject: query.subject || undefined,
-      page: query.page_num,
-      size: query.page_size,
-    },
+    params: { page: query.page_num, size: query.page_size },
   }).then((data) => normalizePage(data, query.page_num, query.page_size))
 }
 
@@ -150,16 +160,9 @@ export function listDocuments(
   query: DocumentQuery,
 ): Promise<PageData<KnowledgeDocument>> {
   if (KNOWLEDGE_ADMIN_MOCK) return knowledgeAdminMock.listDocuments(kbId, query)
+  // 后端 DocumentAdminController.list 只接受 page/size，其余筛选项由页面本地过滤
   return adminGet<PageData<KnowledgeDocument>>(KNOWLEDGE_ADMIN_PATHS.documents(kbId), {
-    params: {
-      keyword: query.keyword || undefined,
-      status: query.status || undefined,
-      publish_status: query.publishStatus || undefined,
-      knowledge_point_id: query.knowledgePointId === '' ? undefined : query.knowledgePointId,
-      doc_type: query.docType || undefined,
-      page: query.page_num,
-      size: query.page_size,
-    },
+    params: { page: query.page_num, size: query.page_size },
   }).then((data) => normalizePage(data, query.page_num, query.page_size))
 }
 
@@ -213,9 +216,10 @@ export function updateDocumentKnowledgePoints(
   })
 }
 
-export function reparseDocument(docId: number): Promise<KnowledgeDocument> {
-  if (KNOWLEDGE_ADMIN_MOCK) return knowledgeAdminMock.reparseDocument(docId)
-  return adminPost<KnowledgeDocument>(KNOWLEDGE_ADMIN_PATHS.reparse(docId))
+/** 重新解析：后端返回 R<Void>，调用方只按「已提交」处理，不期待文档对象 */
+export function reparseDocument(docId: number): Promise<null> {
+  if (KNOWLEDGE_ADMIN_MOCK) return knowledgeAdminMock.reparseDocument(docId).then(() => null)
+  return adminPost<null>(KNOWLEDGE_ADMIN_PATHS.reparse(docId)).then(() => null)
 }
 
 export function publishDocument(docId: number): Promise<KnowledgeDocument> {
@@ -273,23 +277,24 @@ export function updateKnowledgePoint(
   return adminPut<KnowledgePoint>(KNOWLEDGE_ADMIN_PATHS.knowledgePoint(id), payload)
 }
 
-/** 导入知识点：契约未定义请求体，按 YAML/文本整包提交 */
+/** 导入知识点：后端 @RequestBody String（裸文本），JSON 数组或含 items 的 YAML */
 export function importKnowledgePoints(text: string): Promise<ImportResult> {
-  if (KNOWLEDGE_ADMIN_MOCK) return knowledgeAdminMock.importKnowledgePoints(text)
-  return adminPost<ImportResult>(KNOWLEDGE_ADMIN_PATHS.knowledgePointImport, { content: text })
+  if (KNOWLEDGE_ADMIN_MOCK) {
+    return knowledgeAdminMock.importKnowledgePoints(text).then(normalizeImportResult)
+  }
+  return adminPost<ImportResult>(KNOWLEDGE_ADMIN_PATHS.knowledgePointImport, text, {
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+  }).then(normalizeImportResult)
 }
 
 /* ---------------- 题库 ---------------- */
 
 export function listQuestions(query: QuestionQuery): Promise<PageData<Question>> {
   if (KNOWLEDGE_ADMIN_MOCK) return knowledgeAdminMock.listQuestions(query)
+  // 后端 QuestionAdminController.list 支持 subject/reviewStatus/publishStatus，其余本地过滤
   return adminGet<PageData<Question>>(KNOWLEDGE_ADMIN_PATHS.questions, {
     params: {
-      keyword: query.keyword || undefined,
       subject: query.subject || undefined,
-      knowledge_point_id: query.knowledgePointId === '' ? undefined : query.knowledgePointId,
-      type: query.type || undefined,
-      difficulty: query.difficulty || undefined,
       review_status: query.reviewStatus || undefined,
       publish_status: query.publishStatus || undefined,
       page: query.page_num,
@@ -316,9 +321,14 @@ export function updateQuestion(
   return adminPut<Question>(KNOWLEDGE_ADMIN_PATHS.question(id), payload)
 }
 
+/** 导入题目：后端同样 @RequestBody String（裸文本） */
 export function importQuestions(text: string): Promise<ImportResult> {
-  if (KNOWLEDGE_ADMIN_MOCK) return knowledgeAdminMock.importQuestions(text)
-  return adminPost<ImportResult>(KNOWLEDGE_ADMIN_PATHS.questionImport, { content: text })
+  if (KNOWLEDGE_ADMIN_MOCK) {
+    return knowledgeAdminMock.importQuestions(text).then(normalizeImportResult)
+  }
+  return adminPost<ImportResult>(KNOWLEDGE_ADMIN_PATHS.questionImport, text, {
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+  }).then(normalizeImportResult)
 }
 
 export function approveQuestion(id: number): Promise<Question> {
@@ -338,9 +348,14 @@ export function removeQuestion(id: number): Promise<null> {
 
 /* ---------------- 向量与检索测试 ---------------- */
 
-export function rebuildVectors(kbId: number): Promise<null> {
-  if (KNOWLEDGE_ADMIN_MOCK) return knowledgeAdminMock.rebuildVectors(kbId)
-  return adminPost<null>(KNOWLEDGE_ADMIN_PATHS.rebuild(kbId))
+/** 重建向量：后端返回 RebuildResp(documentCount)，重建是同步执行的 */
+export function rebuildVectors(kbId: number): Promise<RebuildResult> {
+  if (KNOWLEDGE_ADMIN_MOCK) {
+    return knowledgeAdminMock.rebuildVectors(kbId).then(() => ({ documentCount: 0 }))
+  }
+  return adminPost<RebuildResult>(KNOWLEDGE_ADMIN_PATHS.rebuild(kbId)).then((data) => ({
+    documentCount: data?.documentCount ?? 0,
+  }))
 }
 
 export function retrievalTest(

@@ -17,8 +17,19 @@ const text = ref('')
 const importing = ref(false)
 const result = ref<ImportResult | null>(null)
 
-const TEMPLATE = `# 每行一条：题干|选项JSON|知识点稳定ID
-拉格朗日中值定理的条件是什么？|{"A":"闭区间连续","B":"开区间可导"}|KP_MATH1_CALC_007`
+const TEMPLATE = `[
+  {
+    "questionCode": "Q_MATH1_CALC_007_001",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "拉格朗日中值定理成立的条件是什么？",
+    "options": { "A": "闭区间连续、开区间可导", "B": "只需区间端点连续" },
+    "answer": "A",
+    "explanation": "",
+    "knowledgePoints": [{ "id": 1, "relationType": "PRIMARY" }]
+  }
+]`
 
 watch(
   () => props.modelValue,
@@ -39,7 +50,9 @@ async function handleImport(): Promise<void> {
   try {
     const imported = await importQuestions(text.value)
     result.value = imported
-    ElMessage.success(`导入完成：成功 ${imported.successCount} 条，失败 ${imported.failedCount} 条`)
+    ElMessage.success(
+      `导入完成：新增 ${imported.created}、更新 ${imported.updated}、跳过 ${imported.skipped}、失败 ${imported.errors.length}`,
+    )
     emit('imported')
   } catch (error) {
     ElMessage.error(error instanceof ApiError ? error.message : '导入失败')
@@ -62,19 +75,18 @@ function fillTemplate(): void {
     @update:model-value="(value: boolean) => emit('update:modelValue', value)"
   >
     <p class="question-import__tip">
-      支持 YAML / JSON / 按行文本；导入按条返回结果，失败的条目会给出原因。
+      后端接收裸文本：JSON 数组，或含 <code>items</code> 列表的 YAML；每条必须带
+      <code>questionCode</code>，按编号新增或更新。
       <el-button link type="primary" @click="fillTemplate">填入模板</el-button>
     </p>
-    <el-input v-model="text" type="textarea" :rows="10" placeholder="粘贴 YAML / JSON 或按行文本" />
+    <el-input v-model="text" type="textarea" :rows="10" placeholder="粘贴 JSON 数组或 YAML" />
     <div v-if="result" class="question-import__result">
       <p>
-        成功 {{ result.successCount }} 条，跳过 {{ result.skippedCount }} 条，失败
-        {{ result.failedCount }} 条
+        新增 {{ result.created }} 条，更新 {{ result.updated }} 条，跳过 {{ result.skipped }} 条，失败
+        {{ result.errors.length }} 条
       </p>
-      <ul v-if="result.failures.length">
-        <li v-for="failure in result.failures" :key="failure.line">
-          第 {{ failure.line }} 行：{{ failure.reason }}
-        </li>
+      <ul v-if="result.errors.length">
+        <li v-for="(reason, index) in result.errors" :key="index">{{ reason }}</li>
       </ul>
     </div>
     <template #footer>

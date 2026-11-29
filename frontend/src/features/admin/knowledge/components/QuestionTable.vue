@@ -24,6 +24,7 @@ import {
   PUBLISH_STATUS_LABEL,
 } from '../lib/status'
 import { canRecommend, summarizeStem } from '../lib/questionRules'
+import { filterQuestions, hasQuestionLocalFilters } from '../lib/filters'
 import type { KnowledgePoint, Question, QuestionQuery } from '../types'
 
 const props = defineProps<{
@@ -70,7 +71,17 @@ async function load(): Promise<void> {
       page_num: pageNum.value,
       page_size: pageSize.value,
     })
-    list.value = page.list
+    // 后端只支持 subject/reviewStatus/publishStatus：其余筛选在当前页内本地生效
+    list.value = filterQuestions(page.list, {
+      keyword: query.keyword.trim() || undefined,
+      knowledgePointId: query.knowledgePointId,
+      type: query.type,
+      difficulty: query.difficulty,
+      reviewStatus: query.reviewStatus,
+      publishStatus: query.publishStatus,
+      page_num: pageNum.value,
+      page_size: pageSize.value,
+    })
     total.value = page.total
   } catch (err) {
     list.value = []
@@ -115,6 +126,20 @@ const publishStatusOptions = computed(() =>
     value,
     label: PUBLISH_STATUS_LABEL[value],
   })),
+)
+
+/** 关键词/知识点/题型/难度后端不支持，只在当前页内过滤 */
+const localFilterActive = computed(() =>
+  hasQuestionLocalFilters({
+    keyword: query.keyword,
+    knowledgePointId: query.knowledgePointId,
+    type: query.type,
+    difficulty: query.difficulty,
+    reviewStatus: query.reviewStatus,
+    publishStatus: query.publishStatus,
+    page_num: pageNum.value,
+    page_size: pageSize.value,
+  }),
 )
 
 function handlePageChange(page: number): void {
@@ -234,6 +259,15 @@ function pointNames(question: Question): string[] {
       <el-button v-if="canOperate" size="small" @click="importVisible = true">批量导入</el-button>
       <el-button size="small" @click="load">刷新</el-button>
     </div>
+
+    <el-alert
+      v-if="localFilterActive"
+      class="question-table__alert"
+      type="info"
+      :closable="false"
+      show-icon
+      title="服务端只支持科目/审核状态/发布状态：关键词、知识点、题型、难度只在当前页内筛选。"
+    />
 
     <el-alert v-if="error" class="question-table__alert" type="error" :closable="false" show-icon :title="error">
       <el-button size="small" @click="load">重试</el-button>

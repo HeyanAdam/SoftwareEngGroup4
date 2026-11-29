@@ -56,6 +56,7 @@ function buildPointPath(point: KnowledgePoint): string {
 }
 
 function chunkPointName(chunk: DocumentChunk): string {
+  if (chunk.knowledgePointName) return chunk.knowledgePointName
   if (chunk.knowledgePointId === null) return '未绑定'
   return findKnowledgePoint(flatPoints.value, chunk.knowledgePointId)?.name ?? `#${chunk.knowledgePointId}`
 }
@@ -158,11 +159,12 @@ async function handleReparse(): Promise<void> {
   if (props.docId === null || acting.value) return
   acting.value = true
   try {
-    const updated = await reparseDocument(props.docId)
-    documentDetail.value = updated
+    // 后端 reparse 返回 R<Void>：只确认“已提交”，随后重新拉详情看最新状态
+    await reparseDocument(props.docId)
     chunks.value = []
     ElMessage.success('已提交重新解析，旧切片与向量将清理')
     emit('changed')
+    await loadDetail()
   } catch (err) {
     ElMessage.error(err instanceof ApiError ? err.message : '重新解析失败')
   } finally {

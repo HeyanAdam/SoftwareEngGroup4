@@ -14,10 +14,17 @@ import {
   setMockDelay,
 } from '../knowledge/api/knowledgeAdmin.mock'
 import {
+  KNOWLEDGE_ADMIN_MOCK,
   KNOWLEDGE_ADMIN_PATHS,
+  normalizeImportResult,
   normalizePage,
-  uploadDocument,
 } from '../knowledge/api/knowledgeAdmin.api'
+import {
+  filterDocuments,
+  filterKnowledgeBases,
+  filterQuestions,
+  hasDocumentLocalFilters,
+} from '../knowledge/lib/filters'
 import {
   createPollController,
   needsPolling,
@@ -107,6 +114,100 @@ describe('API 路径与分页收敛', () => {
       page_num: 2,
       page_size: 5,
     })
+  })
+
+  it('已切真实接口：Mock 开关关闭', () => {
+    expect(KNOWLEDGE_ADMIN_MOCK).toBe(false)
+  })
+
+  it('ImportResult 只认后端的 created/updated/skipped/errors', () => {
+    expect(
+      normalizeImportResult({ created: 2, updated: 1, skipped: 0, errors: ['第 2 条缺少 code'] }),
+    ).toEqual({ created: 2, updated: 1, skipped: 0, errors: ['第 2 条缺少 code'] })
+    expect(normalizeImportResult(null)).toEqual({ created: 0, updated: 0, skipped: 0, errors: [] })
+  })
+})
+
+describe('列表本地筛选（后端只给分页参数）', () => {
+  const bases = [
+    { id: 1, name: '数学一知识库', subject: '数学一', description: null, visibility: 1, docCount: 0 },
+    { id: 2, name: '线性代数', subject: '数学一', description: null, visibility: 1, docCount: 0 },
+  ]
+  const doc = {
+    id: 1,
+    kbId: 1,
+    originalFilename: '高数中值定理.md',
+    fileExt: 'md',
+    fileSize: 2048,
+    subject: '数学一',
+    docType: 'LECTURE' as const,
+    knowledgePoints: [{ id: 7, code: 'KP_MATH1_CALC_007', name: '拉格朗日中值定理' }],
+    chunkCount: 12,
+    status: 'READY' as const,
+    publishStatus: 'DRAFT' as const,
+    errorMsg: null,
+    createTime: '2026-11-28T15:00:00+08:00',
+    updateTime: '2026-11-28T15:00:00+08:00',
+    sourceName: '团队整理',
+  }
+  const question = {
+    id: 1,
+    questionCode: 'Q_MATH1_CALC_007_001',
+    subject: '数学一',
+    type: 'SINGLE_CHOICE' as const,
+    difficulty: 'MEDIUM' as const,
+    stem: '拉格朗日中值定理的条件是什么？',
+    options: { A: '甲', B: '乙' },
+    answer: 'A',
+    explanation: null,
+    knowledgePoints: [{ id: 7, relationType: 'PRIMARY' as const }],
+    reviewStatus: 'APPROVED' as const,
+    publishStatus: 'PUBLISHED' as const,
+    version: 1,
+  }
+
+  it('知识库按名称/科目本地过滤', () => {
+    expect(filterKnowledgeBases(bases, '').length).toBe(2)
+    expect(filterKnowledgeBases(bases, '线性').map((item) => item.id)).toEqual([2])
+    expect(filterKnowledgeBases(bases, '不存在')).toEqual([])
+  })
+
+  it('文档按关键词/状态/知识点/类型本地过滤，空条件不算本地筛选', () => {
+    const empty = {
+      keyword: '',
+      status: '' as const,
+      publishStatus: '' as const,
+      knowledgePointId: '' as const,
+      docType: '' as const,
+      page_num: 1,
+      page_size: 10,
+    }
+    expect(hasDocumentLocalFilters(empty)).toBe(false)
+    expect(filterDocuments([doc], empty)).toHaveLength(1)
+    expect(hasDocumentLocalFilters({ ...empty, keyword: '中值' })).toBe(true)
+    expect(filterDocuments([doc], { ...empty, status: 'READY' })).toHaveLength(1)
+    expect(filterDocuments([doc], { ...empty, status: 'FAILED' })).toHaveLength(0)
+    expect(filterDocuments([doc], { ...empty, knowledgePointId: 7 })).toHaveLength(1)
+    expect(filterDocuments([doc], { ...empty, knowledgePointId: 8 })).toHaveLength(0)
+    expect(filterDocuments([doc], { ...empty, docType: 'TEXTBOOK' })).toHaveLength(0)
+  })
+
+  it('题目按关键词/知识点/题型/难度本地过滤', () => {
+    const query = {
+      keyword: '',
+      knowledgePointId: '' as const,
+      type: '' as const,
+      difficulty: '' as const,
+      reviewStatus: '' as const,
+      publishStatus: '' as const,
+      page_num: 1,
+      page_size: 10,
+    }
+    expect(filterQuestions([question], query)).toHaveLength(1)
+    expect(filterQuestions([question], { ...query, keyword: '中值' })).toHaveLength(1)
+    expect(filterQuestions([question], { ...query, type: 'PROOF' })).toHaveLength(0)
+    expect(filterQuestions([question], { ...query, difficulty: 'EASY' })).toHaveLength(0)
+    expect(filterQuestions([question], { ...query, knowledgePointId: 7 })).toHaveLength(1)
   })
 })
 
@@ -424,9 +525,9 @@ describe('上传接口字段', () => {
   it('上传提交后文档进入 UPLOADED / DRAFT 并绑定知识点', async () => {
     const file = new File(['内容'], '高数中值定理.md', { type: 'text/markdown' })
     const progress: number[] = []
-    const created = await uploadDocument(
+    const created = await knowledgeAdminMock.uploadDocument(
       1,
-      file,
+      { name: file.name, size: file.size },
       {
         subject: '数学一',
         docType: 'KNOWLEDGE_CARD',

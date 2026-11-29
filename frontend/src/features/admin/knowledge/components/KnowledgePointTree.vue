@@ -115,7 +115,7 @@ function openEdit(node: KnowledgePoint): void {
   form.code = node.code
   form.name = node.name
   form.parentId = node.parentId
-  form.aliases = [...node.aliases]
+  form.aliases = [...(node.aliases ?? [])]
   form.description = node.description ?? ''
   form.difficulty = node.difficulty
   form.sort = node.sort
@@ -168,15 +168,9 @@ async function handleSave(): Promise<void> {
 }
 
 async function handleRemove(node: KnowledgePoint): Promise<void> {
-  const docs = node.documentCount ?? 0
-  const questions = node.questionCount ?? 0
-  if (docs > 0 || questions > 0) {
-    ElMessage.warning(`该知识点已被 ${docs} 份文档、${questions} 道题引用，请先解除引用再停用`)
-    return
-  }
   try {
     await ElMessageBox.confirm(
-      `确认停用知识点“${node.name}”（${node.code}）？契约未提供删除接口，这里只能置为停用（status=0）。`,
+      `确认停用知识点“${node.name}”（${node.code}）？契约未提供删除接口，只能置为停用（status=0）；后端未返回该知识点的文档/题目引用数，停用前请自行确认引用情况。`,
       '停用知识点',
       { type: 'warning', confirmButtonText: '停用', cancelButtonText: '取消' },
     )
@@ -208,7 +202,9 @@ async function handleImport(): Promise<void> {
   try {
     const result = await importKnowledgePoints(importText.value)
     importResult.value = result
-    ElMessage.success(`导入完成：成功 ${result.successCount} 条，失败 ${result.failedCount} 条`)
+    ElMessage.success(
+      `导入完成：新增 ${result.created}、更新 ${result.updated}、跳过 ${result.skipped}、失败 ${result.errors.length}`,
+    )
     await load()
   } catch (err) {
     ElMessage.error(err instanceof ApiError ? err.message : '导入失败')
@@ -227,6 +223,14 @@ async function handleImport(): Promise<void> {
       </el-button>
       <el-button v-if="canCreate" size="small" @click="openImport">导入知识点</el-button>
     </div>
+
+    <el-alert
+      class="kp-tree__alert"
+      type="info"
+      :closable="false"
+      show-icon
+      title="后端知识点接口未返回文档数/题目数，覆盖状态（无资料 / 有资料无题 / 完整）暂时无法计算，按「未知」处理。"
+    />
 
     <el-alert
       v-if="error"
@@ -258,9 +262,13 @@ async function handleImport(): Promise<void> {
           <div class="kp-tree__node">
             <span class="kp-tree__name">{{ data.name }}</span>
             <span class="kp-tree__code">{{ data.code }}</span>
-            <el-tag size="small" type="info" disable-transitions>文档 {{ data.documentCount ?? '—' }}</el-tag>
-            <el-tag size="small" type="info" disable-transitions>题目 {{ data.questionCount ?? '—' }}</el-tag>
-            <el-tag size="small" :type="coverageTone(data)" disable-transitions>
+            <el-tag v-if="data.documentCount !== undefined" size="small" type="info" disable-transitions>
+              文档 {{ data.documentCount }}
+            </el-tag>
+            <el-tag v-if="data.questionCount !== undefined" size="small" type="info" disable-transitions>
+              题目 {{ data.questionCount }}
+            </el-tag>
+            <el-tag v-if="coverageOf(data) !== '未知'" size="small" :type="coverageTone(data)" disable-transitions>
               {{ coverageOf(data) }}
             </el-tag>
             <el-tag v-if="data.difficulty" size="small" type="info" disable-transitions>
@@ -341,20 +349,22 @@ async function handleImport(): Promise<void> {
 
     <el-dialog v-model="importVisible" title="导入知识点" width="560px" destroy-on-close>
       <p class="kp-tree__tip">
-        每行一条：<code>稳定ID,名称</code>（也接受 YAML 列表，后端解析后逐条返回结果）。
+        后端接收裸文本：JSON 数组，或含 <code>items</code> 列表的 YAML；每条至少要有
+        <code>code</code>（稳定 ID）与 <code>name</code>。
       </p>
       <el-input
         v-model="importText"
         type="textarea"
         :rows="8"
-        placeholder="KP_MATH1_CALC_013,泰勒公式"
+        placeholder='[{"code":"KP_MATH1_CALC_013","name":"泰勒公式"}]'
       />
       <div v-if="importResult" class="kp-tree__import-result">
-        <p>成功 {{ importResult.successCount }} 条，跳过 {{ importResult.skippedCount }} 条，失败 {{ importResult.failedCount }} 条</p>
-        <ul>
-          <li v-for="failure in importResult.failures" :key="failure.line">
-            第 {{ failure.line }} 行：{{ failure.reason }}
-          </li>
+        <p>
+          新增 {{ importResult.created }} 条，更新 {{ importResult.updated }} 条，跳过
+          {{ importResult.skipped }} 条，失败 {{ importResult.errors.length }} 条
+        </p>
+        <ul v-if="importResult.errors.length">
+          <li v-for="(reason, index) in importResult.errors" :key="index">{{ reason }}</li>
         </ul>
       </div>
       <template #footer>

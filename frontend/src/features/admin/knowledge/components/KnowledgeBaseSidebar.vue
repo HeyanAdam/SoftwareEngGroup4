@@ -29,12 +29,6 @@ function handleClear(): void {
   keyword.value = ''
   emit('search', '')
 }
-
-function failedHint(base: KnowledgeBase): string {
-  const failed = base.failedCount ?? 0
-  const published = base.publishedCount ?? 0
-  return `已发布 ${published} · 失败 ${failed}`
-}
 </script>
 
 <template>
@@ -47,7 +41,7 @@ function failedHint(base: KnowledgeBase): string {
     <el-input
       v-model="keyword"
       class="kb-sidebar__search"
-      placeholder="搜索名称 / 科目"
+      placeholder="搜索名称 / 科目（本地筛选）"
       clearable
       size="small"
       @keyup.enter="handleSearch"
@@ -89,7 +83,7 @@ function failedHint(base: KnowledgeBase): string {
           <span>文档 {{ base.docCount ?? '—' }}</span>
         </div>
         <div class="kb-sidebar__meta kb-sidebar__meta--sub">
-          <span>{{ failedHint(base) }}</span>
+          <span>已发布 {{ base.publishedCount ?? '—' }} · 失败 {{ base.failedCount ?? '—' }}</span>
           <span>{{ formatTime(base.updateTime) }}</span>
         </div>
       </li>

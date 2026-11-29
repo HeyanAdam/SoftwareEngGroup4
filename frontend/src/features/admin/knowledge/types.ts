@@ -4,8 +4,11 @@
  *
  * 约定：
  * - 契约里有的字段必须照抄命名（camelCase JSON）；
- * - 契约没定义的统计字段（docCount / documentCount / questionCount / timeline / fullText）
- *   一律标为可选，页面拿不到就显示「—」，不编造数字。
+ * - 契约没定义的统计字段（documentCount / questionCount / timeline / fullText）
+ *   一律标为可选，页面拿不到就显示「—」，不编造数字；
+ * - 上面这些字段在集成分支的后端 VO 里确实不存在（已逐字段核对
+ *   KbVO / DocVO / ChunkVO / KpVO / QuestionVO / ImportResult / RebuildResp），
+ *   所以页面一律走「缺失即未知」的降级展示。
  */
 
 /** 分页返回结构（契约 §5.3） */
@@ -61,7 +64,7 @@ export type KnowledgeRelationType = 'PRIMARY' | 'PREREQUISITE' | 'RELATED'
 /** 知识点覆盖状态（取自成员 C 文档 §12：无资料 / 有资料无题 / 完整） */
 export type KnowledgeCoverage = 'EMPTY' | 'DOC_ONLY' | 'COMPLETE'
 
-/** 知识库（契约 §11.1；列表统计字段为可选扩展） */
+/** 知识库（契约 §11.1；已发布数/失败数后端 KbVO 未返回，缺失即显示「—」） */
 export interface KnowledgeBase {
   id: number
   name: string
@@ -71,26 +74,34 @@ export interface KnowledgeBase {
   visibility: number
   publishStatus?: PublishStatus
   docCount?: number
+  /** 后端 KbVO 未返回，保持可选 */
   publishedCount?: number
+  /** 后端 KbVO 未返回，保持可选 */
   failedCount?: number
+  /** 启用状态（后端 KbVO 有返回） */
+  status?: number
   createTime?: string
   updateTime?: string
 }
 
-/** 知识点（契约 §11.2；计数为树形展示所需的可选扩展） */
+/** 知识点（契约 §11.2；documentCount / questionCount 后端 KpVO 未返回） */
 export interface KnowledgePoint {
   id: number
   code: string
   subject: string
   parentId: number | null
   name: string
-  aliases: string[]
+  aliases?: string[] | null
   description: string | null
+  /** 考试要求（后端 KpVO 有返回） */
+  examRequirement?: string | null
   difficulty: Difficulty | null
   sort: number
   status: number
   version: number
+  /** 后端未返回：页面显示「未知」 */
   documentCount?: number
+  /** 后端未返回：页面显示「未知」 */
   questionCount?: number
   children?: KnowledgePoint[]
 }
@@ -135,12 +146,13 @@ export interface DocumentTimelineItem {
   message?: string
 }
 
-/** 切片（契约 §11.4） */
+/** 切片（契约 §11.4；knowledgePointName 为后端 ChunkVO 实际字段） */
 export interface DocumentChunk {
   id: number
   chunkIndex: number
   content: string
   knowledgePointId: number | null
+  knowledgePointName?: string | null
   pageNo: number | null
   chapter: string | null
   heading: string | null
@@ -313,10 +325,15 @@ export interface CreateQuestionPayload {
   sourceName: string
 }
 
-/** 批量导入结果（成员 C 文档 §12.1：成功/跳过/失败逐条显示） */
+/** 批量导入结果（后端 ImportResult(created, updated, skipped, errors) 逐字对齐） */
 export interface ImportResult {
-  successCount: number
-  skippedCount: number
-  failedCount: number
-  failures: Array<{ line: number; reason: string }>
+  created: number
+  updated: number
+  skipped: number
+  errors: string[]
+}
+
+/** 重建向量结果（后端 RebuildResp(documentCount)） */
+export interface RebuildResult {
+  documentCount: number
 }

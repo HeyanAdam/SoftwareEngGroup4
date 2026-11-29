@@ -655,17 +655,17 @@ export const knowledgeAdminMock = {
   async importKnowledgePoints(text: string): Promise<ImportResult> {
     await guard()
     const lines = text.split(/\r?\n/).filter((line) => line.trim() && !line.trim().startsWith('#'))
-    const failures: ImportResult['failures'] = []
-    let successCount = 0
+    const errors: string[] = []
+    let created = 0
     lines.forEach((line, index) => {
       const [code, name] = line.split(',').map((part) => part.trim())
       if (!/^KP_MATH1_(CALC|LINALG|PROB)_\d{3}$/.test(code ?? '') || !name) {
-        failures.push({ line: index + 1, reason: '知识点 ID 或名称不符合格式' })
+        errors.push(`第 ${index + 1} 条：知识点 ID 或名称不符合格式`)
         return
       }
-      successCount += 1
+      created += 1
     })
-    return { successCount, skippedCount: 0, failedCount: failures.length, failures }
+    return { created, updated: 0, skipped: 0, errors }
   },
 
   async listQuestions(query: QuestionQuery): Promise<PageData<Question>> {
@@ -722,21 +722,21 @@ export const knowledgeAdminMock = {
   async importQuestions(text: string): Promise<ImportResult> {
     await guard()
     const lines = text.split(/\r?\n/).filter((line) => line.trim() && !line.trim().startsWith('#'))
-    const failures: ImportResult['failures'] = []
-    let successCount = 0
+    const errors: string[] = []
+    let created = 0
     lines.forEach((line, index) => {
       if (!line.includes('|')) {
-        failures.push({ line: index + 1, reason: '缺少字段分隔符，无法解析' })
+        errors.push(`第 ${index + 1} 条：缺少字段分隔符，无法解析`)
         return
       }
       const pointCode = line.split('|')[2]?.trim() ?? ''
       if (pointCode && !knowledgePoints.some((item) => item.code === pointCode)) {
-        failures.push({ line: index + 1, reason: '知识点 ID 不存在' })
+        errors.push(`第 ${index + 1} 条：知识点 ID 不存在`)
         return
       }
-      successCount += 1
+      created += 1
     })
-    return { successCount, skippedCount: 0, failedCount: failures.length, failures }
+    return { created, updated: 0, skipped: 0, errors }
   },
 
   async approveQuestion(id: number): Promise<Question> {

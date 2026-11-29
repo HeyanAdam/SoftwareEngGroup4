@@ -32,6 +32,7 @@ import {
   unpublishDocument,
 } from './api/knowledgeAdmin.api'
 import { createPollController, needsPolling } from './lib/polling'
+import { filterDocuments, filterKnowledgeBases, hasDocumentLocalFilters } from './lib/filters'
 import { DOC_TYPE_OPTIONS, PUBLISH_STATUS_LABEL, DOC_STATUS_META } from './lib/status'
 import { flattenTree } from './lib/tree'
 import type {
@@ -107,7 +108,8 @@ async function loadBases(): Promise<void> {
       page_num: 1,
       page_size: 50,
     })
-    bases.value = page.list
+    // 后端知识库列表只支持 page/size，关键词在这里本地过滤
+    bases.value = filterKnowledgeBases(page.list, baseKeyword.value)
     if (!bases.value.length) {
       activeKbId.value = null
       documents.value = []
@@ -136,7 +138,8 @@ async function loadDocuments(): Promise<void> {
   docError.value = null
   try {
     const page = await listDocuments(activeKbId.value, { ...docQuery })
-    documents.value = page.list
+    // 后端文档列表只有 page/size，其余筛选项只在当前页内生效（页面有提示）
+    documents.value = filterDocuments(page.list, docQuery)
     docTotal.value = page.total
   } catch (error) {
     documents.value = []
@@ -182,7 +185,7 @@ async function loadDocumentsQuietly(): Promise<void> {
   if (activeKbId.value === null) return
   try {
     const page = await listDocuments(activeKbId.value, { ...docQuery })
-    documents.value = page.list
+    documents.value = filterDocuments(page.list, docQuery)
     docTotal.value = page.total
   } catch {
     // 轮询失败保持上一次结果，页面不闪空态
@@ -357,8 +360,8 @@ async function handleRebuild(): Promise<void> {
     return
   }
   try {
-    await rebuildVectors(base.id)
-    ElMessage.success('重建任务已提交，请在「处理任务」查看进度')
+    const result = await rebuildVectors(base.id)
+    ElMessage.success(`向量重建完成：本次处理 ${result.documentCount} 份文档`)
     await loadDocuments()
   } catch (error) {
     ElMessage.error(error instanceof ApiError ? error.message : '重建向量失败')
@@ -512,6 +515,15 @@ const docPublishOptions = (Object.keys(PUBLISH_STATUS_LABEL) as PublishStatus[])
               <el-button v-if="canRebuild" size="small" type="warning" plain @click="handleRebuild">重建向量</el-button>
               <el-button size="small" @click="loadDocuments">刷新</el-button>
             </div>
+
+            <el-alert
+              v-if="hasDocumentLocalFilters(docQuery)"
+              class="admin-knowledge__alert"
+              type="info"
+              :closable="false"
+              show-icon
+              title="服务端文档列表只支持分页参数：关键词/处理状态/发布状态/知识点/文档类型只在当前页内筛选。"
+            />
 
             <DocumentTable
               :documents="documents"
