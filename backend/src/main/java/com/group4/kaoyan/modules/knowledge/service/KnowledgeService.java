@@ -3,15 +3,18 @@ package com.group4.kaoyan.modules.knowledge.service;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.group4.kaoyan.common.BizException;
+import com.group4.kaoyan.common.ErrorCode;
 import com.group4.kaoyan.common.security.RoleConstants;
 import com.group4.kaoyan.modules.knowledge.KnowledgeConstants;
 import com.group4.kaoyan.modules.knowledge.entity.KbDocument;
 import com.group4.kaoyan.modules.knowledge.entity.KbDocumentKnowledgePoint;
 import com.group4.kaoyan.modules.knowledge.entity.KbKnowledgeBase;
+import com.group4.kaoyan.modules.knowledge.entity.KnowledgePoint;
 import com.group4.kaoyan.modules.knowledge.mapper.ChunkMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.DocumentKnowledgePointMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.DocumentMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.KbMapper;
+import com.group4.kaoyan.modules.knowledge.mapper.KnowledgePointMapper;
 import com.group4.kaoyan.platform.ai.vectorstore.VectorStore;
 import com.group4.kaoyan.platform.messaging.service.AsyncTaskService;
 import com.group4.kaoyan.platform.storage.StorageService;
@@ -27,7 +30,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -51,6 +56,7 @@ public class KnowledgeService {
     private final DocumentMapper documentMapper;
     private final ChunkMapper chunkMapper;
     private final DocumentKnowledgePointMapper docKpMapper;
+    private final KnowledgePointMapper knowledgePointMapper;
     private final StorageService storageService;
     private final VectorStore vectorStore;
     private final DocumentProcessService documentProcessService;
@@ -163,6 +169,8 @@ public class KnowledgeService {
         if (file == null || file.isEmpty()) {
             throw new BizException("上传文件为空");
         }
+        String subject = validateUploadSubject(kb, meta);
+        List<Long> knowledgePointIds = validateUploadKnowledgePoints(meta, subject);
         String original = file.getOriginalFilename() == null ? "unknown" : file.getOriginalFilename();
         String ext = StringUtils.getFilenameExtension(original);
         String objectKey = kb.getUserId() + "/" + kbId + "/" + UUID.randomUUID()
@@ -170,7 +178,7 @@ public class KnowledgeService {
         try (InputStream in = file.getInputStream()) {
             storageService.upload(objectKey, in, file.getSize(), file.getContentType());
         } catch (IOException e) {
-            throw new BizException(500, "读取上传文件失败：" + e.getMessage());
+            throw new BizException(ErrorCode.SERVER_ERROR, "读取上传文件失败：" + e.getMessage());
         }
 
         KbDocument doc = new KbDocument();
@@ -183,33 +191,29 @@ public class KnowledgeService {
         doc.setChunkCount(0);
         doc.setStatus(KnowledgeConstants.DOC_UPLOADED);
         doc.setPublishStatus(KnowledgeConstants.PUBLISH_DRAFT);
+        doc.setActiveContentVersion(0);
+        doc.setProcessingContentVersion(1);
         doc.setCreateTime(LocalDateTime.now());
         doc.setUpdateTime(LocalDateTime.now());
         if (meta != null) {
-            String metaSubject = blankToNull(meta.subject());
-            doc.setSubject(metaSubject == null ? kb.getSubject() : metaSubject);
+            doc.setSubject(subject);
             doc.setDocType(validateDocType(meta.docType()));
             doc.setSourceName(meta.sourceName());
             doc.setSourceUrl(meta.sourceUrl());
             doc.setAuthority(validateAuthority(meta.authority()));
             doc.setExamYear(meta.examYear());
         } else {
-            doc.setSubject(kb.getSubject());
+            doc.setSubject(subject);
         }
         documentMapper.insert(doc);
 
-        if (meta != null && meta.knowledgePointIds() != null) {
-            docKpMapper.deleteByDocumentId(doc.getId());
-            for (Long kpId : meta.knowledgePointIds()) {
-                if (kpId != null && kpId > 0) {
-                    KbDocumentKnowledgePoint rel = new KbDocumentKnowledgePoint();
-                    rel.setDocumentId(doc.getId());
-                    rel.setKnowledgePointId(kpId);
-                    rel.setRelationType(KnowledgeConstants.RELATION_PRIMARY);
-                    rel.setWeight(BigDecimal.ONE);
-                    docKpMapper.insert(rel);
-                }
-            }
+        for (Long kpId : knowledgePointIds) {
+            KbDocumentKnowledgePoint rel = new KbDocumentKnowledgePoint();
+            rel.setDocumentId(doc.getId());
+            rel.setKnowledgePointId(kpId);
+            rel.setRelationType(KnowledgeConstants.RELATION_PRIMARY);
+            rel.setWeight(BigDecimal.ONE);
+            docKpMapper.insert(rel);
         }
 
         kbMapper.updateById(incDocCount(kbId, 1));
@@ -226,7 +230,9 @@ public class KnowledgeService {
                         KbDocument::getStatus, KbDocument::getErrorMsg, KbDocument::getCreateTime,
                         KbDocument::getUpdateTime, KbDocument::getSubject, KbDocument::getDocType,
                         KbDocument::getSourceName, KbDocument::getSourceUrl, KbDocument::getAuthority,
-                        KbDocument::getExamYear, KbDocument::getPublishStatus)
+                        KbDocument::getExamYear, KbDocument::getPublishStatus,
+                        KbDocument::getActiveContentVersion, KbDocument::getProcessingContentVersion,
+                        KbDocument::getRetrievalTestVersion, KbDocument::getRetrievalTestTime)
                 .eq(KbDocument::getKbId, kbId)
                 .orderByDesc(KbDocument::getId));
     }
@@ -300,11 +306,66 @@ public class KnowledgeService {
 
     /** 只标记“待重新处理”，旧切片与旧向量保留到新版本写成功 */
     private void markPending(Long docId) {
-        documentMapper.update(null, Wrappers.<KbDocument>lambdaUpdate()
+        KbDocument current = requireKbDocument(docId);
+        int expectedVersion = current.getProcessingContentVersion() == null
+                ? 1 : current.getProcessingContentVersion();
+        int affected = documentMapper.update(null, Wrappers.<KbDocument>lambdaUpdate()
                 .eq(KbDocument::getId, docId)
+                .eq(KbDocument::getProcessingContentVersion, expectedVersion)
                 .set(KbDocument::getStatus, KnowledgeConstants.DOC_UPLOADED)
                 .set(KbDocument::getErrorMsg, null)
+                .set(KbDocument::getRetrievalTestVersion, null)
+                .set(KbDocument::getRetrievalTestTime, null)
+                .setSql("processing_content_version = processing_content_version + 1")
                 .set(KbDocument::getUpdateTime, LocalDateTime.now()));
+        if (affected == 0) {
+            throw new BizException(409, "文档正在被其他任务更新，请刷新后重试");
+        }
+    }
+
+    private String validateUploadSubject(KbKnowledgeBase kb, UploadMeta meta) {
+        String subject = meta == null ? null : blankToNull(meta.subject());
+        if (subject == null) {
+            subject = blankToNull(kb.getSubject());
+        }
+        if (subject == null) {
+            subject = KnowledgeConstants.SUBJECT_MATH1;
+        }
+        if (!KnowledgeConstants.SUBJECT_MATH1.equals(subject)) {
+            throw new BizException("不支持的科目：" + subject);
+        }
+        return subject;
+    }
+
+    private List<Long> validateUploadKnowledgePoints(UploadMeta meta, String subject) {
+        if (meta == null || meta.knowledgePointIds() == null) {
+            return List.of();
+        }
+        Set<Long> ids = new LinkedHashSet<>();
+        for (Long id : meta.knowledgePointIds()) {
+            if (id == null || id <= 0) {
+                throw new BizException("知识点 ID 非法：" + id);
+            }
+            ids.add(id);
+        }
+        for (Long id : ids) {
+            KnowledgePoint point = knowledgePointMapper.selectById(id);
+            if (point == null) {
+                throw new BizException(404, "知识点不存在：" + id);
+            }
+            if (!subject.equals(point.getSubject())) {
+                throw new BizException("知识点科目与文档不一致：" + id);
+            }
+        }
+        return List.copyOf(ids);
+    }
+
+    private KbDocument requireKbDocument(Long docId) {
+        KbDocument document = documentMapper.selectById(docId);
+        if (document == null) {
+            throw new BizException(404, "文档不存在：" + docId);
+        }
+        return document;
     }
 
     private String validateDocType(String docType) {
@@ -344,14 +405,14 @@ public class KnowledgeService {
 
     private void requireContentRead(String message) {
         if (!hasAnyContentRole()) {
-            throw new BizException(403, message);
+            throw new BizException(ErrorCode.NO_PERMISSION, message);
         }
     }
 
     private void requireContentWrite(String message) {
         if (!StpUtil.hasRole(RoleConstants.SYSTEM_ADMIN)
                 && !StpUtil.hasRole(RoleConstants.CONTENT_OPERATOR)) {
-            throw new BizException(403, message);
+            throw new BizException(ErrorCode.NO_PERMISSION, message);
         }
     }
 

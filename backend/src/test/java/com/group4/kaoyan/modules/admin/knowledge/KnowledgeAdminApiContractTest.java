@@ -174,7 +174,7 @@ class KnowledgeAdminApiContractTest {
 
         mvc.perform(post("/api/v1/admin/knowledge-documents/12/publish"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.code").value(10000))
                 .andExpect(jsonPath("$.message").value("文档未绑定 PRIMARY 知识点，不能发布"));
     }
 

@@ -22,6 +22,9 @@ public class KbDocumentChunk {
 
     private Integer chunkIndex;
 
+    /** 同一文档重新解析时用于区分新旧版本 */
+    private Integer contentVersion;
+
     private String content;
 
     /** Milvus 中的主键，与业务表 id 保持一致，便于双向定位 */

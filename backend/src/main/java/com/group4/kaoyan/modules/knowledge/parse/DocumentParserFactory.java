@@ -1,6 +1,7 @@
 package com.group4.kaoyan.modules.knowledge.parse;
 
 import com.group4.kaoyan.common.BizException;
+import com.group4.kaoyan.common.ErrorCode;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -51,7 +52,8 @@ public class DocumentParserFactory {
         } catch (BizException e2) {
             throw e2;
         } catch (Exception ex) {
-            throw new BizException(500, "文档解析失败：" + ex.getMessage());
+            throw new BizException(ErrorCode.SERVER_ERROR,
+                    "文档解析失败：" + ex.getMessage());
         }
     }
 

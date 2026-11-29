@@ -4,6 +4,7 @@ import com.group4.kaoyan.common.config.AiProperties;
 import io.milvus.client.MilvusServiceClient;
 import io.milvus.grpc.DataType;
 import io.milvus.grpc.DescribeCollectionResponse;
+import io.milvus.grpc.FieldSchema;
 import io.milvus.param.ConnectParam;
 import io.milvus.param.IndexType;
 import io.milvus.param.MetricType;
@@ -18,6 +19,8 @@ import io.milvus.param.collection.LoadCollectionParam;
 import io.milvus.param.dml.DeleteParam;
 import io.milvus.param.dml.InsertParam;
 import io.milvus.param.dml.SearchParam;
+import io.milvus.param.dml.UpsertParam;
+import io.milvus.param.index.DescribeIndexParam;
 import io.milvus.param.index.CreateIndexParam;
 import io.milvus.response.SearchResultsWrapper;
 import java.util.ArrayList;
@@ -43,8 +46,9 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class MilvusVectorStore implements VectorStore, InitializingBean, DisposableBean {
 
-    private static final List<String> V2_FIELDS = List.of(
-            "subject", "knowledge_point_id", "page_no", "chapter", "content_type");
+    private static final List<String> REQUIRED_FIELDS = List.of(
+            "id", "vector", "chunk_id", "doc_id", "kb_id", "user_id", "content",
+            "source_filename", "subject", "knowledge_point_id", "page_no", "chapter", "content_type");
 
     private final AiProperties props;
     private MilvusServiceClient client;
@@ -79,11 +83,12 @@ public class MilvusVectorStore implements VectorStore, InitializingBean, Disposa
         }
         String collection = props.getMilvus().getCollection();
         if (exists(collection)) {
-            if (hasV2Fields(collection)) {
+            if (isCompatibleCollection(collection)) {
                 load(collection);
                 return;
             }
-            log.warn("collection {} 缺少 v2 元数据字段，向量可由切片重建，执行删除后重建", collection);
+            log.warn("collection {} 字段、维度或索引与契约不一致，向量可由切片重建，执行删除后重建",
+                    collection);
             client.dropCollection(DropCollectionParam.newBuilder()
                     .withCollectionName(collection).build());
         }
@@ -149,18 +154,58 @@ public class MilvusVectorStore implements VectorStore, InitializingBean, Disposa
         }
     }
 
-    private boolean hasV2Fields(String collection) {
+    private boolean isCompatibleCollection(String collection) {
         try {
             DescribeCollectionResponse data = describe(collection);
             if (data == null || data.getSchema() == null) {
                 return false;
             }
-            List<String> names = new ArrayList<>();
-            data.getSchema().getFieldsList().forEach(f -> names.add(f.getName()));
-            return names.containsAll(V2_FIELDS);
+            if (!hasCompatibleFields(data.getSchema().getFieldsList(),
+                    props.getMilvus().getDimension())) {
+                return false;
+            }
+            return hasExpectedIndex(collection);
         } catch (Exception e) {
+            log.warn("collection {} 兼容性检查失败：{}", collection, e.getMessage());
             return false;
         }
+    }
+
+    static boolean hasCompatibleFields(List<FieldSchema> fields, int expectedDimension) {
+        List<String> names = fields.stream().map(FieldSchema::getName).toList();
+        if (!names.containsAll(REQUIRED_FIELDS)) {
+            return false;
+        }
+        FieldSchema vector = fields.stream()
+                .filter(field -> "vector".equals(field.getName()))
+                .findFirst().orElse(null);
+        if (vector == null || vector.getDataType() != DataType.FloatVector) {
+            return false;
+        }
+        int dimension = vector.getTypeParamsList().stream()
+                .filter(param -> "dim".equals(param.getKey()))
+                .map(param -> parseInt(param.getValue(), -1))
+                .findFirst().orElse(-1);
+        return dimension == expectedDimension;
+    }
+
+    private boolean hasExpectedIndex(String collection) {
+        R<io.milvus.grpc.DescribeIndexResponse> response = client.describeIndex(
+                DescribeIndexParam.newBuilder().withCollectionName(collection).build());
+        if (response == null || response.getData() == null) {
+            return false;
+        }
+        return response.getData().getIndexDescriptionsList().stream().anyMatch(index -> {
+            String indexType = "", metricType = "";
+            for (var param : index.getParamsList()) {
+                if ("index_type".equals(param.getKey())) {
+                    indexType = param.getValue();
+                } else if ("metric_type".equals(param.getKey())) {
+                    metricType = param.getValue();
+                }
+            }
+            return "HNSW".equalsIgnoreCase(indexType) && "COSINE".equalsIgnoreCase(metricType);
+        });
     }
 
     private void load(String collection) {
@@ -223,7 +268,7 @@ public class MilvusVectorStore implements VectorStore, InitializingBean, Disposa
         fields.add(new InsertParam.Field("chapter", chapters));
         fields.add(new InsertParam.Field("content_type", contentTypes));
 
-        client.insert(InsertParam.newBuilder()
+        client.upsert(UpsertParam.newBuilder()
                 .withCollectionName(collection)
                 .withFields(fields)
                 .build());
@@ -352,5 +397,13 @@ public class MilvusVectorStore implements VectorStore, InitializingBean, Disposa
             return "";
         }
         return s.length() <= max ? s : s.substring(0, max);
+    }
+
+    private static int parseInt(String value, int fallback) {
+        try {
+            return Integer.parseInt(value);
+        } catch (Exception e) {
+            return fallback;
+        }
     }
 }

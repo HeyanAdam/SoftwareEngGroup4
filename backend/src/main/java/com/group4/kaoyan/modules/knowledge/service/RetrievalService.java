@@ -7,7 +7,9 @@ import com.group4.kaoyan.common.config.AiProperties;
 import com.group4.kaoyan.common.security.RoleConstants;
 import com.group4.kaoyan.modules.knowledge.KnowledgeConstants;
 import com.group4.kaoyan.modules.knowledge.entity.KbDocument;
+import com.group4.kaoyan.modules.knowledge.entity.KbDocumentChunk;
 import com.group4.kaoyan.modules.knowledge.entity.KbKnowledgeBase;
+import com.group4.kaoyan.modules.knowledge.mapper.ChunkMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.DocumentMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.KbMapper;
 import com.group4.kaoyan.platform.ai.embedding.EmbeddingClient;
@@ -17,6 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -40,6 +43,7 @@ public class RetrievalService {
     private final VectorStore vectorStore;
     private final KbMapper kbMapper;
     private final DocumentMapper documentMapper;
+    private final ChunkMapper chunkMapper;
     private final AiProperties props;
     private final SubjectRecognitionService subjectRecognitionService;
 
@@ -139,9 +143,15 @@ public class RetrievalService {
         if (kbIds.isEmpty()) {
             return null;
         }
-        List<Long> docIds = readyDocIds(kbIds, q.subject(), q.includeUnpublished());
-        if (docIds.isEmpty()) {
+        List<KbDocument> docs = retrievableDocs(kbIds, q.subject(), q.includeUnpublished());
+        if (docs.isEmpty()) {
             log.info("知识库 {} 下没有可检索文档，本次不检索", kbIds);
+            return null;
+        }
+        List<Long> docIds = docs.stream().map(KbDocument::getId).toList();
+        List<Long> chunkIds = retrievableChunkIds(docs, q.includeUnpublished());
+        if (chunkIds.isEmpty()) {
+            log.info("知识库 {} 下没有可检索切片，本次不检索", kbIds);
             return null;
         }
         StringBuilder expr = new StringBuilder();
@@ -150,6 +160,7 @@ public class RetrievalService {
         }
         append(expr, "kb_id in " + list(kbIds));
         append(expr, "doc_id in " + list(docIds));
+        append(expr, "chunk_id in " + list(chunkIds));
         if (q.knowledgePointIds() != null && !q.knowledgePointIds().isEmpty()) {
             List<Long> kpIds = q.knowledgePointIds().stream()
                     .filter(id -> id != null && id > 0).distinct().toList();
@@ -175,23 +186,58 @@ public class RetrievalService {
         }
         // 普通用户：不认 kbId（无权知道库结构，前端传了也忽略），统一检索公开库
         return kbMapper.selectList(Wrappers.<KbKnowledgeBase>lambdaQuery()
-                        .eq(KbKnowledgeBase::getVisibility, KnowledgeService.VISIBILITY_PUBLIC))
+                        .eq(KbKnowledgeBase::getVisibility, KnowledgeService.VISIBILITY_PUBLIC)
+                        .eq(KbKnowledgeBase::getStatus, 1)
+                        .eq(KbKnowledgeBase::getPublishStatus, KnowledgeConstants.PUBLISH_PUBLISHED))
                 .stream().map(KbKnowledgeBase::getId).toList();
     }
 
     /**
-     * 可检索文档 id：默认要求 {@code READY + PUBLISHED}（READY 但不 PUBLISHED 不参与答疑）；
-     * 管理端检索测试传 {@code includeUnpublished=true}，只要求 {@code READY}。
+     * 学生只认 PUBLISHED；管理端可检索 READY 草稿和仍保留旧已发布版本的文档。
      */
-    private List<Long> readyDocIds(List<Long> kbIds, String subject, boolean includeUnpublished) {
+    private List<KbDocument> retrievableDocs(List<Long> kbIds, String subject, boolean includeUnpublished) {
         return documentMapper.selectList(Wrappers.<KbDocument>lambdaQuery()
-                        .select(KbDocument::getId)
+                        .select(KbDocument::getId,
+                                KbDocument::getActiveContentVersion,
+                                KbDocument::getProcessingContentVersion)
                         .in(KbDocument::getKbId, kbIds)
-                        .eq(KbDocument::getStatus, KnowledgeConstants.DOC_READY)
                         .eq(!includeUnpublished,
                                 KbDocument::getPublishStatus, KnowledgeConstants.PUBLISH_PUBLISHED)
+                        .and(includeUnpublished, wrapper -> wrapper
+                                .eq(KbDocument::getStatus, KnowledgeConstants.DOC_READY)
+                                .or()
+                                .eq(KbDocument::getPublishStatus, KnowledgeConstants.PUBLISH_PUBLISHED))
                         .eq(subject != null && !subject.isBlank(), KbDocument::getSubject, subject))
-                .stream().map(KbDocument::getId).toList();
+                .stream().toList();
+    }
+
+    /**
+     * Milvus 用切片 ID 精确限定版本。学生使用 activeContentVersion，管理端测试最新处理版本。
+     */
+    private List<Long> retrievableChunkIds(List<KbDocument> docs, boolean includeUnpublished) {
+        if (docs.isEmpty()) {
+            return List.of();
+        }
+        List<Long> docIds = docs.stream().map(KbDocument::getId).toList();
+        Map<Long, Integer> expectedVersions = docs.stream().collect(Collectors.toMap(
+                KbDocument::getId,
+                doc -> includeUnpublished
+                        ? versionOf(doc.getProcessingContentVersion())
+                        : versionOf(doc.getActiveContentVersion()),
+                (left, right) -> left));
+        return chunkMapper.selectList(Wrappers.<KbDocumentChunk>lambdaQuery()
+                        .select(KbDocumentChunk::getId, KbDocumentChunk::getDocId,
+                                KbDocumentChunk::getContentVersion)
+                        .in(KbDocumentChunk::getDocId, docIds))
+                .stream()
+                .filter(chunk -> expectedVersions.getOrDefault(chunk.getDocId(), -1)
+                        .equals(chunk.getContentVersion()))
+                .map(KbDocumentChunk::getId)
+                .toList();
+    }
+
+    private static int versionOf(Integer version) {
+        return version == null ? 0 : version;
     }
 
     private static void append(StringBuilder expr, String clause) {

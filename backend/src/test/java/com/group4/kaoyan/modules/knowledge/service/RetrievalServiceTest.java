@@ -3,7 +3,9 @@ package com.group4.kaoyan.modules.knowledge.service;
 import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.common.config.AiProperties;
 import com.group4.kaoyan.modules.knowledge.entity.KbDocument;
+import com.group4.kaoyan.modules.knowledge.entity.KbDocumentChunk;
 import com.group4.kaoyan.modules.knowledge.entity.KbKnowledgeBase;
+import com.group4.kaoyan.modules.knowledge.mapper.ChunkMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.DocumentMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.KbMapper;
 import com.group4.kaoyan.platform.ai.embedding.EmbeddingClient;
@@ -16,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -39,22 +40,24 @@ class RetrievalServiceTest {
     private VectorStore vectorStore;
     private KbMapper kbMapper;
     private DocumentMapper documentMapper;
+    private ChunkMapper chunkMapper;
     private AiProperties props;
     private SubjectRecognitionService subjectRecognitionService;
     private RetrievalService service;
 
     @BeforeEach
     void setUp() {
-        MybatisPlusLambdaSupport.init(KbKnowledgeBase.class, KbDocument.class);
+        MybatisPlusLambdaSupport.init(KbKnowledgeBase.class, KbDocument.class, KbDocumentChunk.class);
         embeddingClient = mock(EmbeddingClient.class);
         vectorStore = mock(VectorStore.class);
         kbMapper = mock(KbMapper.class);
         documentMapper = mock(DocumentMapper.class);
+        chunkMapper = mock(ChunkMapper.class);
         subjectRecognitionService = mock(SubjectRecognitionService.class);
         props = new AiProperties();
         props.getMilvus().setTopK(6);
         props.getMilvus().setScoreThreshold(0.3);
-        service = new RetrievalService(embeddingClient, vectorStore, kbMapper, documentMapper,
+        service = new RetrievalService(embeddingClient, vectorStore, kbMapper, documentMapper, chunkMapper,
                 props, subjectRecognitionService);
     }
 
@@ -64,6 +67,7 @@ class RetrievalServiceTest {
         kb.setVisibility(visibility);
         kb.setStatus(1);
         kb.setName("考研数学一");
+        kb.setPublishStatus("PUBLISHED");
         return kb;
     }
 
@@ -71,7 +75,19 @@ class RetrievalServiceTest {
         KbDocument d = new KbDocument();
         d.setId(id);
         d.setKbId(kbId);
+        d.setStatus("READY");
+        d.setPublishStatus("PUBLISHED");
+        d.setActiveContentVersion(1);
+        d.setProcessingContentVersion(2);
         return d;
+    }
+
+    private KbDocumentChunk chunk(Long id, Long docId, int version) {
+        KbDocumentChunk chunk = new KbDocumentChunk();
+        chunk.setId(id);
+        chunk.setDocId(docId);
+        chunk.setContentVersion(version);
+        return chunk;
     }
 
     @Test
@@ -79,10 +95,13 @@ class RetrievalServiceTest {
     void studentScopeUsesPublicKbAndPublishedDocs() {
         when(kbMapper.selectList(any())).thenReturn(List.of(kb(1L, 1)));
         when(documentMapper.selectList(any())).thenReturn(List.of(doc(10L, 1L), doc(11L, 1L)));
+        when(chunkMapper.selectList(any())).thenReturn(List.of(
+                chunk(1001L, 10L, 1), chunk(2001L, 10L, 2),
+                chunk(1002L, 11L, 1), chunk(2002L, 11L, 2)));
 
         String expr = service.buildExpr(new RetrievalService.Query(null, null, null, false, 0, null));
 
-        assertEquals("kb_id in [1] && doc_id in [10, 11]", expr);
+        assertEquals("kb_id in [1] && doc_id in [10, 11] && chunk_id in [1001, 1002]", expr);
     }
 
     @Test
@@ -90,11 +109,13 @@ class RetrievalServiceTest {
     void subjectAndKnowledgePointFilters() {
         when(kbMapper.selectById(1L)).thenReturn(kb(1L, 1));
         when(documentMapper.selectList(any())).thenReturn(List.of(doc(10L, 1L)));
+        when(chunkMapper.selectList(any())).thenReturn(List.of(
+                chunk(1001L, 10L, 1), chunk(2001L, 10L, 2)));
 
         String expr = service.buildExpr(new RetrievalService.Query(
-                1L, "数学一", List.of(7L, 9L), true, 5, null));
+                1L, "数学一", List.of(7L, 9L), true, 5, null, true));
 
-        assertEquals("subject == \"数学一\" && kb_id in [1] && doc_id in [10] "
+        assertEquals("subject == \"数学一\" && kb_id in [1] && doc_id in [10] && chunk_id in [2001] "
                 + "&& knowledge_point_id in [7, 9]", expr);
     }
 
@@ -139,6 +160,8 @@ class RetrievalServiceTest {
     void topKThresholdAndMetadata() {
         when(kbMapper.selectById(1L)).thenReturn(kb(1L, 1));
         when(documentMapper.selectList(any())).thenReturn(List.of(doc(10L, 1L)));
+        when(chunkMapper.selectList(any())).thenReturn(List.of(
+                chunk(1001L, 10L, 1), chunk(2001L, 10L, 2)));
         when(embeddingClient.embedOne("中值定理怎么用")).thenReturn(new float[]{0.1f, 0.2f});
         when(vectorStore.search(any(), anyString(), anyInt())).thenReturn(List.of(
                 new VectorStore.Hit(1001L, 10L, 1L, "拉格朗日中值定理内容", "高数.md",
@@ -162,6 +185,8 @@ class RetrievalServiceTest {
     void adminRetrievalTestIncludesUnpublishedDocs() {
         when(kbMapper.selectById(1L)).thenReturn(kb(1L, 1));
         when(documentMapper.selectList(any())).thenReturn(List.of(doc(10L, 1L)));
+        when(chunkMapper.selectList(any())).thenReturn(List.of(
+                chunk(1001L, 10L, 1), chunk(2001L, 10L, 2)));
 
         service.buildExpr(new RetrievalService.Query(1L, null, null, true, 5, null, true));
         String adminSql = capturedDocSql();
@@ -169,7 +194,8 @@ class RetrievalServiceTest {
         service.buildExpr(new RetrievalService.Query(1L, null, null, true, 5, null, false));
         String studentSql = capturedDocSql();
 
-        assertFalse(adminSql.contains("publish_status"), "检索测试不应限制发布状态：" + adminSql);
+        assertTrue(adminSql.toUpperCase().contains(" OR "),
+                "管理端应包含 READY 草稿或旧发布版本：" + adminSql);
         assertTrue(studentSql.contains("publish_status"), "学生链路必须限制发布状态：" + studentSql);
     }
 
@@ -192,6 +218,7 @@ class RetrievalServiceTest {
     void recognizedSubjectIsApplied() {
         when(kbMapper.selectById(1L)).thenReturn(kb(1L, 1));
         when(documentMapper.selectList(any())).thenReturn(List.of(doc(10L, 1L)));
+        when(chunkMapper.selectList(any())).thenReturn(List.of(chunk(1001L, 10L, 1)));
         when(subjectRecognitionService.recognize("中值定理怎么用")).thenReturn("数学一");
         when(embeddingClient.embedOne("中值定理怎么用")).thenReturn(new float[]{0.1f});
 
@@ -209,6 +236,7 @@ class RetrievalServiceTest {
     void unrecognizedSubjectKeepsScope() {
         when(kbMapper.selectById(1L)).thenReturn(kb(1L, 1));
         when(documentMapper.selectList(any())).thenReturn(List.of(doc(11L, 1L)));
+        when(chunkMapper.selectList(any())).thenReturn(List.of(chunk(1002L, 11L, 1)));
         when(subjectRecognitionService.recognize("考研总分多少")).thenReturn(null);
         when(embeddingClient.embedOne(anyString())).thenReturn(new float[]{0.1f});
         when(vectorStore.search(any(), anyString(), anyInt())).thenReturn(List.of());
@@ -218,6 +246,6 @@ class RetrievalServiceTest {
         org.mockito.ArgumentCaptor<String> expr =
                 org.mockito.ArgumentCaptor.forClass(String.class);
         verify(vectorStore).search(any(), expr.capture(), anyInt());
-        assertEquals("kb_id in [1] && doc_id in [11]", expr.getValue());
+        assertEquals("kb_id in [1] && doc_id in [11] && chunk_id in [1002]", expr.getValue());
     }
 }

@@ -18,7 +18,9 @@ import com.group4.kaoyan.modules.knowledge.service.RetrievalService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -126,10 +128,15 @@ public class KnowledgeBaseAdminService {
      * 命中范围是“处理完成（READY）”的切片，包含尚未发布的草稿文档，
      * 这样运营可以先验证命中效果再执行发布；学生答疑仍只认 PUBLISHED。
      */
+    @Transactional
     public RetrievalTestResp retrievalTest(Long kbId, RetrievalTestReq req) {
         requireKb(kbId);
         if (req == null || req.query() == null || req.query().isBlank()) {
             throw new BizException("检索问题不能为空");
+        }
+        if (req.subject() != null && !req.subject().isBlank()
+                && !KnowledgeConstants.SUBJECT_MATH1.equals(req.subject().trim())) {
+            throw new BizException("不支持的科目：" + req.subject());
         }
         int topK = req.topK() == null || req.topK() <= 0 ? 5 : Math.min(req.topK(), 50);
         List<Long> kpIds = req.knowledgePointIds() == null ? List.of()
@@ -137,16 +144,31 @@ public class KnowledgeBaseAdminService {
         RetrievalService.Query q = new RetrievalService.Query(kbId, req.subject(), kpIds, true, topK, null, true);
         List<RetrievalService.Retrieved> hits = retrievalService.retrieve(q, req.query());
 
-        Map<Long, String> kpNames = kpIds.isEmpty() ? Map.of() : kpIds.stream()
-                .map(knowledgePointMapper::selectById)
-                .filter(java.util.Objects::nonNull)
-                .collect(java.util.stream.Collectors.toMap(KnowledgePoint::getId, KnowledgePoint::getName));
+        List<Long> hitKpIds = hits.stream()
+                .map(RetrievalService.Retrieved::knowledgePointId)
+                .filter(id -> id > 0)
+                .distinct()
+                .toList();
+        Map<Long, String> kpNames = hitKpIds.isEmpty() ? Map.of()
+                : knowledgePointMapper.selectList(Wrappers.<KnowledgePoint>lambdaQuery()
+                                .in(KnowledgePoint::getId, hitKpIds))
+                        .stream()
+                        .collect(java.util.stream.Collectors.toMap(
+                                KnowledgePoint::getId, KnowledgePoint::getName));
         Map<Long, String> docNames = new HashMap<>();
         if (!hits.isEmpty()) {
             List<Long> docIds = hits.stream().map(RetrievalService.Retrieved::docId).distinct().toList();
             for (KbDocument d : documentMapper.selectList(Wrappers.<KbDocument>lambdaQuery()
                     .in(KbDocument::getId, docIds))) {
                 docNames.put(d.getId(), d.getOriginalFilename());
+            }
+            for (Long docId : docIds) {
+                documentMapper.update(null, Wrappers.<KbDocument>lambdaUpdate()
+                        .eq(KbDocument::getId, docId)
+                        .eq(KbDocument::getStatus, KnowledgeConstants.DOC_READY)
+                        .setSql("retrieval_test_version = processing_content_version")
+                        .set(KbDocument::getRetrievalTestTime, LocalDateTime.now())
+                        .set(KbDocument::getUpdateTime, LocalDateTime.now()));
             }
         }
         List<RetrievalItem> items = hits.stream().map(h -> new RetrievalItem(

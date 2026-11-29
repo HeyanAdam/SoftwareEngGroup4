@@ -3,6 +3,7 @@ package com.group4.kaoyan.modules.knowledge.service;
 import cn.hutool.crypto.digest.DigestUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.group4.kaoyan.common.BizException;
+import com.group4.kaoyan.common.ErrorCode;
 import com.group4.kaoyan.common.config.AiProperties;
 import com.group4.kaoyan.modules.knowledge.KnowledgeConstants;
 import com.group4.kaoyan.modules.knowledge.entity.KbDocument;
@@ -96,10 +97,13 @@ public class DocumentProcessService {
         }
         KbKnowledgeBase kb = kbMapper.selectById(doc.getKbId());
         String subject = resolveSubject(doc, kb);
+        int contentVersion = doc.getProcessingContentVersion() == null
+                ? 1 : doc.getProcessingContentVersion();
 
         // 记录旧切片：新版本全部成功后再清理，保证已发布文档重试期间可检索
         List<KbDocumentChunk> olds = chunkMapper.selectList(Wrappers.<KbDocumentChunk>lambdaQuery()
-                .select(KbDocumentChunk::getId).eq(KbDocumentChunk::getDocId, docId));
+                .select(KbDocumentChunk::getId, KbDocumentChunk::getContentVersion)
+                .eq(KbDocumentChunk::getDocId, docId));
         List<Long> oldChunkIds = olds.stream().map(KbDocumentChunk::getId).toList();
 
         updateStatus(docId, KnowledgeConstants.DOC_PARSING, null);
@@ -139,6 +143,7 @@ public class DocumentProcessService {
                 c.setKbId(doc.getKbId());
                 c.setUserId(doc.getUserId());
                 c.setChunkIndex(i);
+                c.setContentVersion(contentVersion);
                 c.setContent(s.content());
                 c.setCharCount(s.content().length());
                 c.setPageNo(s.pageNo());
@@ -167,10 +172,20 @@ public class DocumentProcessService {
             throw e;
         }
 
-        // 新版本已就绪：原子切换，删除旧切片与旧向量
-        if (!oldChunkIds.isEmpty()) {
-            vectorStore.deleteByChunkIds(oldChunkIds);
-            chunkMapper.deleteByIds(oldChunkIds);
+        // 新版本已生成。已发布文档继续保留 activeContentVersion 对应的旧切片，
+        // 由 publish() 在检索测试通过后完成切换；草稿则直接清理无用旧版本。
+        int activeVersion = doc.getActiveContentVersion() == null ? 0 : doc.getActiveContentVersion();
+        boolean keepActiveVersion = KnowledgeConstants.PUBLISH_PUBLISHED.equals(doc.getPublishStatus())
+                && activeVersion > 0;
+        List<Long> cleanupIds = olds.stream()
+                .filter(c -> !keepActiveVersion
+                        || c.getContentVersion() == null
+                        || c.getContentVersion() != activeVersion)
+                .map(KbDocumentChunk::getId)
+                .toList();
+        if (!cleanupIds.isEmpty()) {
+            vectorStore.deleteByChunkIds(cleanupIds);
+            chunkMapper.deleteByIds(cleanupIds);
         }
 
         documentMapper.update(null, Wrappers.<KbDocument>lambdaUpdate()
@@ -179,9 +194,12 @@ public class DocumentProcessService {
                 .set(KbDocument::getStatus, KnowledgeConstants.DOC_READY)
                 .set(KbDocument::getErrorMsg, null)
                 .set(KbDocument::getSubject, subject)
+                .set(KbDocument::getRetrievalTestVersion, null)
+                .set(KbDocument::getRetrievalTestTime, null)
                 .set(KbDocument::getUpdateTime, LocalDateTime.now()));
-        log.info("文档处理完成 docId={}，科目={}，切片数={}，旧切片数={}",
-                docId, subject, chunks.size(), oldChunkIds.size());
+        log.info("文档处理完成 docId={}，科目={}，版本={}，切片数={}，保留旧切片={}，清理旧切片={}",
+                docId, subject, contentVersion, chunks.size(),
+                oldChunkIds.size() - cleanupIds.size(), cleanupIds.size());
     }
 
     private void embedAndIndex(Long docId, KbDocument doc, String subject,
@@ -219,7 +237,8 @@ public class DocumentProcessService {
             try {
                 vectorStore.upsert(records);
             } catch (Exception e) {
-                throw new BizException(500, "Milvus 写入失败：" + e.getMessage());
+                throw new BizException(ErrorCode.SERVER_ERROR,
+                        "Milvus 写入失败：" + e.getMessage());
             }
             log.debug("已写入 Milvus：docId={}，batch={}-{}", docId, from, from + part.size() - 1);
         }

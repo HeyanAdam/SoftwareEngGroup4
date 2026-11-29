@@ -1,5 +1,7 @@
 package com.group4.kaoyan.common;
 
+import cn.dev33.satoken.exception.NotPermissionException;
+import cn.dev33.satoken.exception.NotRoleException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -25,6 +27,22 @@ class GlobalExceptionHandlerTest {
     void noPermission() {
         assertCode(handler.handleBiz(new BizException(ErrorCode.NO_PERMISSION, "无接口访问权限")),
                 ErrorCode.NO_PERMISSION, HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    @DisplayName("Sa-Token 缺少权限码或角色：403 + 10008")
+    void saTokenPermissionDenied() {
+        assertCode(handler.handleNotPermission(new NotPermissionException("kb:view")),
+                ErrorCode.NO_PERMISSION, HttpStatus.FORBIDDEN);
+        assertCode(handler.handleNotRole(new NotRoleException("CONTENT_OPERATOR")),
+                ErrorCode.NO_PERMISSION, HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    @DisplayName("默认业务参数异常：HTTP 400 + 业务码 10000")
+    void defaultBizExceptionUsesParamInvalidCode() {
+        assertCode(handler.handleBiz(new BizException("参数错误")),
+                ErrorCode.PARAM_INVALID, HttpStatus.BAD_REQUEST);
     }
 
     @Test

@@ -25,6 +25,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
@@ -134,13 +136,15 @@ public class DocumentAdminService {
                 .set(KbDocument::getSourceUrl, req.sourceUrl() == null ? doc.getSourceUrl() : req.sourceUrl())
                 .set(KbDocument::getAuthority, authority == null ? doc.getAuthority() : authority)
                 .set(KbDocument::getExamYear, req.examYear() == null ? doc.getExamYear() : req.examYear())
+                .set(KbDocument::getRetrievalTestVersion, null)
+                .set(KbDocument::getRetrievalTestTime, null)
                 .set(KbDocument::getUpdateTime, LocalDateTime.now()));
 
         boolean subjectChanged = !java.util.Objects.equals(doc.getSubject(), finalSubject);
         if (subjectChanged && KnowledgeConstants.DOC_READY.equals(doc.getStatus())) {
             log.info("文档科目变更，自动重跑流水线以同步向量元数据：docId={} {} -> {}",
                     docId, doc.getSubject(), finalSubject);
-            knowledgeService.reparse(docId);
+            reparseAfterCommit(docId);
         }
         return get(docId);
     }
@@ -148,7 +152,7 @@ public class DocumentAdminService {
     /** 绑定文档知识点：传 relations 时按关系写，否则 knowledgePointIds 一律按 PRIMARY 处理 */
     @Transactional
     public DocVO bindKnowledgePoints(Long docId, BindReq req) {
-        requireDoc(docId);
+        KbDocument doc = requireDoc(docId);
         if (req == null) {
             throw new BizException("请求体不能为空");
         }
@@ -164,8 +168,13 @@ public class DocumentAdminService {
             if (r.knowledgePointId() == null || r.knowledgePointId() <= 0) {
                 throw new BizException("知识点 ID 非法：" + r.knowledgePointId());
             }
-            if (knowledgePointMapper.selectById(r.knowledgePointId()) == null) {
+            KnowledgePoint point = knowledgePointMapper.selectById(r.knowledgePointId());
+            if (point == null) {
                 throw new BizException(404, "知识点不存在：" + r.knowledgePointId());
+            }
+            if (!java.util.Objects.equals(doc.getSubject(),
+                    point.getSubject())) {
+                throw new BizException("知识点科目与文档不一致：" + r.knowledgePointId());
             }
             String type = r.relationType() == null ? KnowledgeConstants.RELATION_PRIMARY
                     : r.relationType().trim().toUpperCase();
@@ -183,8 +192,14 @@ public class DocumentAdminService {
             entity.setWeight(r.weight() == null ? BigDecimal.ONE : r.weight());
             docKpMapper.insert(entity);
         }
-        // 文档只有一个 PRIMARY 知识点时，把还没绑定知识点的切片一并挂上，保证检索可按知识点过滤
-        bindChunksIfSinglePrimary(docId);
+        documentMapper.update(null, Wrappers.<KbDocument>lambdaUpdate()
+                .eq(KbDocument::getId, docId)
+                .set(KbDocument::getRetrievalTestVersion, null)
+                .set(KbDocument::getRetrievalTestTime, null)
+                .set(KbDocument::getUpdateTime, LocalDateTime.now()));
+        if (KnowledgeConstants.DOC_READY.equals(doc.getStatus())) {
+            reparseAfterCommit(docId);
+        }
         return get(docId);
     }
 
@@ -193,9 +208,13 @@ public class DocumentAdminService {
         knowledgeService.reparse(docId);
     }
 
+    @Transactional
     public DocVO publish(Long docId) {
         KbDocument doc = requireDoc(docId);
-        if (KnowledgeConstants.PUBLISH_PUBLISHED.equals(doc.getPublishStatus())) {
+        int processingVersion = versionOf(doc.getProcessingContentVersion());
+        if (KnowledgeConstants.PUBLISH_PUBLISHED.equals(doc.getPublishStatus())
+                && versionOf(doc.getActiveContentVersion()) == processingVersion) {
+            cleanupObsoleteChunks(docId, processingVersion);
             return toVo(doc);
         }
         if (!KnowledgeConstants.DOC_READY.equals(doc.getStatus())) {
@@ -213,27 +232,40 @@ public class DocumentAdminService {
             throw new BizException("文档未绑定 PRIMARY 知识点，不能发布");
         }
         long chunkCount = chunkMapper.selectCount(Wrappers.<KbDocumentChunk>lambdaQuery()
-                .eq(KbDocumentChunk::getDocId, docId));
+                .eq(KbDocumentChunk::getDocId, docId)
+                .eq(KbDocumentChunk::getContentVersion, processingVersion));
         if (chunkCount == 0) {
             throw new BizException("文档没有切片，不能发布");
+        }
+        long boundChunkCount = chunkMapper.selectCount(Wrappers.<KbDocumentChunk>lambdaQuery()
+                .eq(KbDocumentChunk::getDocId, docId)
+                .eq(KbDocumentChunk::getContentVersion, processingVersion)
+                .isNotNull(KbDocumentChunk::getKnowledgePointId));
+        if (boundChunkCount == 0) {
+            throw new BizException("文档切片尚未绑定知识点，不能发布");
+        }
+        if (versionOf(doc.getRetrievalTestVersion()) != processingVersion) {
+            throw new BizException("当前版本尚未通过检索测试，不能发布");
         }
         documentMapper.update(null, Wrappers.<KbDocument>lambdaUpdate()
                 .eq(KbDocument::getId, docId)
                 .set(KbDocument::getPublishStatus, KnowledgeConstants.PUBLISH_PUBLISHED)
+                .set(KbDocument::getActiveContentVersion, processingVersion)
                 .set(KbDocument::getChunkCount, (int) chunkCount)
                 .set(KbDocument::getUpdateTime, LocalDateTime.now()));
+        cleanupObsoleteChunks(docId, processingVersion);
         log.info("文档已发布 docId={}，切片={}，知识点={}", docId, chunkCount, primaries);
         return get(docId);
     }
 
     public DocVO unpublish(Long docId) {
         KbDocument doc = requireDoc(docId);
-        if (KnowledgeConstants.PUBLISH_DRAFT.equals(doc.getPublishStatus())) {
+        if (KnowledgeConstants.PUBLISH_ARCHIVED.equals(doc.getPublishStatus())) {
             return toVo(doc);
         }
         documentMapper.update(null, Wrappers.<KbDocument>lambdaUpdate()
                 .eq(KbDocument::getId, docId)
-                .set(KbDocument::getPublishStatus, KnowledgeConstants.PUBLISH_DRAFT)
+                .set(KbDocument::getPublishStatus, KnowledgeConstants.PUBLISH_ARCHIVED)
                 .set(KbDocument::getUpdateTime, LocalDateTime.now()));
         log.info("文档已撤回 docId={}", docId);
         return get(docId);
@@ -250,6 +282,7 @@ public class DocumentAdminService {
         KbDocument doc = requireDoc(docId);
         List<KbDocumentChunk> chunks = chunkMapper.selectList(Wrappers.<KbDocumentChunk>lambdaQuery()
                 .eq(KbDocumentChunk::getDocId, docId)
+                .eq(KbDocumentChunk::getContentVersion, versionOf(doc.getProcessingContentVersion()))
                 .orderByAsc(KbDocumentChunk::getChunkIndex));
         Map<Long, String> kpNames = knowledgePointNames(chunks.stream()
                 .map(KbDocumentChunk::getKnowledgePointId).filter(java.util.Objects::nonNull)
@@ -269,9 +302,17 @@ public class DocumentAdminService {
         if (chunk == null || !docId.equals(chunk.getDocId())) {
             throw new BizException(404, "切片不存在：" + chunkId);
         }
-        if (req.knowledgePointId() != null && req.knowledgePointId() > 0
-                && knowledgePointMapper.selectById(req.knowledgePointId()) == null) {
-            throw new BizException(404, "知识点不存在：" + req.knowledgePointId());
+        if (req.knowledgePointId() != null && req.knowledgePointId() <= 0) {
+            throw new BizException("知识点 ID 非法：" + req.knowledgePointId());
+        }
+        if (req.knowledgePointId() != null) {
+            KnowledgePoint point = knowledgePointMapper.selectById(req.knowledgePointId());
+            if (point == null) {
+                throw new BizException(404, "知识点不存在：" + req.knowledgePointId());
+            }
+            if (!java.util.Objects.equals(doc.getSubject(), point.getSubject())) {
+                throw new BizException("知识点科目与文档不一致：" + req.knowledgePointId());
+            }
         }
         String contentType = normalize(req.contentType(), KnowledgeConstants.CONTENT_TYPES, "内容类型");
         String content = req.content() == null ? chunk.getContent() : req.content().trim();
@@ -287,6 +328,16 @@ public class DocumentAdminService {
                 .set(req.chapter() != null, KbDocumentChunk::getChapter, req.chapter())
                 .set(req.heading() != null, KbDocumentChunk::getHeading, req.heading())
                 .set(contentType != null, KbDocumentChunk::getContentType, contentType));
+
+        boolean changesServingVersion = KnowledgeConstants.PUBLISH_PUBLISHED.equals(doc.getPublishStatus())
+                && versionOf(doc.getActiveContentVersion()) == versionOf(chunk.getContentVersion());
+        documentMapper.update(null, Wrappers.<KbDocument>lambdaUpdate()
+                .eq(KbDocument::getId, docId)
+                .set(KbDocument::getRetrievalTestVersion, null)
+                .set(KbDocument::getRetrievalTestTime, null)
+                .set(changesServingVersion, KbDocument::getPublishStatus,
+                        KnowledgeConstants.PUBLISH_ARCHIVED)
+                .set(KbDocument::getUpdateTime, LocalDateTime.now()));
 
         KbDocumentChunk updated = chunkMapper.selectById(chunkId);
         // 切片内容或元数据变更后必须重建这条向量，否则 Milvus 里还是旧内容
@@ -319,15 +370,34 @@ public class DocumentAdminService {
 
     // ---------- 内部 ----------
 
-    private void bindChunksIfSinglePrimary(Long docId) {
-        List<Long> primaries = primaryKnowledgePointIds(docId);
-        if (primaries.size() != 1) {
+    private void cleanupObsoleteChunks(Long docId, int activeVersion) {
+        List<Long> obsoleteIds = chunkMapper.selectList(Wrappers.<KbDocumentChunk>lambdaQuery()
+                        .select(KbDocumentChunk::getId)
+                        .eq(KbDocumentChunk::getDocId, docId)
+                        .ne(KbDocumentChunk::getContentVersion, activeVersion))
+                .stream().map(KbDocumentChunk::getId).toList();
+        if (obsoleteIds.isEmpty()) {
             return;
         }
-        chunkMapper.update(null, Wrappers.<KbDocumentChunk>lambdaUpdate()
-                .eq(KbDocumentChunk::getDocId, docId)
-                .isNull(KbDocumentChunk::getKnowledgePointId)
-                .set(KbDocumentChunk::getKnowledgePointId, primaries.get(0)));
+        vectorStore.deleteByChunkIds(obsoleteIds);
+        chunkMapper.deleteByIds(obsoleteIds);
+    }
+
+    private static int versionOf(Integer version) {
+        return version == null ? 0 : version;
+    }
+
+    private void reparseAfterCommit(Long docId) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    knowledgeService.reparse(docId);
+                }
+            });
+            return;
+        }
+        knowledgeService.reparse(docId);
     }
 
     private List<Long> primaryKnowledgePointIds(Long docId) {

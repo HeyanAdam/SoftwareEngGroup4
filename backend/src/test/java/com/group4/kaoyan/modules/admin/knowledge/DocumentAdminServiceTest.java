@@ -78,6 +78,8 @@ class DocumentAdminServiceTest {
         d.setFileExt("md");
         d.setStatus(status);
         d.setPublishStatus(publishStatus);
+        d.setActiveContentVersion("PUBLISHED".equals(publishStatus) ? 1 : 0);
+        d.setProcessingContentVersion(1);
         d.setSubject(subject);
         d.setChunkCount(3);
         return d;
@@ -130,6 +132,7 @@ class DocumentAdminServiceTest {
     @DisplayName("READY + 已绑定知识点 + 知识库已发布，可以发布")
     void publishSuccess() {
         KbDocument draft = doc("READY", "DRAFT", "数学一");
+        draft.setRetrievalTestVersion(1);
         KbDocument published = doc("READY", "PUBLISHED", "数学一");
         when(documentMapper.selectById(1L)).thenReturn(draft, published);
         when(kbMapper.selectById(1L)).thenReturn(kb("PUBLISHED"));
@@ -149,11 +152,49 @@ class DocumentAdminServiceTest {
     }
 
     @Test
-    @DisplayName("已撤回的文档再次撤回幂等，不重复写库")
-    void unpublishIdempotent() {
+    @DisplayName("未通过检索测试的文档不能发布")
+    void publishRequiresRetrievalTest() {
         when(documentMapper.selectById(1L)).thenReturn(doc("READY", "DRAFT", "数学一"));
+        when(kbMapper.selectById(1L)).thenReturn(kb("PUBLISHED"));
+        when(docKpMapper.selectList(any())).thenReturn(List.of(relation(7L)));
+        when(chunkMapper.selectCount(any())).thenReturn(3L);
+
+        BizException error = assertThrows(BizException.class, () -> service.publish(1L));
+        assertTrue(error.getMessage().contains("尚未通过检索测试"));
+    }
+
+    @Test
+    @DisplayName("检索测试通过后发布切到最新版本，并清理旧切片与旧向量")
+    void publishSwitchesToTestedVersion() {
+        KbDocument staged = doc("READY", "PUBLISHED", "数学一");
+        staged.setActiveContentVersion(1);
+        staged.setProcessingContentVersion(2);
+        staged.setRetrievalTestVersion(2);
+        KbDocument switched = doc("READY", "PUBLISHED", "数学一");
+        switched.setActiveContentVersion(2);
+        switched.setProcessingContentVersion(2);
+        switched.setRetrievalTestVersion(2);
+        when(documentMapper.selectById(1L)).thenReturn(staged, switched);
+        when(kbMapper.selectById(1L)).thenReturn(kb("PUBLISHED"));
+        when(docKpMapper.selectList(any())).thenReturn(List.of(relation(7L)));
+        when(chunkMapper.selectCount(any())).thenReturn(2L);
+        KbDocumentChunk obsolete = new KbDocumentChunk();
+        obsolete.setId(1001L);
+        when(chunkMapper.selectList(any())).thenReturn(List.of(obsolete));
+
+        DocumentAdminService.DocVO result = service.publish(1L);
+
+        assertEquals("PUBLISHED", result.publishStatus());
+        verify(vectorStore).deleteByChunkIds(List.of(1001L));
+        verify(chunkMapper).deleteByIds(List.of(1001L));
+    }
+
+    @Test
+    @DisplayName("已归档文档再次撤回幂等，不重复写库")
+    void unpublishIdempotent() {
+        when(documentMapper.selectById(1L)).thenReturn(doc("READY", "ARCHIVED", "数学一"));
         DocumentAdminService.DocVO vo = service.unpublish(1L);
-        assertEquals("DRAFT", vo.publishStatus());
+        assertEquals("ARCHIVED", vo.publishStatus());
         verify(documentMapper, never()).update(any(), any());
     }
 
@@ -230,18 +271,20 @@ class DocumentAdminServiceTest {
     }
 
     @Test
-    @DisplayName("单个 PRIMARY 知识点时自动把未绑定切片挂上")
-    void bindChunksWhenSinglePrimary() {
+    @DisplayName("READY 文档绑定知识点后重新生成新版本，不直接篡改当前版本")
+    void bindKnowledgePointsSchedulesReparse() {
         when(documentMapper.selectById(1L)).thenReturn(doc("READY", "DRAFT", "数学一"));
         when(docKpMapper.selectList(any())).thenReturn(List.of(relation(7L)));
         KnowledgePoint kp = new KnowledgePoint();
         kp.setId(7L);
         kp.setName("拉格朗日中值定理");
+        kp.setSubject("数学一");
         when(knowledgePointMapper.selectById(7L)).thenReturn(kp);
         when(knowledgePointMapper.selectList(any())).thenReturn(List.of(kp));
 
         service.bindKnowledgePoints(1L, new DocumentAdminService.BindReq(List.of(7L), null));
 
-        verify(chunkMapper).update(any(), any());
+        verify(knowledgeService).reparse(1L);
+        verify(chunkMapper, never()).update(any(), any());
     }
 }
