@@ -106,9 +106,11 @@ async function adminUpload<T>(
   url: string,
   formData: FormData,
   onProgress?: UploadProgressHandler,
+  signal?: AbortSignal,
 ): Promise<T> {
   const response = await adminRequest.post<ApiResult<T>>(url, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
+    signal,
     onUploadProgress: (event) => {
       if (!onProgress) return
       const total = event.total ?? 0
@@ -175,6 +177,7 @@ export function uploadDocument(
   file: File,
   meta: UploadDocumentMeta,
   onProgress?: UploadProgressHandler,
+  signal?: AbortSignal,
 ): Promise<KnowledgeDocument> {
   if (KNOWLEDGE_ADMIN_MOCK) {
     return knowledgeAdminMock.uploadDocument(kbId, { name: file.name, size: file.size }, meta, onProgress)
@@ -188,7 +191,9 @@ export function uploadDocument(
   formData.append('sourceUrl', meta.sourceUrl)
   if (meta.authority) formData.append('authority', meta.authority)
   if (meta.examYear !== null) formData.append('examYear', String(meta.examYear))
-  return adminUpload<KnowledgeDocument>(KNOWLEDGE_ADMIN_PATHS.documents(kbId), formData, onProgress)
+  // 契约未定义 remark：这里照成员 C 文档 §9 提交，后端暂未接收（不会落库）
+  if (meta.remark) formData.append('remark', meta.remark)
+  return adminUpload<KnowledgeDocument>(KNOWLEDGE_ADMIN_PATHS.documents(kbId), formData, onProgress, signal)
 }
 
 export function getDocument(docId: number): Promise<KnowledgeDocument> {

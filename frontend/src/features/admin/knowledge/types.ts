@@ -255,7 +255,7 @@ export interface DocumentQuery {
   page_size: number
 }
 
-/** 上传表单（契约 §11.3 上传表单字段，逐字对齐） */
+/** 上传表单（契约 §11.3 上传表单字段，逐字对齐；remark 见成员 C 文档 §9） */
 export interface UploadDocumentMeta {
   subject: string
   docType: DocType | ''
@@ -264,6 +264,8 @@ export interface UploadDocumentMeta {
   sourceUrl: string
   authority: Authority | ''
   examYear: number | null
+  /** 备注：契约未定义，后端上传接口暂未接收 */
+  remark?: string
 }
 
 export interface UpdateDocumentPayload {

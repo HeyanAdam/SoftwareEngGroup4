@@ -42,6 +42,7 @@ const pageNum = ref(1)
 const pageSize = ref(10)
 
 const query = reactive({
+  subject: '',
   keyword: '',
   knowledgePointId: '' as number | '',
   type: '' as QuestionQuery['type'],
@@ -49,6 +50,8 @@ const query = reactive({
   reviewStatus: '' as QuestionQuery['reviewStatus'],
   publishStatus: '' as QuestionQuery['publishStatus'],
 })
+
+const SUBJECT_OPTIONS = ['数学一', '数学二', '数学三']
 
 const editorVisible = ref(false)
 const importVisible = ref(false)
@@ -62,7 +65,7 @@ async function load(): Promise<void> {
   try {
     const page = await listQuestions({
       keyword: query.keyword.trim() || undefined,
-      subject: props.subject || undefined,
+      subject: query.subject || undefined,
       knowledgePointId: query.knowledgePointId,
       type: query.type,
       difficulty: query.difficulty,
@@ -98,6 +101,7 @@ function handleSearch(): void {
 }
 
 function handleReset(): void {
+  query.subject = props.subject || ''
   query.keyword = ''
   query.knowledgePointId = ''
   query.type = ''
@@ -108,11 +112,19 @@ function handleReset(): void {
   void load()
 }
 
-watch(() => props.subject, () => {
-  pageNum.value = 1
+watch(
+  () => props.subject,
+  (subject) => {
+    // 切知识库时科目跟随，但用户仍可在下拉里改成全部或其他科目
+    query.subject = subject || ''
+    pageNum.value = 1
+    void load()
+  },
+)
+onMounted(() => {
+  query.subject = props.subject || ''
   void load()
 })
-onMounted(() => void load())
 
 const reviewStatusOptions = computed(() =>
   (Object.keys(REVIEW_STATUS_LABEL) as Array<keyof typeof REVIEW_STATUS_LABEL>).map((value) => ({
@@ -229,6 +241,9 @@ function pointNames(question: Question): string[] {
 <template>
   <div class="question-table">
     <div class="question-table__toolbar">
+      <el-select v-model="query.subject" size="small" clearable placeholder="全部科目" class="question-table__select--sm">
+        <el-option v-for="subject in SUBJECT_OPTIONS" :key="subject" :label="subject" :value="subject" />
+      </el-select>
       <el-input
         v-model="query.keyword"
         class="question-table__keyword"

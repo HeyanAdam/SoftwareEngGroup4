@@ -19,6 +19,7 @@ interface UploadRow {
   status: RowStatus
   progress: number
   error: string | null
+  controller?: AbortController
 }
 
 const props = defineProps<{
@@ -45,6 +46,7 @@ const meta = reactive({
   sourceUrl: '',
   authority: 'TEAM_REVIEWED',
   examYear: 2027 as number | null,
+  remark: '',
 })
 
 watch(
@@ -59,6 +61,7 @@ watch(
     meta.sourceUrl = ''
     meta.authority = 'TEAM_REVIEWED'
     meta.examYear = 2027
+    meta.remark = ''
   },
 )
 
@@ -81,7 +84,10 @@ function removeRow(id: number): void {
 
 function cancelRow(row: UploadRow): void {
   if (row.status === 'uploading') {
+    // 真正中断在途请求，而不是只改一个本地标记
+    row.controller?.abort()
     row.status = 'canceled'
+    row.error = null
     return
   }
   removeRow(row.id)
@@ -103,6 +109,7 @@ function buildMeta(): UploadDocumentMeta {
     sourceUrl: meta.sourceUrl.trim(),
     authority: meta.authority as UploadDocumentMeta['authority'],
     examYear: meta.examYear,
+    remark: meta.remark.trim(),
   }
 }
 
@@ -115,17 +122,31 @@ async function uploadOne(row: UploadRow): Promise<void> {
   row.status = 'uploading'
   row.progress = 0
   row.error = null
+  row.controller = new AbortController()
   try {
-    await uploadDocument(props.kbId, row.file, buildMeta(), (percent) => {
-      if (row.status === 'uploading') row.progress = percent
-    })
+    await uploadDocument(
+      props.kbId,
+      row.file,
+      buildMeta(),
+      (percent) => {
+        if (row.status === 'uploading') row.progress = percent
+      },
+      row.controller.signal,
+    )
     if (isCanceled(row)) return
     row.status = 'success'
     row.progress = 100
   } catch (error) {
     if (isCanceled(row)) return
+    // 主动取消会抛 CanceledError，这里不再当失败展示
+    if (row.controller?.signal.aborted) {
+      row.status = 'canceled'
+      return
+    }
     row.status = 'failed'
     row.error = error instanceof ApiError ? error.message : '上传失败，请重试'
+  } finally {
+    row.controller = undefined
   }
 }
 
@@ -286,6 +307,16 @@ function statusText(row: UploadRow): string {
         </el-form-item>
         <el-form-item label="考试年度">
           <el-input-number v-model="meta.examYear" :min="1990" :max="2100" :step="1" controls-position="right" />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input
+            v-model="meta.remark"
+            type="textarea"
+            :rows="2"
+            maxlength="255"
+            show-word-limit
+            placeholder="如：教材第 3 章，含课后题；契约未定义该字段，当前后端不会落库"
+          />
         </el-form-item>
       </el-form>
 

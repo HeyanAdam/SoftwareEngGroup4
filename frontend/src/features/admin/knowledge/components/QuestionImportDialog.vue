@@ -26,7 +26,7 @@ const TEMPLATE = `[
     "stem": "拉格朗日中值定理成立的条件是什么？",
     "options": { "A": "闭区间连续、开区间可导", "B": "只需区间端点连续" },
     "answer": "A",
-    "explanation": "",
+    "explanation": "闭区间连续、开区间可导是定理成立的前提",
     "knowledgePoints": [{ "id": 1, "relationType": "PRIMARY" }]
   }
 ]`
@@ -76,7 +76,7 @@ function fillTemplate(): void {
   >
     <p class="question-import__tip">
       后端接收裸文本：JSON 数组，或含 <code>items</code> 列表的 YAML；每条必须带
-      <code>questionCode</code>，按编号新增或更新。
+      <code>questionCode</code>，且 <code>stem</code>、<code>answer</code>、<code>explanation</code> 不能为空。
       <el-button link type="primary" @click="fillTemplate">填入模板</el-button>
     </p>
     <el-input v-model="text" type="textarea" :rows="10" placeholder="粘贴 JSON 数组或 YAML" />

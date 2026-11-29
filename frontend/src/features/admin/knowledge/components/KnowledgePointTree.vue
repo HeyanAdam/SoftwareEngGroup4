@@ -260,23 +260,25 @@ async function handleImport(): Promise<void> {
       >
         <template #default="{ data }">
           <div class="kp-tree__node">
-            <span class="kp-tree__name">{{ data.name }}</span>
-            <span class="kp-tree__code">{{ data.code }}</span>
-            <el-tag v-if="data.documentCount !== undefined" size="small" type="info" disable-transitions>
-              文档 {{ data.documentCount }}
-            </el-tag>
-            <el-tag v-if="data.questionCount !== undefined" size="small" type="info" disable-transitions>
-              题目 {{ data.questionCount }}
-            </el-tag>
-            <el-tag v-if="coverageOf(data) !== '未知'" size="small" :type="coverageTone(data)" disable-transitions>
-              {{ coverageOf(data) }}
-            </el-tag>
-            <el-tag v-if="data.difficulty" size="small" type="info" disable-transitions>
-              {{ difficultyLabel(data.difficulty) }}
-            </el-tag>
-            <span v-if="data.aliases && data.aliases.length" class="kp-tree__aliases">
-              别名：{{ data.aliases.join('、') }}
-            </span>
+            <div class="kp-tree__main">
+              <span class="kp-tree__name">{{ data.name }}</span>
+              <span class="kp-tree__code">{{ data.code }}</span>
+              <el-tag v-if="data.documentCount !== undefined" size="small" type="info" disable-transitions>
+                文档 {{ data.documentCount }}
+              </el-tag>
+              <el-tag v-if="data.questionCount !== undefined" size="small" type="info" disable-transitions>
+                题目 {{ data.questionCount }}
+              </el-tag>
+              <el-tag v-if="coverageOf(data) !== '未知'" size="small" :type="coverageTone(data)" disable-transitions>
+                {{ coverageOf(data) }}
+              </el-tag>
+              <el-tag v-if="data.difficulty" size="small" type="info" disable-transitions>
+                {{ difficultyLabel(data.difficulty) }}
+              </el-tag>
+              <span v-if="data.aliases && data.aliases.length" class="kp-tree__aliases">
+                别名：{{ data.aliases.join('、') }}
+              </span>
+            </div>
             <span class="kp-tree__actions">
               <el-button v-if="canCreate" link type="primary" @click.stop="openCreate(data)">新增子级</el-button>
               <el-button v-if="canCreate" link type="primary" @click.stop="openEdit(data)">编辑</el-button>
@@ -391,14 +393,35 @@ async function handleImport(): Promise<void> {
   min-height: 240px;
 }
 
+.kp-tree__nodes :deep(.el-tree-node__content) {
+  height: auto;
+  min-height: 32px;
+  align-items: flex-start;
+  padding: 2px 0;
+}
+
 .kp-tree__node {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: flex-start;
+  gap: 4px 10px;
   flex-wrap: wrap;
   width: 100%;
-  padding: 2px 0;
+  padding: 4px 0;
   font-size: 12px;
+  min-width: 0;
+}
+
+.kp-tree__main {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.kp-tree__main :deep(.el-tag) {
+  flex: 0 0 auto;
 }
 
 .kp-tree__name {
@@ -421,6 +444,7 @@ async function handleImport(): Promise<void> {
   margin-left: auto;
   display: flex;
   gap: 2px;
+  flex: 0 0 auto;
   white-space: nowrap;
 }
 
