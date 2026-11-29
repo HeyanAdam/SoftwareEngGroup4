@@ -23,7 +23,7 @@
             演示数据（C-1）
           </el-tag>
           <el-tag :type="statusTag.type" size="small">{{ statusTag.text }}</el-tag>
-          <!-- 窄屏：推荐栏收进抽屉，用这个按钮打开（1440/1024 显示右栏，768/375 用抽屉） -->
+          <!-- 窄屏：推荐栏收进抽屉，用这个按钮打开（>=900 显示右栏，<900 用抽屉） -->
           <el-button
             v-if="!isWide && canRecommendation"
             size="small"
@@ -33,7 +33,7 @@
             data-test="open-coach-drawer"
             @click="coachDrawerVisible = true"
           >
-            导学建议
+            AI 建议
           </el-button>
         </div>
       </header>
@@ -73,19 +73,20 @@
       />
     </section>
 
-    <!-- 宽屏第三栏：即时导学推荐。数据来自前端 A 的 Insight Store，这里只负责何时触发 -->
+    <!-- 宽屏第三栏：答疑侧实时推荐。回答完成前只显示等待态，不显示上一条回答的推荐 -->
     <aside v-if="isWide && canRecommendation" class="chat-page__coach" data-test="chat-coach-aside">
-      <ChatCoachRail :conversation-id="chat.activeConversationId" />
+      <ChatCoachRail :assistant-message-id="coachMessageId" />
     </aside>
 
     <!-- 窄屏：同一份推荐换抽屉展示 -->
     <el-drawer
       v-model="coachDrawerVisible"
-      title="AI 导学建议"
+      title="AI 接着学"
       direction="rtl"
       :size="coachDrawerSize"
+      class="chat-page__coach-drawer"
     >
-      <ChatCoachRail :conversation-id="chat.activeConversationId" compact />
+      <ChatCoachRail :assistant-message-id="coachMessageId" compact />
     </el-drawer>
   </div>
 </template>
@@ -101,7 +102,13 @@ import ChatConversationList from './components/ChatConversationList.vue'
 import ChatMessageItem from './components/ChatMessageItem.vue'
 import ChatCoachRail from './components/ChatCoachRail.vue'
 import { createRealtimeChatClient } from './realtimeClient'
-import { loadCoachForConversation, loadCoachForMessage } from './chatCoach'
+import {
+  attachCoachRealtime,
+  loadCoachForMessage,
+  markCoachWaiting,
+  resetCoachForConversation,
+  shouldTriggerRecommendation,
+} from './chatCoach'
 import type { ChatViewMessage } from './types'
 
 const chat = useChatStore()
@@ -111,26 +118,30 @@ const canRecommendation = computed(() => hasPermission(PERMISSIONS.RECOMMENDATIO
 const draft = ref('')
 const scrollRef = ref<HTMLDivElement | null>(null)
 
-/** 宽屏断点：≥1180 出第三栏推荐，窄于它改为顶部按钮 + 抽屉（保证 1024/768/375 都不挤） */
-const WIDE_BREAKPOINT = 1180
+/** 宽屏断点：≥900 出第三栏推荐（960~1180 收窄为 280px），<900 改为顶部按钮 + 抽屉 */
+const WIDE_BREAKPOINT = 900
 const isWide = ref(typeof window !== 'undefined' && window.innerWidth >= WIDE_BREAKPOINT)
 const coachDrawerVisible = ref(false)
-/** 手机抽屉宽度：92vw 比固定像素稳，375 宽也不溢出 */
-const coachDrawerSize = ref('420px')
+/** 抽屉宽度：桌面 400px，手机 92%（指南第 15 章） */
+const coachDrawerSize = ref('400px')
+/** 当前已经完成的助手消息 ID；推荐只允许绑定这个上下文 */
+const coachMessageId = ref<number | null>(null)
 
 function syncViewport(): void {
   isWide.value = window.innerWidth >= WIDE_BREAKPOINT
-  coachDrawerSize.value = window.innerWidth < 768 ? '92%' : '440px'
+  coachDrawerSize.value = window.innerWidth < 600 ? '92%' : '400px'
 }
 
-onMounted(() => {
+onMounted(async () => {
   syncViewport()
   window.addEventListener('resize', syncViewport)
   // 已登录走真实链路；未登录（如直接打开演示页）继续用 C-1 的 mock
   if (localStorage.getItem(TOKEN_STORAGE_KEY) && getChatPort().kind !== 'realtime') {
     setChatPort(createRealtimeChatClient())
   }
-  void chat.init()
+  await chat.init()
+  // Chat Store 已经 connect 过同一个 port；再挂一个监听只收推荐/计划推送
+  attachCoachRealtime(getChatPort())
 })
 
 onBeforeUnmount(() => {
@@ -200,26 +211,16 @@ watch(
 
 /**
  * 已触发过推荐的那条助手消息签名（localId:serverId）。
- * 必须在下面的 immediate watcher 之前声明：immediate 会同步执行回调，晚声明会踩 TDZ。
+ * 历史消息加载完成后先把签名记下来，避免进页面时对最后一条旧回答发推荐请求。
  */
 let lastCoachSignature = ''
-
-/** 进入/切换会话：CONVERSATION + conversationId（草稿会话 id 为 null，不发请求） */
-watch(
-  () => chat.activeConversationId,
-  (conversationId) => {
-    lastCoachSignature = ''
-    if (!canRecommendation.value) return
-    void loadCoachForConversation(conversationId)
-  },
-  { immediate: true },
-)
+let coachHistoryReady = false
 
 /**
  * 一条助手回答完成才触发 MESSAGE 级推荐：
  * - 只看最后一条消息，且必须是 assistant；
  * - status === 'completed' 且 serverId 存在（delta 阶段 status 还是 streaming，绝不会命中）；
- * - 同一个 localId:serverId 只触发一次，避免 store 其它字段变化时重复请求。
+ * - 同一个 localId:serverId 只触发一次。
  */
 const completedAssistantSignature = computed(() => {
   const last = chat.messages[chat.messages.length - 1]
@@ -229,13 +230,56 @@ const completedAssistantSignature = computed(() => {
 })
 
 watch(completedAssistantSignature, (signature) => {
-  if (!signature || signature === lastCoachSignature) return
+  if (!signature || !coachHistoryReady) return
   if (!canRecommendation.value) return
   const last = chat.messages[chat.messages.length - 1]
-  if (!last?.serverId) return
-  lastCoachSignature = signature
+  const trigger = shouldTriggerRecommendation(last, lastCoachSignature)
+  if (!trigger || !last?.serverId) return
+  lastCoachSignature = trigger
+  coachMessageId.value = last.serverId
   void loadCoachForMessage(last.serverId)
 })
+
+/** 开始发送 / 重试：立刻清掉旧推荐，进入等待态，回答完成前不显示任何建议 */
+watch(
+  () => chat.sending,
+  (sending) => {
+    if (!sending) return
+    coachMessageId.value = null
+    markCoachWaiting()
+  },
+)
+
+/** 切换会话：历史消息只恢复上下文，不逐条触发推荐 */
+watch(
+  () => chat.activeConversationId,
+  () => {
+    coachHistoryReady = false
+    lastCoachSignature = ''
+    coachMessageId.value = null
+    resetCoachForConversation()
+    void nextTick(() => {
+      if (chat.loadingMessages) return
+      const last = chat.messages[chat.messages.length - 1]
+      coachMessageId.value = last?.role === 'assistant' && last.status === 'completed' ? (last.serverId ?? null) : null
+      lastCoachSignature = completedAssistantSignature.value
+      coachHistoryReady = true
+    })
+  },
+)
+
+/** 历史消息加载结束：记录"最后一条旧回答"的签名，不触发 REST */
+watch(
+  () => chat.loadingMessages,
+  async (loading) => {
+    if (loading) return
+    await nextTick()
+    const last = chat.messages[chat.messages.length - 1]
+    coachMessageId.value = last?.role === 'assistant' && last.status === 'completed' ? (last.serverId ?? null) : null
+    lastCoachSignature = completedAssistantSignature.value
+    coachHistoryReady = true
+  },
+)
 
 function handleSelect(conversationId: number): void {
   void chat.selectConversation(conversationId)
@@ -257,6 +301,8 @@ function handleSend(): void {
   const text = draft.value
   if (!text.trim() || chat.sending) return
   draft.value = ''
+  coachMessageId.value = null
+  markCoachWaiting()
   void chat.send(text)
 }
 </script>
@@ -313,7 +359,7 @@ function handleSend(): void {
   gap: 8px;
 }
 
-/* 右栏导学建议：和消息区等高、独立滚动，避免长推荐把输入框顶下去 */
+/* 右栏实时推荐：和消息区等高、独立滚动，避免长建议把输入框顶下去 */
 .chat-page__coach {
   flex: 0 0 320px;
   width: 320px;
@@ -321,8 +367,12 @@ function handleSend(): void {
   overflow-y: auto;
   padding: 12px;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
-  background: var(--el-fill-color-blank);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fbfdff 0%, #ffffff 60%);
+}
+
+.chat-page__coach-drawer :deep(.el-drawer__body) {
+  padding: 12px;
 }
 
 .chat-page__coach-btn {
@@ -339,7 +389,16 @@ function handleSend(): void {
   background: var(--el-bg-color);
 }
 
-/* 窄屏：会话列表移到上方，消息区占满 */
+/* 900～1180：右栏收窄到 280，主区仍保持可读 */
+@media (max-width: 1180px) {
+  .chat-page__coach {
+    flex-basis: 280px;
+    width: 280px;
+    padding: 10px;
+  }
+}
+
+/* 窄屏：会话列表移到上方，消息区占满；推荐改用顶部按钮 + 抽屉 */
 @media (max-width: 900px) {
   .chat-page {
     flex-direction: column;
