@@ -1,0 +1,263 @@
+# 数学一题库 · 线性代数
+items:
+  # ---------- KP_MATH1_LINALG_008 线性方程组解的结构（6 题） ----------
+  - questionCode: Q_MATH1_LINALG_008_001
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "设 A 为 3×4 矩阵，且 r(A)=r(A|b)=3，则 Ax=b 的解的情况是（  ）"
+    options:
+      A: "无解"
+      B: "唯一解"
+      C: "无穷多解，含 1 个自由参数"
+      D: "无穷多解，含 2 个自由参数"
+    answer: C
+    explanation: "r(A)=r(A|b)=3 说明有解，未知数个数 n=4，自由参数个数为 n-r=1，故有无穷多解。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_LINALG_008]
+
+  - questionCode: Q_MATH1_LINALG_008_002
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "齐次线性方程组 Ax=0 有非零解的充要条件是（  ）"
+    options:
+      A: "r(A)=n"
+      B: "r(A)<n"
+      C: "r(A)=r(A|0)"
+      D: "A 为方阵"
+    answer: B
+    explanation: "A 为 m×n 矩阵，Ax=0 有非零解当且仅当 r(A)<n，即存在自由变量。若 r(A)=n 则只有零解。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_LINALG_008]
+
+  - questionCode: Q_MATH1_LINALG_008_003
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "非齐次线性方程组 Ax=b 有解的充要条件是（  ）"
+    options:
+      A: "r(A)=n"
+      B: "r(A)=r(A|b)"
+      C: "r(A)<n"
+      D: "b=0"
+    answer: B
+    explanation: "系数矩阵的秩等于增广矩阵的秩时方程组有解，这是判断解存在性的基本定理。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_LINALG_008]
+
+  - questionCode: Q_MATH1_LINALG_008_004
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "非齐次方程组 Ax=b 的通解可以表示为（  ）"
+    options:
+      A: "一个特解"
+      B: "齐次方程组的基础解系"
+      C: "一个特解加上齐次方程组的通解"
+      D: "任意两个特解的线性组合"
+    answer: C
+    explanation: "Ax=b 的任意解与一个特解之差是 Ax=0 的解，因此通解 = 特解 + 齐次通解。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_LINALG_008]
+
+  - questionCode: Q_MATH1_LINALG_008_005
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "A 为 4×5 矩阵，r(A)=3，则 Ax=0 的基础解系含（  ）个向量"
+    options:
+      A: "1"
+      B: "2"
+      C: "3"
+      D: "5"
+    answer: B
+    explanation: "基础解系所含向量个数为 n-r(A)=5-3=2。注意是未知数个数减秩，不是行数。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_LINALG_008]
+
+  - questionCode: Q_MATH1_LINALG_008_006
+    subject: 数学一
+    type: TRUE_FALSE
+    difficulty: MEDIUM
+    stem: "若 Ax=b 有两个不同的解，则它一定有无穷多解。"
+    options:
+      A: "正确"
+      B: "错误"
+    answer: A
+    explanation: "两个不同解之差是 Ax=0 的非零解，故 r(A)<n，方程组有无穷多解：η + c(η1-η2)。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_LINALG_008]
+
+  # ---------- KP_MATH1_LINALG_010 相似对角化（6 题） ----------
+  - questionCode: Q_MATH1_LINALG_010_001
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "n 阶矩阵 A 可对角化的充要条件是（  ）"
+    options:
+      A: "A 有 n 个特征值"
+      B: "A 有 n 个线性无关的特征向量"
+      C: "A 的行列式不为零"
+      D: "A 是实对称矩阵"
+    answer: B
+    explanation: "可对角化等价于存在 n 个线性无关的特征向量。有 n 个特征值（计重数）并不够，重特征值可能凑不齐特征向量。实对称只是充分条件之一。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_LINALG_010]
+
+  - questionCode: Q_MATH1_LINALG_010_002
+    subject: 数学一
+    type: TRUE_FALSE
+    difficulty: EASY
+    stem: "实对称矩阵一定可以正交对角化。"
+    options:
+      A: "正确"
+      B: "错误"
+    answer: A
+    explanation: "实对称矩阵的特征值全为实数，不同特征值的特征向量正交，且几何重数等于代数重数，因此存在正交矩阵 Q 使 Q^T A Q 为对角阵。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_LINALG_010]
+
+  - questionCode: Q_MATH1_LINALG_010_003
+    subject: 数学一
+    type: TRUE_FALSE
+    difficulty: EASY
+    stem: "矩阵 [[1,1],[0,2]] 可以对角化。"
+    options:
+      A: "正确"
+      B: "错误"
+    answer: A
+    explanation: "上三角矩阵的特征值为主对角元 1 和 2，互不相同，因此有两个线性无关的特征向量，一定可以对角化。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_LINALG_010]
+
+  - questionCode: Q_MATH1_LINALG_010_004
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "关于特征值的代数重数与几何重数，正确的是（  ）"
+    options:
+      A: "几何重数 ≥ 代数重数"
+      B: "几何重数 ≤ 代数重数"
+      C: "两者一定相等"
+      D: "两者没有关系"
+    answer: B
+    explanation: "特征值的几何重数（对应特征子空间维数）不超过代数重数（特征方程中根的重数），相等时才能凑够 n 个线性无关特征向量。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_LINALG_010]
+
+  - questionCode: Q_MATH1_LINALG_010_005
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "若 P^-1 A P = Λ（Λ 为对角阵），则 A^k 等于（  ）"
+    options:
+      A: "P^k Λ P^-k"
+      B: "P Λ^k P^-1"
+      C: "Λ^k"
+      D: "P^-1 Λ^k P"
+    answer: B
+    explanation: "由 A=PΛP^-1，连续相乘时中间的 P^-1P 抵消，得 A^k=PΛ^kP^-1。这是求高次幂的常用方法。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_LINALG_010]
+
+  - questionCode: Q_MATH1_LINALG_010_006
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: HARD
+    stem: "矩阵 [[1,1],[0,1]] 是否可以对角化？（  ）"
+    options:
+      A: "可以，因为有两个相同的特征值"
+      B: "不可以，因为特征值 1 是二重根但只有一个线性无关特征向量"
+      C: "可以，因为它是上三角矩阵"
+      D: "不可以，因为行列式为 1"
+    answer: B
+    explanation: "特征方程 (1-λ)²=0，λ=1 为二重根。解 (A-I)x=0 得 x2=0，特征向量只有 (1,0)^T 一个，凑不齐 2 个，故不可对角化。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_LINALG_010]
+
+  # ---------- KP_MATH1_LINALG_012 二次型的正定性（5 题） ----------
+  - questionCode: Q_MATH1_LINALG_012_001
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "二次型 f=x^T A x 正定的充要条件是（  ）"
+    options:
+      A: "A 的主对角元全为正"
+      B: "A 的特征值全为正"
+      C: "A 的行列式为正"
+      D: "A 的秩为 n"
+    answer: B
+    explanation: "正定等价于所有特征值为正。主对角元全正、行列式为正都只是必要条件，不能单独作为判定依据。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_LINALG_012]
+
+  - questionCode: Q_MATH1_LINALG_012_002
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "用顺序主子式判断正定时，条件是（  ）"
+    options:
+      A: "各阶顺序主子式全为正"
+      B: "各阶顺序主子式全为负"
+      C: "奇数阶为正、偶数阶为负"
+      D: "只需最高阶主子式为正"
+    answer: A
+    explanation: "Sylvester 判别法：实对称矩阵正定当且仅当各阶顺序主子式全部为正。符号交替的情形对应负定。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_LINALG_012]
+
+  - questionCode: Q_MATH1_LINALG_012_003
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: HARD
+    stem: "二次型 f=x²+y²+z²+2xy 的类型是（  ）"
+    options:
+      A: "正定"
+      B: "半正定但非正定"
+      C: "负定"
+      D: "不定"
+    answer: B
+    explanation: "矩阵为 [[1,1,0],[1,1,0],[0,0,1]]，特征值为 2、0、1，含零特征值且无负特征值，故半正定而非正定。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_LINALG_012]
+
+  - questionCode: Q_MATH1_LINALG_012_004
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "二次型标准形中正平方项的个数称为（  ）"
+    options:
+      A: "二次型的秩"
+      B: "正惯性指数"
+      C: "负惯性指数"
+      D: "符号差"
+    answer: B
+    explanation: "标准形中正项个数为正惯性指数，负项个数为负惯性指数，两者之和为秩。由惯性定理，它们与可逆变换的选取无关。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_LINALG_012]
+
+  - questionCode: Q_MATH1_LINALG_012_005
+    subject: 数学一
+    type: TRUE_FALSE
+    difficulty: MEDIUM
+    stem: "两个合同的实对称矩阵具有相同的正惯性指数。"
+    options:
+      A: "正确"
+      B: "错误"
+    answer: A
+    explanation: "合同变换对应可逆线性变换，由惯性定理，正、负惯性指数在可逆线性变换下不变，故合同矩阵正惯性指数相同。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_LINALG_012]
+
+  # ---------- 综合题 ----------
+  - questionCode: Q_MATH1_LINALG_010_007
+    subject: 数学一
+    type: CALCULATION
+    difficulty: MEDIUM
+    stem: "三阶矩阵 A 可对角化，特征值为 1、2、3，求 det(A) 与 tr(A)。"
+    options: null
+    answer: "det(A)=6，tr(A)=6"
+    explanation: "行列式等于特征值之积 1×2×3=6，迹等于特征值之和 1+2+3=6。相似变换不改变行列式与迹。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_LINALG_010]

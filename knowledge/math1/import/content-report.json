@@ -1,0 +1,13 @@
+{
+  "知识点节点": 43,
+  "叶子知识点": 25,
+  "资料/知识卡": 10,
+  "题目": 60,
+  "评测问题": 30,
+  "生成文件": [
+    "import/knowledge-points.json",
+    "import/questions-import.json",
+    "import/question-knowledge-point.csv"
+  ],
+  "题目导入是否已带数字 id": false
+}

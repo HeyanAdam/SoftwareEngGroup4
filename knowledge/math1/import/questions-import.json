@@ -1,0 +1,1073 @@
+[
+  {
+    "questionCode": "Q_MATH1_CALC_003_001",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "EASY",
+    "stem": "当 x→0 时，lim (sin3x)/x 等于（  ）",
+    "options": {
+      "A": "0",
+      "B": "1",
+      "C": "3",
+      "D": "1/3"
+    },
+    "answer": "C",
+    "explanation": "sin3x ~ 3x，故极限为 3。等价无穷小替换只用于乘除因子，这里分子分母都是乘除结构，可以直接换。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_003"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_003_002",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "EASY",
+    "stem": "当 x→0 时，lim (1-cos x)/x² 等于（  ）",
+    "options": {
+      "A": "0",
+      "B": "1/2",
+      "C": "1",
+      "D": "2"
+    },
+    "answer": "B",
+    "explanation": "1-cos x ~ x²/2，所以极限为 1/2。也可用洛必达法则：分子导数 sin x，分母导数 2x，再取极限得 1/2。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_003"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_003_003",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "lim(x→∞) (1+2/x)^x 等于（  ）",
+    "options": {
+      "A": "e",
+      "B": "e²",
+      "C": "2e",
+      "D": "1"
+    },
+    "answer": "B",
+    "explanation": "(1+2/x)^x = [(1+2/x)^(x/2)]²，内层极限为 e，故整体为 e²。属于 1^∞ 型，也可用 e^{lim (u-1)v} 计算。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_003"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_003_004",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "lim(x→0) (e^x-1-x)/x² 等于（  ）",
+    "options": {
+      "A": "0",
+      "B": "1/2",
+      "C": "1",
+      "D": "不存在"
+    },
+    "answer": "B",
+    "explanation": "用泰勒展开 e^x = 1+x+x²/2+o(x²)，代入得 x²/2 + o(x²)，除以 x² 后极限为 1/2。用两次洛必达也可得到同样结果。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_003"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_003_005",
+    "subject": "数学一",
+    "type": "TRUE_FALSE",
+    "difficulty": "EASY",
+    "stem": "在加减运算中可以直接用等价无穷小替换每一个无穷小，不会影响极限结果。",
+    "options": {
+      "A": "正确",
+      "B": "错误"
+    },
+    "answer": "B",
+    "explanation": "加减中直接替换会丢失主导项。例如 tan x - sin x 若换成 x - x = 0，而真实极限是 x³/2，结果错误。加减中必须先通分、提取公因子或改用泰勒展开。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_003"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_003_006",
+    "subject": "数学一",
+    "type": "CALCULATION",
+    "difficulty": "HARD",
+    "stem": "计算 lim(x→0) (tan x - sin x)/x³。",
+    "options": null,
+    "answer": "1/2",
+    "explanation": "tan x - sin x = sin x(1/cos x - 1) = sin x(1-cos x)/cos x ~ x·(x²/2) = x³/2，故极限为 1/2。直接等价替换成 x-x=0 是典型错误。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_003"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_008_001",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "EASY",
+    "stem": "f(x)=x² 在 [0,2] 上使用拉格朗日中值定理，对应的 ξ 等于（  ）",
+    "options": {
+      "A": "0.5",
+      "B": "1",
+      "C": "1.5",
+      "D": "2"
+    },
+    "answer": "B",
+    "explanation": "f(2)-f(0)=4，f'(x)=2x，由 4=2ξ·2 得 ξ=1，且 1∈(0,2)，符合定理。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_008"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_008_002",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "f(x)=|x| 在 [-1,1] 上是否满足拉格朗日中值定理的条件？（  ）",
+    "options": {
+      "A": "满足，因为函数连续",
+      "B": "不满足，因为 x=0 处不可导",
+      "C": "满足，因为区间对称",
+      "D": "不满足，因为端点函数值相等"
+    },
+    "answer": "B",
+    "explanation": "|x| 在 [-1,1] 上连续，但在 x=0 处不可导，不满足开区间可导的条件。罗尔定理同样不适用。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_008"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_008_003",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "证明 |sin b - sin a| ≤ |b-a| 主要使用（  ）",
+    "options": {
+      "A": "罗尔定理",
+      "B": "拉格朗日中值定理",
+      "C": "柯西中值定理",
+      "D": "泰勒公式"
+    },
+    "answer": "B",
+    "explanation": "对 f(x)=sin x 在 [a,b] 上用拉格朗日定理，得 sin b - sin a = cos ξ (b-a)，取绝对值并用 |cos ξ| ≤ 1 放缩即可。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_008"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_008_004",
+    "subject": "数学一",
+    "type": "TRUE_FALSE",
+    "difficulty": "EASY",
+    "stem": "若 f'(x)=0 在区间 I 上恒成立，则 f(x) 在 I 上为常数。",
+    "options": {
+      "A": "正确",
+      "B": "错误"
+    },
+    "answer": "A",
+    "explanation": "任取区间内两点，用拉格朗日中值定理得 f(x2)-f(x1)=f'(ξ)(x2-x1)=0，故函数值相同，f 为常数。这是拉格朗日定理的直接推论。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_008"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_008_005",
+    "subject": "数学一",
+    "type": "TRUE_FALSE",
+    "difficulty": "MEDIUM",
+    "stem": "可以用拉格朗日中值定理证明：当 x>0 时，e^x ≥ 1+x。",
+    "options": {
+      "A": "正确",
+      "B": "错误"
+    },
+    "answer": "A",
+    "explanation": "对 f(t)=e^t 在 [0,x] 上用定理，得 e^x-1=e^ξ x，其中 ξ∈(0,x)，故 e^ξ>1，从而 e^x-1>x，即 e^x>1+x。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_008"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_008_006",
+    "subject": "数学一",
+    "type": "CALCULATION",
+    "difficulty": "MEDIUM",
+    "stem": "f(x)=ln x 在 [1,e] 上使用拉格朗日中值定理，求对应的 ξ。",
+    "options": null,
+    "answer": "e-1",
+    "explanation": "f(e)-f(1)=1，f'(x)=1/x，由 1=(1/ξ)(e-1) 得 ξ=e-1。因为 e-1≈1.718∈(1,e)，结论成立。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_008"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_014_001",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "EASY",
+    "stem": "设 D 为圆域 x²+y²≤4，则 ∬_D 1 dσ 等于（  ）",
+    "options": {
+      "A": "2π",
+      "B": "4π",
+      "C": "8π",
+      "D": "16π"
+    },
+    "answer": "B",
+    "explanation": "被积函数为 1 时，二重积分等于区域面积。圆半径 2，面积 π·2²=4π。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_014"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_014_002",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "EASY",
+    "stem": "极坐标下的面积元素 dσ 等于（  ）",
+    "options": {
+      "A": "dr dθ",
+      "B": "r dr dθ",
+      "C": "r² dr dθ",
+      "D": "r dr dθ / 2"
+    },
+    "answer": "B",
+    "explanation": "极坐标变换 x=r cos θ，y=r sin θ，雅可比行列式为 r，因此 dσ=r dr dθ。漏写 r 是最常见的失分点。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_014"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_014_003",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "设 D 为单位圆域 x²+y²≤1，则 ∬_D (x²+y²) dσ 等于（  ）",
+    "options": {
+      "A": "π/4",
+      "B": "π/2",
+      "C": "π",
+      "D": "2π"
+    },
+    "answer": "B",
+    "explanation": "极坐标下被积函数为 r²，面积元素 r dr dθ，积分得 2π·∫₀¹ r³ dr = 2π·(1/4)=π/2。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_014"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_014_004",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "交换积分次序后，∫₀¹ dx ∫_x¹ f(x,y) dy 等于（  ）",
+    "options": {
+      "A": "∫₀¹ dy ∫₀¹ f(x,y) dx",
+      "B": "∫₀¹ dy ∫₀^y f(x,y) dx",
+      "C": "∫₀¹ dy ∫_y¹ f(x,y) dx",
+      "D": "∫₀¹ dx ∫₀^x f(x,y) dy"
+    },
+    "answer": "B",
+    "explanation": "原区域为 0≤x≤1，x≤y≤1，即由 y=x、x=0、y=1 围成的三角形。按 y 先扫：0≤y≤1，0≤x≤y。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_014"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_014_005",
+    "subject": "数学一",
+    "type": "CALCULATION",
+    "difficulty": "HARD",
+    "stem": "计算 ∬_D e^(x²+y²) dσ，其中 D: x²+y²≤1。",
+    "options": null,
+    "answer": "π(e-1)",
+    "explanation": "用极坐标：∫₀^{2π} dθ ∫₀¹ e^{r²} r dr = 2π·(e-1)/2 = π(e-1)。注意内层要乘 r，凑成 d(r²)/2。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_014"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_014_006",
+    "subject": "数学一",
+    "type": "TRUE_FALSE",
+    "difficulty": "MEDIUM",
+    "stem": "若积分区域 D 关于 x 轴对称，且被积函数 f(x,y) 关于 y 是奇函数，则 ∬_D f(x,y) dσ=0。",
+    "options": {
+      "A": "正确",
+      "B": "错误"
+    },
+    "answer": "A",
+    "explanation": "区域关于 x 轴对称时，上下对称点的函数值互为相反数，积分相互抵消，结果为 0。偶函数情形则等于上半区域积分的 2 倍。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_014"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_016_001",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "EASY",
+    "stem": "级数 ∑(n=1→∞) 1/n² 的敛散性是（  ）",
+    "options": {
+      "A": "收敛",
+      "B": "发散",
+      "C": "条件收敛",
+      "D": "无法判断"
+    },
+    "answer": "A",
+    "explanation": "这是 p=2 的 p 级数，p>1 时收敛。p 级数 ∑1/n^p 在 p>1 收敛、p≤1 发散。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_016"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_016_002",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "EASY",
+    "stem": "调和级数 ∑(n=1→∞) 1/n 的敛散性是（  ）",
+    "options": {
+      "A": "收敛",
+      "B": "发散",
+      "C": "条件收敛",
+      "D": "绝对收敛"
+    },
+    "answer": "B",
+    "explanation": "调和级数是 p=1 的 p 级数，p≤1 时发散。它是判断其他级数发散的重要基准。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_016"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_016_003",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "级数 ∑(n=1→∞) (-1)^n/n 的敛散性是（  ）",
+    "options": {
+      "A": "绝对收敛",
+      "B": "条件收敛",
+      "C": "发散",
+      "D": "无法判断"
+    },
+    "answer": "B",
+    "explanation": "由莱布尼茨判别法，1/n 单调递减趋于 0，故原级数收敛；但绝对值级数 ∑1/n 发散，因此是条件收敛。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_016"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_016_004",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "级数 ∑(n=1→∞) n!/n^n 的敛散性是（  ）",
+    "options": {
+      "A": "收敛",
+      "B": "发散",
+      "C": "条件收敛",
+      "D": "无法判断"
+    },
+    "answer": "A",
+    "explanation": "用比值法：a_{n+1}/a_n = (n+1)!/(n+1)^{n+1} · n^n/n! = (n/(n+1))^n → 1/e < 1，故收敛。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_016"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_016_005",
+    "subject": "数学一",
+    "type": "TRUE_FALSE",
+    "difficulty": "EASY",
+    "stem": "若级数的通项趋于 0，则该级数一定收敛。",
+    "options": {
+      "A": "正确",
+      "B": "错误"
+    },
+    "answer": "B",
+    "explanation": "通项趋于 0 只是收敛的必要条件。调和级数通项 1/n→0 但发散，所以不能据此判定收敛。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_016"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_016_006",
+    "subject": "数学一",
+    "type": "CALCULATION",
+    "difficulty": "EASY",
+    "stem": "计算等比级数 ∑(n=1→∞) (1/2)^n 的和。",
+    "options": null,
+    "answer": "1",
+    "explanation": "首项 a1=1/2，公比 q=1/2，|q|<1 时收敛，和为 a1/(1-q)=(1/2)/(1/2)=1。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_016"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_011_001",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "∫ x e^x dx 等于（  ）",
+    "options": {
+      "A": "x e^x + C",
+      "B": "(x-1) e^x + C",
+      "C": "(x+1) e^x + C",
+      "D": "e^x / x + C"
+    },
+    "answer": "B",
+    "explanation": "分部积分取 u=x，dv=e^x dx，则 uv-∫v du = x e^x - ∫ e^x dx = (x-1)e^x + C。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_011"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_011_002",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "EASY",
+    "stem": "∫ dx/(1+x²) 等于（  ）",
+    "options": {
+      "A": "arctan x + C",
+      "B": "arcsin x + C",
+      "C": "ln(1+x²) + C",
+      "D": "tan x + C"
+    },
+    "answer": "A",
+    "explanation": "基本积分公式：arctan x 的导数为 1/(1+x²)，故积分为 arctan x + C。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_011"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_011_003",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "EASY",
+    "stem": "定积分 ∫₀¹ x² dx 等于（  ）",
+    "options": {
+      "A": "1/2",
+      "B": "1/3",
+      "C": "1/4",
+      "D": "1"
+    },
+    "answer": "B",
+    "explanation": "原函数为 x³/3，代入上下限得 1/3-0=1/3。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_011"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_011_004",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "EASY",
+    "stem": "分部积分公式是（  ）",
+    "options": {
+      "A": "∫u dv = uv + ∫v du",
+      "B": "∫u dv = uv - ∫v du",
+      "C": "∫u dv = u'v - ∫uv'",
+      "D": "∫u dv = uv - ∫u du"
+    },
+    "answer": "B",
+    "explanation": "由 (uv)'=u'v+uv' 两边积分得 ∫u dv = uv - ∫v du。选取 u 的原则是反对幂三指，反三角与对数优先，指数与三角优先作 dv。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_011"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_011_005",
+    "subject": "数学一",
+    "type": "TRUE_FALSE",
+    "difficulty": "EASY",
+    "stem": "变上限积分 F(x)=∫_a^x f(t)dt 的导数 F'(x)=f(x)（f 连续）。",
+    "options": {
+      "A": "正确",
+      "B": "错误"
+    },
+    "answer": "A",
+    "explanation": "这是微积分基本定理。若上限为 u(x)，则需再乘 u'(x)：d/dx ∫_a^{u(x)} f(t)dt = f(u(x))u'(x)。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_011"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_CALC_003_007",
+    "subject": "数学一",
+    "type": "CALCULATION",
+    "difficulty": "HARD",
+    "stem": "计算 lim(x→0) (∫₀^x sin t dt)/x²。",
+    "options": null,
+    "answer": "1/2",
+    "explanation": "属于 0/0 型，用洛必达：分子导数为 sin x，分母导数为 2x，极限为 1/2；也可直接用 sin x ~ x 得 x²/2 除以 x²。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_CALC_003"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_LINALG_008_001",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "设 A 为 3×4 矩阵，且 r(A)=r(A|b)=3，则 Ax=b 的解的情况是（  ）",
+    "options": {
+      "A": "无解",
+      "B": "唯一解",
+      "C": "无穷多解，含 1 个自由参数",
+      "D": "无穷多解，含 2 个自由参数"
+    },
+    "answer": "C",
+    "explanation": "r(A)=r(A|b)=3 说明有解，未知数个数 n=4，自由参数个数为 n-r=1，故有无穷多解。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_LINALG_008"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_LINALG_008_002",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "EASY",
+    "stem": "齐次线性方程组 Ax=0 有非零解的充要条件是（  ）",
+    "options": {
+      "A": "r(A)=n",
+      "B": "r(A)<n",
+      "C": "r(A)=r(A|0)",
+      "D": "A 为方阵"
+    },
+    "answer": "B",
+    "explanation": "A 为 m×n 矩阵，Ax=0 有非零解当且仅当 r(A)<n，即存在自由变量。若 r(A)=n 则只有零解。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_LINALG_008"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_LINALG_008_003",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "EASY",
+    "stem": "非齐次线性方程组 Ax=b 有解的充要条件是（  ）",
+    "options": {
+      "A": "r(A)=n",
+      "B": "r(A)=r(A|b)",
+      "C": "r(A)<n",
+      "D": "b=0"
+    },
+    "answer": "B",
+    "explanation": "系数矩阵的秩等于增广矩阵的秩时方程组有解，这是判断解存在性的基本定理。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_LINALG_008"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_LINALG_008_004",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "非齐次方程组 Ax=b 的通解可以表示为（  ）",
+    "options": {
+      "A": "一个特解",
+      "B": "齐次方程组的基础解系",
+      "C": "一个特解加上齐次方程组的通解",
+      "D": "任意两个特解的线性组合"
+    },
+    "answer": "C",
+    "explanation": "Ax=b 的任意解与一个特解之差是 Ax=0 的解，因此通解 = 特解 + 齐次通解。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_LINALG_008"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_LINALG_008_005",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "A 为 4×5 矩阵，r(A)=3，则 Ax=0 的基础解系含（  ）个向量",
+    "options": {
+      "A": "1",
+      "B": "2",
+      "C": "3",
+      "D": "5"
+    },
+    "answer": "B",
+    "explanation": "基础解系所含向量个数为 n-r(A)=5-3=2。注意是未知数个数减秩，不是行数。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_LINALG_008"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_LINALG_008_006",
+    "subject": "数学一",
+    "type": "TRUE_FALSE",
+    "difficulty": "MEDIUM",
+    "stem": "若 Ax=b 有两个不同的解，则它一定有无穷多解。",
+    "options": {
+      "A": "正确",
+      "B": "错误"
+    },
+    "answer": "A",
+    "explanation": "两个不同解之差是 Ax=0 的非零解，故 r(A)<n，方程组有无穷多解：η + c(η1-η2)。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_LINALG_008"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_LINALG_010_001",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "n 阶矩阵 A 可对角化的充要条件是（  ）",
+    "options": {
+      "A": "A 有 n 个特征值",
+      "B": "A 有 n 个线性无关的特征向量",
+      "C": "A 的行列式不为零",
+      "D": "A 是实对称矩阵"
+    },
+    "answer": "B",
+    "explanation": "可对角化等价于存在 n 个线性无关的特征向量。有 n 个特征值（计重数）并不够，重特征值可能凑不齐特征向量。实对称只是充分条件之一。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_LINALG_010"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_LINALG_010_002",
+    "subject": "数学一",
+    "type": "TRUE_FALSE",
+    "difficulty": "EASY",
+    "stem": "实对称矩阵一定可以正交对角化。",
+    "options": {
+      "A": "正确",
+      "B": "错误"
+    },
+    "answer": "A",
+    "explanation": "实对称矩阵的特征值全为实数，不同特征值的特征向量正交，且几何重数等于代数重数，因此存在正交矩阵 Q 使 Q^T A Q 为对角阵。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_LINALG_010"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_LINALG_010_003",
+    "subject": "数学一",
+    "type": "TRUE_FALSE",
+    "difficulty": "EASY",
+    "stem": "矩阵 [[1,1],[0,2]] 可以对角化。",
+    "options": {
+      "A": "正确",
+      "B": "错误"
+    },
+    "answer": "A",
+    "explanation": "上三角矩阵的特征值为主对角元 1 和 2，互不相同，因此有两个线性无关的特征向量，一定可以对角化。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_LINALG_010"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_LINALG_010_004",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "关于特征值的代数重数与几何重数，正确的是（  ）",
+    "options": {
+      "A": "几何重数 ≥ 代数重数",
+      "B": "几何重数 ≤ 代数重数",
+      "C": "两者一定相等",
+      "D": "两者没有关系"
+    },
+    "answer": "B",
+    "explanation": "特征值的几何重数（对应特征子空间维数）不超过代数重数（特征方程中根的重数），相等时才能凑够 n 个线性无关特征向量。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_LINALG_010"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_LINALG_010_005",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "若 P^-1 A P = Λ（Λ 为对角阵），则 A^k 等于（  ）",
+    "options": {
+      "A": "P^k Λ P^-k",
+      "B": "P Λ^k P^-1",
+      "C": "Λ^k",
+      "D": "P^-1 Λ^k P"
+    },
+    "answer": "B",
+    "explanation": "由 A=PΛP^-1，连续相乘时中间的 P^-1P 抵消，得 A^k=PΛ^kP^-1。这是求高次幂的常用方法。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_LINALG_010"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_LINALG_010_006",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "HARD",
+    "stem": "矩阵 [[1,1],[0,1]] 是否可以对角化？（  ）",
+    "options": {
+      "A": "可以，因为有两个相同的特征值",
+      "B": "不可以，因为特征值 1 是二重根但只有一个线性无关特征向量",
+      "C": "可以，因为它是上三角矩阵",
+      "D": "不可以，因为行列式为 1"
+    },
+    "answer": "B",
+    "explanation": "特征方程 (1-λ)²=0，λ=1 为二重根。解 (A-I)x=0 得 x2=0，特征向量只有 (1,0)^T 一个，凑不齐 2 个，故不可对角化。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_LINALG_010"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_LINALG_012_001",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "EASY",
+    "stem": "二次型 f=x^T A x 正定的充要条件是（  ）",
+    "options": {
+      "A": "A 的主对角元全为正",
+      "B": "A 的特征值全为正",
+      "C": "A 的行列式为正",
+      "D": "A 的秩为 n"
+    },
+    "answer": "B",
+    "explanation": "正定等价于所有特征值为正。主对角元全正、行列式为正都只是必要条件，不能单独作为判定依据。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_LINALG_012"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_LINALG_012_002",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "用顺序主子式判断正定时，条件是（  ）",
+    "options": {
+      "A": "各阶顺序主子式全为正",
+      "B": "各阶顺序主子式全为负",
+      "C": "奇数阶为正、偶数阶为负",
+      "D": "只需最高阶主子式为正"
+    },
+    "answer": "A",
+    "explanation": "Sylvester 判别法：实对称矩阵正定当且仅当各阶顺序主子式全部为正。符号交替的情形对应负定。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_LINALG_012"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_LINALG_012_003",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "HARD",
+    "stem": "二次型 f=x²+y²+z²+2xy 的类型是（  ）",
+    "options": {
+      "A": "正定",
+      "B": "半正定但非正定",
+      "C": "负定",
+      "D": "不定"
+    },
+    "answer": "B",
+    "explanation": "矩阵为 [[1,1,0],[1,1,0],[0,0,1]]，特征值为 2、0、1，含零特征值且无负特征值，故半正定而非正定。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_LINALG_012"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_LINALG_012_004",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "二次型标准形中正平方项的个数称为（  ）",
+    "options": {
+      "A": "二次型的秩",
+      "B": "正惯性指数",
+      "C": "负惯性指数",
+      "D": "符号差"
+    },
+    "answer": "B",
+    "explanation": "标准形中正项个数为正惯性指数，负项个数为负惯性指数，两者之和为秩。由惯性定理，它们与可逆变换的选取无关。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_LINALG_012"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_LINALG_012_005",
+    "subject": "数学一",
+    "type": "TRUE_FALSE",
+    "difficulty": "MEDIUM",
+    "stem": "两个合同的实对称矩阵具有相同的正惯性指数。",
+    "options": {
+      "A": "正确",
+      "B": "错误"
+    },
+    "answer": "A",
+    "explanation": "合同变换对应可逆线性变换，由惯性定理，正、负惯性指数在可逆线性变换下不变，故合同矩阵正惯性指数相同。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_LINALG_012"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_LINALG_010_007",
+    "subject": "数学一",
+    "type": "CALCULATION",
+    "difficulty": "MEDIUM",
+    "stem": "三阶矩阵 A 可对角化，特征值为 1、2、3，求 det(A) 与 tr(A)。",
+    "options": null,
+    "answer": "det(A)=6，tr(A)=6",
+    "explanation": "行列式等于特征值之积 1×2×3=6，迹等于特征值之和 1+2+3=6。相似变换不改变行列式与迹。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_LINALG_010"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_PROB_003_001",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "EASY",
+    "stem": "使用全概率公式时，事件组 A1,…,An 必须满足（  ）",
+    "options": {
+      "A": "两两互斥即可",
+      "B": "并集为全集即可",
+      "C": "两两互斥、并集为全集且每个概率为正",
+      "D": "相互独立"
+    },
+    "answer": "C",
+    "explanation": "完备事件组要求两两互斥、并集为样本空间、每个事件概率大于 0。缺一项就会漏项或出现分母为零。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_PROB_003"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_PROB_003_002",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "甲、乙两厂产量分别占 60% 和 40%，次品率分别为 1% 和 2%，则总次品率为（  ）",
+    "options": {
+      "A": "0.010",
+      "B": "0.014",
+      "C": "0.020",
+      "D": "0.030"
+    },
+    "answer": "B",
+    "explanation": "全概率公式：0.6×0.01+0.4×0.02=0.006+0.008=0.014。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_PROB_003"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_PROB_003_003",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "MEDIUM",
+    "stem": "承上题，已知取到一件次品，它来自甲厂的概率为（  ）",
+    "options": {
+      "A": "1/7",
+      "B": "3/7",
+      "C": "4/7",
+      "D": "3/5"
+    },
+    "answer": "B",
+    "explanation": "贝叶斯公式：P(甲|次品)=0.6×0.01/0.014=0.006/0.014=3/7。分母必须是总次品率。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_PROB_003"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_PROB_003_004",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "EASY",
+    "stem": "贝叶斯公式 P(Ak|B)=P(Ak)P(B|Ak)/P(B) 中，分母 P(B) 通常用（  ）计算",
+    "options": {
+      "A": "1",
+      "B": "P(Ak)",
+      "C": "全概率公式",
+      "D": "P(B|Ak)"
+    },
+    "answer": "C",
+    "explanation": "分母 P(B) 由全概率公式展开为 ΣP(Ai)P(B|Ai)，这也是贝叶斯公式与全概率公式的衔接点。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_PROB_003"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_PROB_003_005",
+    "subject": "数学一",
+    "type": "TRUE_FALSE",
+    "difficulty": "EASY",
+    "stem": "全概率公式中的事件组只需要两两互斥，不需要覆盖整个样本空间。",
+    "options": {
+      "A": "正确",
+      "B": "错误"
+    },
+    "answer": "B",
+    "explanation": "只互斥不覆盖全集会漏掉落在其余区域的样本点，导致概率偏小，必须构成完备事件组。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_PROB_003"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_PROB_003_006",
+    "subject": "数学一",
+    "type": "CALCULATION",
+    "difficulty": "HARD",
+    "stem": "某病患病率 0.5%，检测灵敏度 95%，特异度 90%，求检测阳性者真正患病的概率（保留四位小数）。",
+    "options": null,
+    "answer": "约 0.0456",
+    "explanation": "P(+)=0.005×0.95+0.995×0.10=0.00475+0.0995=0.10425；P(病|+)=0.00475/0.10425≈0.0456。说明低患病率下阳性预测值仍然不高。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_PROB_003"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_PROB_009_001",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "EASY",
+    "stem": "设 E(X)=μ，则 E(aX+b) 等于（  ）",
+    "options": {
+      "A": "aμ",
+      "B": "aμ+b",
+      "C": "aμ+b²",
+      "D": "a²μ+b"
+    },
+    "answer": "B",
+    "explanation": "期望具有线性性质：E(aX+b)=aE(X)+b，对任意常数 a、b 成立，不要求 X 与任何变量独立。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_PROB_009"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_PROB_009_002",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "EASY",
+    "stem": "设 D(X)=σ²，则 D(aX+b) 等于（  ）",
+    "options": {
+      "A": "aσ²+b",
+      "B": "a²σ²",
+      "C": "a²σ²+b",
+      "D": "aσ²"
+    },
+    "answer": "B",
+    "explanation": "方差对平移不变、对缩放平方：D(aX+b)=a²D(X)=a²σ²。常数 b 不影响离散程度。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_PROB_009"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_PROB_009_003",
+    "subject": "数学一",
+    "type": "SINGLE_CHOICE",
+    "difficulty": "EASY",
+    "stem": "若 X~B(n,p)，则 E(X) 与 D(X) 分别为（  ）",
+    "options": {
+      "A": "np，np",
+      "B": "np，np(1-p)",
+      "C": "p，np",
+      "D": "np(1-p)，np"
+    },
+    "answer": "B",
+    "explanation": "二项分布是 n 次独立 0-1 试验之和，每次期望 p、方差 p(1-p)，故 E=np，D=np(1-p)。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_PROB_009"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_PROB_009_004",
+    "subject": "数学一",
+    "type": "TRUE_FALSE",
+    "difficulty": "MEDIUM",
+    "stem": "若 X 与 Y 相互独立，则它们一定不相关；反之，不相关也一定独立。",
+    "options": {
+      "A": "正确",
+      "B": "错误"
+    },
+    "answer": "B",
+    "explanation": "前半句成立，独立可推出协方差为零；后半句不成立，不相关只说明没有线性关系，仍可能存在非线性依赖。只有二维正态分布下二者等价。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_PROB_009"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_PROB_009_005",
+    "subject": "数学一",
+    "type": "CALCULATION",
+    "difficulty": "MEDIUM",
+    "stem": "设 X~N(1,4)，求 E(2X+1) 与 D(2X+1)。",
+    "options": null,
+    "answer": "E(2X+1)=3，D(2X+1)=16",
+    "explanation": "E(2X+1)=2×1+1=3；D(2X+1)=4D(X)=4×4=16。注意方差缩放是平方关系。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_PROB_009"
+    ]
+  },
+  {
+    "questionCode": "Q_MATH1_PROB_009_006",
+    "subject": "数学一",
+    "type": "CALCULATION",
+    "difficulty": "MEDIUM",
+    "stem": "设 X、Y 相互独立，E(X)=1，E(Y)=2，D(X)=1，D(Y)=4，求 E(XY) 与 D(X+Y)。",
+    "options": null,
+    "answer": "E(XY)=2，D(X+Y)=5",
+    "explanation": "独立时 E(XY)=E(X)E(Y)=2，协方差为零，故 D(X+Y)=D(X)+D(Y)=1+4=5。",
+    "sourceName": "团队自编",
+    "knowledgePointCodes": [
+      "KP_MATH1_PROB_009"
+    ]
+  }
+]
