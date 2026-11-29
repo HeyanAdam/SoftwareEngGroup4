@@ -14,4 +14,9 @@ public interface ChunkMapper extends BaseMapper<KbDocumentChunk> {
 
     @Delete("DELETE FROM kb_document_chunk WHERE kb_id = #{kbId}")
     int deleteByKbId(@Param("kbId") Long kbId);
+
+    /** 按切片 id 批量删除：重新解析成功后精确清理旧切片 */
+    @Delete("<script>DELETE FROM kb_document_chunk WHERE id IN "
+            + "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")
+    int deleteByIds(@Param("ids") java.util.List<Long> ids);
 }

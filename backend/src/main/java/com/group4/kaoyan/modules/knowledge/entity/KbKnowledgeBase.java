@@ -28,6 +28,12 @@ public class KbKnowledgeBase {
 
     private Integer status;
 
+    /** 科目：数学一（契约 7.1） */
+    private String subject;
+
+    /** 发布状态：DRAFT / PUBLISHED / ARCHIVED（契约 7.1） */
+    private String publishStatus;
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;
