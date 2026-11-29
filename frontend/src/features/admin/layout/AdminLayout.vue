@@ -25,6 +25,7 @@ interface AdminMenuItem {
 /** 侧栏菜单：显隐只按权限码，不看角色名 */
 const MENU_ITEMS: AdminMenuItem[] = [
   { path: '/admin/dashboard', label: '运营概览', permission: 'admin:user:list' },
+  { path: '/admin/knowledge', label: '知识库管理', permission: 'kb:view' },
   { path: '/admin/users', label: '用户管理', permission: 'admin:user:list' },
   { path: '/admin/roles', label: '角色权限', permission: 'admin:role:list' },
   { path: '/admin/permissions', label: '权限字典', permission: 'admin:role:list' },
