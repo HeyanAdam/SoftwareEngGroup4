@@ -1,0 +1,11 @@
+document_file,title,doc_type,kp_code,relation_type,upload_subject,note
+cards/calculus/极限的计算.md,极限的计算,KNOWLEDGE_CARD,KP_MATH1_CALC_003,PRIMARY,数学一,一卡一知识点
+cards/calculus/拉格朗日中值定理.md,拉格朗日中值定理,KNOWLEDGE_CARD,KP_MATH1_CALC_008,PRIMARY,数学一,一卡一知识点
+cards/calculus/二重积分的计算.md,二重积分的计算,KNOWLEDGE_CARD,KP_MATH1_CALC_014,PRIMARY,数学一,一卡一知识点
+cards/calculus/级数的敛散性.md,级数的敛散性,KNOWLEDGE_CARD,KP_MATH1_CALC_016,PRIMARY,数学一,一卡一知识点
+cards/linear-algebra/线性方程组解的结构.md,线性方程组解的结构,KNOWLEDGE_CARD,KP_MATH1_LINALG_008,PRIMARY,数学一,一卡一知识点
+cards/linear-algebra/相似对角化.md,相似对角化,KNOWLEDGE_CARD,KP_MATH1_LINALG_010,PRIMARY,数学一,一卡一知识点
+cards/probability/全概率公式与贝叶斯公式.md,全概率公式与贝叶斯公式,KNOWLEDGE_CARD,KP_MATH1_PROB_003,PRIMARY,数学一,一卡一知识点
+lectures/calculus/一元函数积分学专题.md,一元函数积分学专题,LECTURE,KP_MATH1_CALC_011,PRIMARY,数学一,专题讲义
+lectures/linear-algebra/二次型与正定性专题.md,二次型与正定性专题,LECTURE,KP_MATH1_LINALG_012,PRIMARY,数学一,专题讲义
+lectures/probability/数字特征专题.md,数字特征专题,LECTURE,KP_MATH1_PROB_009,PRIMARY,数学一,专题讲义

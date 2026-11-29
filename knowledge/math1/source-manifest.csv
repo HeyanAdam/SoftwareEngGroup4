@@ -1,0 +1,11 @@
+file,title,doc_type,kp_code,source_type,author,license,usage_scope,authority,exam_year,reviewed_by,note
+cards/calculus/极限的计算.md,极限的计算,KNOWLEDGE_CARD,KP_MATH1_CALC_003,团队自编,成员A,团队自编内容 授权本项目知识库使用,仅限本项目学习与答疑,TEAM_REVIEWED,2026,成员A,按大纲整理 公式用 LaTeX
+cards/calculus/拉格朗日中值定理.md,拉格朗日中值定理,KNOWLEDGE_CARD,KP_MATH1_CALC_008,团队自编,成员A,团队自编内容 授权本项目知识库使用,仅限本项目学习与答疑,TEAM_REVIEWED,2026,成员A,含辅助函数构造方法
+cards/calculus/二重积分的计算.md,二重积分的计算,KNOWLEDGE_CARD,KP_MATH1_CALC_014,团队自编,成员A,团队自编内容 授权本项目知识库使用,仅限本项目学习与答疑,TEAM_REVIEWED,2026,成员A,极坐标与交换次序
+cards/calculus/级数的敛散性.md,级数的敛散性,KNOWLEDGE_CARD,KP_MATH1_CALC_016,团队自编,成员A,团队自编内容 授权本项目知识库使用,仅限本项目学习与答疑,TEAM_REVIEWED,2026,成员A,三类判别法对比
+cards/linear-algebra/线性方程组解的结构.md,线性方程组解的结构,KNOWLEDGE_CARD,KP_MATH1_LINALG_008,团队自编,成员A,团队自编内容 授权本项目知识库使用,仅限本项目学习与答疑,TEAM_REVIEWED,2026,成员A,含通解结构
+cards/linear-algebra/相似对角化.md,相似对角化,KNOWLEDGE_CARD,KP_MATH1_LINALG_010,团队自编,成员A,团队自编内容 授权本项目知识库使用,仅限本项目学习与答疑,TEAM_REVIEWED,2026,成员A,含可对角化等价条件
+cards/probability/全概率公式与贝叶斯公式.md,全概率公式与贝叶斯公式,KNOWLEDGE_CARD,KP_MATH1_PROB_003,团队自编,成员A,团队自编内容 授权本项目知识库使用,仅限本项目学习与答疑,TEAM_REVIEWED,2026,成员A,含检测问题例题
+lectures/calculus/一元函数积分学专题.md,一元函数积分学专题,LECTURE,KP_MATH1_CALC_011,团队自编,成员A,团队自编内容 授权本项目知识库使用,仅限本项目学习与答疑,TEAM_REVIEWED,2026,成员A,积分公式与换元分部
+lectures/linear-algebra/二次型与正定性专题.md,二次型与正定性专题,LECTURE,KP_MATH1_LINALG_012,团队自编,成员A,团队自编内容 授权本项目知识库使用,仅限本项目学习与答疑,TEAM_REVIEWED,2026,成员A,惯性定理与正定判定
+lectures/probability/数字特征专题.md,数字特征专题,LECTURE,KP_MATH1_PROB_009,团队自编,成员A,团队自编内容 授权本项目知识库使用,仅限本项目学习与答疑,TEAM_REVIEWED,2026,成员A,期望方差与协方差

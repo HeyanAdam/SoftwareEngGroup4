@@ -1,0 +1,168 @@
+# 数学一题库 · 概率论与数理统计
+items:
+  # ---------- KP_MATH1_PROB_003 全概率公式与贝叶斯公式（6 题） ----------
+  - questionCode: Q_MATH1_PROB_003_001
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "使用全概率公式时，事件组 A1,…,An 必须满足（  ）"
+    options:
+      A: "两两互斥即可"
+      B: "并集为全集即可"
+      C: "两两互斥、并集为全集且每个概率为正"
+      D: "相互独立"
+    answer: C
+    explanation: "完备事件组要求两两互斥、并集为样本空间、每个事件概率大于 0。缺一项就会漏项或出现分母为零。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_PROB_003]
+
+  - questionCode: Q_MATH1_PROB_003_002
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "甲、乙两厂产量分别占 60% 和 40%，次品率分别为 1% 和 2%，则总次品率为（  ）"
+    options:
+      A: "0.010"
+      B: "0.014"
+      C: "0.020"
+      D: "0.030"
+    answer: B
+    explanation: "全概率公式：0.6×0.01+0.4×0.02=0.006+0.008=0.014。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_PROB_003]
+
+  - questionCode: Q_MATH1_PROB_003_003
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "承上题，已知取到一件次品，它来自甲厂的概率为（  ）"
+    options:
+      A: "1/7"
+      B: "3/7"
+      C: "4/7"
+      D: "3/5"
+    answer: B
+    explanation: "贝叶斯公式：P(甲|次品)=0.6×0.01/0.014=0.006/0.014=3/7。分母必须是总次品率。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_PROB_003]
+
+  - questionCode: Q_MATH1_PROB_003_004
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "贝叶斯公式 P(Ak|B)=P(Ak)P(B|Ak)/P(B) 中，分母 P(B) 通常用（  ）计算"
+    options:
+      A: "1"
+      B: "P(Ak)"
+      C: "全概率公式"
+      D: "P(B|Ak)"
+    answer: C
+    explanation: "分母 P(B) 由全概率公式展开为 ΣP(Ai)P(B|Ai)，这也是贝叶斯公式与全概率公式的衔接点。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_PROB_003]
+
+  - questionCode: Q_MATH1_PROB_003_005
+    subject: 数学一
+    type: TRUE_FALSE
+    difficulty: EASY
+    stem: "全概率公式中的事件组只需要两两互斥，不需要覆盖整个样本空间。"
+    options:
+      A: "正确"
+      B: "错误"
+    answer: B
+    explanation: "只互斥不覆盖全集会漏掉落在其余区域的样本点，导致概率偏小，必须构成完备事件组。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_PROB_003]
+
+  - questionCode: Q_MATH1_PROB_003_006
+    subject: 数学一
+    type: CALCULATION
+    difficulty: HARD
+    stem: "某病患病率 0.5%，检测灵敏度 95%，特异度 90%，求检测阳性者真正患病的概率（保留四位小数）。"
+    options: null
+    answer: "约 0.0456"
+    explanation: "P(+)=0.005×0.95+0.995×0.10=0.00475+0.0995=0.10425；P(病|+)=0.00475/0.10425≈0.0456。说明低患病率下阳性预测值仍然不高。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_PROB_003]
+
+  # ---------- KP_MATH1_PROB_009 数学期望与方差（5 题） ----------
+  - questionCode: Q_MATH1_PROB_009_001
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "设 E(X)=μ，则 E(aX+b) 等于（  ）"
+    options:
+      A: "aμ"
+      B: "aμ+b"
+      C: "aμ+b²"
+      D: "a²μ+b"
+    answer: B
+    explanation: "期望具有线性性质：E(aX+b)=aE(X)+b，对任意常数 a、b 成立，不要求 X 与任何变量独立。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_PROB_009]
+
+  - questionCode: Q_MATH1_PROB_009_002
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "设 D(X)=σ²，则 D(aX+b) 等于（  ）"
+    options:
+      A: "aσ²+b"
+      B: "a²σ²"
+      C: "a²σ²+b"
+      D: "aσ²"
+    answer: B
+    explanation: "方差对平移不变、对缩放平方：D(aX+b)=a²D(X)=a²σ²。常数 b 不影响离散程度。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_PROB_009]
+
+  - questionCode: Q_MATH1_PROB_009_003
+    subject: 数学一
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "若 X~B(n,p)，则 E(X) 与 D(X) 分别为（  ）"
+    options:
+      A: "np，np"
+      B: "np，np(1-p)"
+      C: "p，np"
+      D: "np(1-p)，np"
+    answer: B
+    explanation: "二项分布是 n 次独立 0-1 试验之和，每次期望 p、方差 p(1-p)，故 E=np，D=np(1-p)。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_PROB_009]
+
+  - questionCode: Q_MATH1_PROB_009_004
+    subject: 数学一
+    type: TRUE_FALSE
+    difficulty: MEDIUM
+    stem: "若 X 与 Y 相互独立，则它们一定不相关；反之，不相关也一定独立。"
+    options:
+      A: "正确"
+      B: "错误"
+    answer: B
+    explanation: "前半句成立，独立可推出协方差为零；后半句不成立，不相关只说明没有线性关系，仍可能存在非线性依赖。只有二维正态分布下二者等价。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_PROB_009]
+
+  - questionCode: Q_MATH1_PROB_009_005
+    subject: 数学一
+    type: CALCULATION
+    difficulty: MEDIUM
+    stem: "设 X~N(1,4)，求 E(2X+1) 与 D(2X+1)。"
+    options: null
+    answer: "E(2X+1)=3，D(2X+1)=16"
+    explanation: "E(2X+1)=2×1+1=3；D(2X+1)=4D(X)=4×4=16。注意方差缩放是平方关系。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_PROB_009]
+
+  # ---------- 综合题 ----------
+  - questionCode: Q_MATH1_PROB_009_006
+    subject: 数学一
+    type: CALCULATION
+    difficulty: MEDIUM
+    stem: "设 X、Y 相互独立，E(X)=1，E(Y)=2，D(X)=1，D(Y)=4，求 E(XY) 与 D(X+Y)。"
+    options: null
+    answer: "E(XY)=2，D(X+Y)=5"
+    explanation: "独立时 E(XY)=E(X)E(Y)=2，协方差为零，故 D(X+Y)=D(X)+D(Y)=1+4=5。"
+    sourceName: 团队自编
+    knowledgePointCodes: [KP_MATH1_PROB_009]
