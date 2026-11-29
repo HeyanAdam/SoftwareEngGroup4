@@ -104,6 +104,8 @@ import ChatCoachRail from './components/ChatCoachRail.vue'
 import { createRealtimeChatClient } from './realtimeClient'
 import {
   attachCoachRealtime,
+  coachContextId,
+  coachItems,
   loadCoachForMessage,
   markCoachWaiting,
   resetCoachForConversation,
@@ -211,10 +213,9 @@ watch(
 
 /**
  * 已触发过推荐的那条助手消息签名（localId:serverId）。
- * 历史消息加载完成后先把签名记下来，避免进页面时对最后一条旧回答发推荐请求。
+ * 只用于避免同一条回答被重复触发；不再用“历史是否加载完成”拦住新回答。
  */
 let lastCoachSignature = ''
-let coachHistoryReady = false
 
 /**
  * 一条助手回答完成才触发 MESSAGE 级推荐：
@@ -229,15 +230,22 @@ const completedAssistantSignature = computed(() => {
   return `${last.localId}:${last.serverId}`
 })
 
-watch(completedAssistantSignature, (signature) => {
-  if (!signature || !coachHistoryReady) return
-  if (!canRecommendation.value) return
+/** 当前最后一条已完成回答的推荐入口；新回答和历史会话共用这一条路径 */
+function triggerCoachForLastMessage(): void {
+  const signature = completedAssistantSignature.value
+  if (!signature || !canRecommendation.value) return
   const last = chat.messages[chat.messages.length - 1]
-  const trigger = shouldTriggerRecommendation(last, lastCoachSignature)
-  if (!trigger || !last?.serverId) return
-  lastCoachSignature = trigger
+  if (!last?.serverId) return
+  // 同一个上下文已经加载/加载中，避免历史加载和新回答 watcher 各请求一次
+  if (coachContextId.value === last.serverId && coachItems.value.length) return
+  if (!shouldTriggerRecommendation(last, lastCoachSignature)) return
+  lastCoachSignature = signature
   coachMessageId.value = last.serverId
   void loadCoachForMessage(last.serverId)
+}
+
+watch(completedAssistantSignature, () => {
+  triggerCoachForLastMessage()
 })
 
 /** 开始发送 / 重试：立刻清掉旧推荐，进入等待态，回答完成前不显示任何建议 */
@@ -250,11 +258,10 @@ watch(
   },
 )
 
-/** 切换会话：先清空旧推荐，等历史消息加载完成后再恢复最后一条回答的推荐 */
+/** 切换会话：先清空旧推荐，消息加载完成后再恢复最后一条回答的推荐 */
 watch(
   () => chat.activeConversationId,
   () => {
-    coachHistoryReady = false
     lastCoachSignature = ''
     coachMessageId.value = null
     resetCoachForConversation()
@@ -263,43 +270,19 @@ watch(
 
 /**
  * 历史消息加载完成后，只为最后一条已完成回答拉一次推荐。
- * 旧实现依赖 activeConversationId 的 nextTick，常常在 loading 还没结束时提前返回，
- * 导致切进旧会话右侧一直空着。
+ * 新回答由 completedAssistantSignature 触发，两条路径共用 triggerCoachForLastMessage()，
+ * 用 coachContextId 去重，不会重复请求。
  */
 watch(
   () => chat.loadingMessages,
   (loading) => {
-    if (loading) {
-      coachHistoryReady = false
-      return
-    }
-    if (!chat.activeConversationId && !chat.isDraftConversation) return
-    syncCoachFromHistory()
-  },
-)
-
-function syncCoachFromHistory(): void {
-  const last = chat.messages[chat.messages.length - 1]
-  const completed = last?.role === 'assistant' && last.status === 'completed' && last.serverId
-  coachMessageId.value = completed ? (last.serverId ?? null) : null
-  lastCoachSignature = completedAssistantSignature.value
-  coachHistoryReady = true
-  // 只对最后一条回答请求一次，不对历史消息逐条触发。
-  if (completed && canRecommendation.value && last?.serverId) {
-    void loadCoachForMessage(last.serverId)
-  }
-}
-
-/** 历史消息加载结束：记录"最后一条旧回答"的签名，不触发 REST */
-watch(
-  () => chat.loadingMessages,
-  async (loading) => {
     if (loading) return
-    await nextTick()
+    if (!chat.activeConversationId && !chat.isDraftConversation) return
     const last = chat.messages[chat.messages.length - 1]
-    coachMessageId.value = last?.role === 'assistant' && last.status === 'completed' ? (last.serverId ?? null) : null
-    lastCoachSignature = completedAssistantSignature.value
-    coachHistoryReady = true
+    if (last?.role === 'assistant' && last.status === 'completed') {
+      coachMessageId.value = last.serverId ?? null
+    }
+    triggerCoachForLastMessage()
   },
 )
 

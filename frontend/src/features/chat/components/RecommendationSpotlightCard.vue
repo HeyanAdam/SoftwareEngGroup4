@@ -34,13 +34,31 @@
 
       <p v-if="dueText" class="rec-spot__due">{{ dueText }}</p>
 
-      <template v-if="effectivePhase === 'ACCEPTED'">
+      <button
+        v-if="item.question && item.status !== 'ACCEPTED'"
+        type="button"
+        class="rec-spot__preview"
+        data-test="preview-question"
+        @click="emit('preview', item)"
+      >
+        先看一眼题目 →
+      </button>
+
+      <template v-if="item.status === 'ACCEPTED'">
         <div class="rec-spot__accepted" data-test="recommendation-accepted">
           <span class="rec-spot__check">✓</span>
           <div>
             <p class="rec-spot__accepted-title">{{ acceptedTitle }}</p>
             <p v-if="reminderText" class="rec-spot__accepted-hint">{{ reminderText }}</p>
           </div>
+        </div>
+        <div
+          v-if="effectivePhase === 'RESULT_CORRECT' || effectivePhase === 'RESULT_WRONG'"
+          class="rec-spot__practice-result"
+          :class="{ 'rec-spot__practice-result--wrong': effectivePhase === 'RESULT_WRONG' }"
+          data-test="practice-result"
+        >
+          {{ effectivePhase === 'RESULT_CORRECT' ? '✓ 本次练习回答正确' : '本次练习需要复习' }}
         </div>
         <div class="rec-spot__actions rec-spot__actions--accepted">
           <el-button
@@ -53,6 +71,29 @@
             {{ resultLabel || '开始练习' }}
           </el-button>
           <el-button size="small" plain @click="emit('open-plan')">查看学习计划</el-button>
+        </div>
+      </template>
+
+      <template v-else-if="effectivePhase === 'RESULT_CORRECT' || effectivePhase === 'RESULT_WRONG'">
+        <div
+          class="rec-spot__practice-result"
+          :class="{ 'rec-spot__practice-result--wrong': effectivePhase === 'RESULT_WRONG' }"
+          data-test="practice-result"
+        >
+          {{ effectivePhase === 'RESULT_CORRECT' ? '✓ 本次练习回答正确' : '本次练习需要复习' }}
+        </div>
+        <div class="rec-spot__actions">
+          <el-button type="primary" size="small" @click="emit('practice', item)">
+            {{ resultLabel }}
+          </el-button>
+          <el-button
+            size="small"
+            plain
+            :disabled="!canUpdate"
+            @click="emit('accept', item)"
+          >
+            加入今日计划
+          </el-button>
         </div>
       </template>
 
@@ -103,6 +144,7 @@ const emit = defineEmits<{
   accept: [item: ChatRecommendation]
   dismiss: [item: ChatRecommendation]
   practice: [item: ChatRecommendation]
+  preview: [item: ChatRecommendation]
   'open-plan': []
 }>()
 
@@ -257,6 +299,21 @@ const reminderText = computed(() => {
   color: #b26a00;
 }
 
+.rec-spot__preview {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  font-size: 11px;
+  color: #2f7cf6;
+  cursor: pointer;
+  background: transparent;
+}
+
+.rec-spot__preview:hover {
+  text-decoration: underline;
+}
+
 .rec-spot__actions {
   display: flex;
   align-items: center;
@@ -304,6 +361,19 @@ const reminderText = computed(() => {
   margin: 2px 0 0;
   font-size: 11px;
   color: #4b8a70;
+}
+
+.rec-spot__practice-result {
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  color: #157a52;
+  background: #f0fbf5;
+}
+
+.rec-spot__practice-result--wrong {
+  color: #b84b43;
+  background: #fff4f3;
 }
 
 @media (max-width: 600px) {

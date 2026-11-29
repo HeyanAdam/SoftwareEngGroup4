@@ -48,6 +48,10 @@ export const coachExpired = ref(false)
 export const coachPracticeItem = ref<ChatRecommendation | null>(null)
 export const coachPracticeVisible = ref(false)
 export const coachPracticeResult = ref<SubmitAttemptResult | null>(null)
+/** 换一批：只轮换已经拿到的推荐池，不重复请求后端 */
+export const coachRotation = ref(0)
+export const coachPreviewItem = ref<ChatRecommendation | null>(null)
+export const coachPreviewVisible = ref(false)
 
 /** 组件级临时状态：ACCEPTING / DISMISSING / ERROR 等 */
 const itemPhases = ref<Record<number, CoachItemPhase>>({})
@@ -128,10 +132,17 @@ export function mergeChatRecommendations(
     })
 }
 
-/** 当前一屏最多 3 条：第 1 条主卡，其余折叠为次要建议 */
-export const coachVisibleItems = computed(() =>
-  coachItems.value.filter((item) => item.status !== 'EXPIRED').slice(0, COACH_MAX_VISIBLE),
+/** 当前一屏最多 3 条：第 1 条主卡，其余折叠为次要建议；“换一批”轮换推荐池 */
+export const coachActiveItems = computed(() =>
+  coachItems.value.filter((item) => item.status !== 'EXPIRED'),
 )
+export const coachVisibleItems = computed(() => {
+  const pool = coachActiveItems.value
+  if (!pool.length) return []
+  const start = ((coachRotation.value % pool.length) + pool.length) % pool.length
+  return [...pool.slice(start), ...pool.slice(0, start)].slice(0, COACH_MAX_VISIBLE)
+})
+export const coachCanRotate = computed(() => coachActiveItems.value.length > 1)
 export const coachSpotlight = computed<ChatRecommendation | null>(() => coachVisibleItems.value[0] ?? null)
 export const coachSecondaryItems = computed(() => coachVisibleItems.value.slice(1))
 export const coachHasItems = computed(() => coachVisibleItems.value.length > 0)
@@ -139,6 +150,12 @@ export const coachHeadline = computed(() => {
   const point = coachSpotlight.value?.knowledgePoint?.name
   return point ? `基于刚才关于「${point}」的提问` : '基于刚才的答疑'
 })
+
+/** 换一批：把下一条推荐转到主卡位置，用户立即看到不同的类型/题目 */
+export function rotateCoachBatch(): void {
+  if (!coachCanRotate.value) return
+  coachRotation.value = (coachRotation.value + 1) % coachActiveItems.value.length
+}
 
 export function itemPhase(item: ChatRecommendation): CoachItemPhase {
   return itemPhases.value[item.id] ?? (item.status === 'ACCEPTED' ? 'ACCEPTED' : 'READY')
@@ -283,6 +300,7 @@ function resetItemState(): void {
   coachAcceptingIds.value = []
   coachErrorMessage.value = ''
   coachExpired.value = false
+  coachRotation.value = 0
   idempotencyKeys.clear()
 }
 
@@ -431,9 +449,22 @@ export async function dismissCoachRecommendation(item: ChatRecommendation): Prom
   }
 }
 
+/** 题目预览：先在弹窗里看题干/题型/难度，再决定开始练习 */
+export function openCoachPreview(item: ChatRecommendation): void {
+  if (!item.question) return
+  coachPreviewItem.value = item
+  coachPreviewVisible.value = true
+  trackCoachEvent('RECOMMENDATION_CLICKED', item.id, { questionId: item.question.id, action: 'PREVIEW' })
+}
+
+export function closeCoachPreview(): void {
+  coachPreviewVisible.value = false
+}
+
 /** 点击"开始练习"：打开弹窗，保留推荐与会话上下文 */
 export function openCoachPractice(item: ChatRecommendation): void {
   if (!item.question) return
+  coachPreviewVisible.value = false
   coachPracticeItem.value = item
   coachPracticeResult.value = null
   coachPracticeVisible.value = true
@@ -443,7 +474,10 @@ export function openCoachPractice(item: ChatRecommendation): void {
 
 export function closeCoachPractice(): void {
   const item = coachPracticeItem.value
-  if (item && itemPhase(item) === 'PRACTICING') setItemPhase(item.id, 'ACCEPTED')
+  // 未提交就关闭：恢复到推荐本来的状态，不能假装已经加入计划
+  if (item && itemPhase(item) === 'PRACTICING') {
+    setItemPhase(item.id, item.status === 'ACCEPTED' ? 'ACCEPTED' : 'READY')
+  }
   coachPracticeVisible.value = false
 }
 
@@ -500,6 +534,9 @@ export function __resetCoachForTest(): void {
   coachPracticeVisible.value = false
   coachPracticeItem.value = null
   coachPracticeResult.value = null
+  coachPreviewVisible.value = false
+  coachPreviewItem.value = null
+  coachRotation.value = 0
   impressionIds.clear()
   resetItemState()
 }

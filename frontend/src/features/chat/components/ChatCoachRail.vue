@@ -2,9 +2,20 @@
   <!-- 无 recommendation:view 时整栏不渲染，ChatPage 也不会发请求 -->
   <section v-if="canView" class="coach-rail" :class="{ 'coach-rail--compact': compact }" data-test="chat-coach-rail">
     <header class="coach-rail__head">
-      <div class="coach-rail__brand">
-        <span class="coach-rail__star" aria-hidden="true">✦</span>
-        <span>AI 接着学</span>
+      <div class="coach-rail__head-row">
+        <div class="coach-rail__brand">
+          <span class="coach-rail__star" aria-hidden="true">✦</span>
+          <span>AI 接着学</span>
+        </div>
+        <button
+          v-if="coachCanRotate && coachPhase === 'READY'"
+          type="button"
+          class="coach-rail__rotate"
+          data-test="rotate-recommendations"
+          @click="handleRotate"
+        >
+          换一批
+        </button>
       </div>
       <p class="coach-rail__subtitle">{{ subtitle }}</p>
     </header>
@@ -27,6 +38,7 @@
           @accept="handleAccept"
           @dismiss="handleDismiss"
           @practice="handlePractice"
+          @preview="handlePreview"
           @open-plan="openPlan"
         />
       </TransitionGroup>
@@ -75,6 +87,13 @@
       <button type="button" class="coach-rail__toast-link" @click="openPlan">查看</button>
     </div>
 
+    <QuestionPreviewDialog
+      v-model="coachPreviewVisible"
+      :item="coachPreviewItem"
+      @start-practice="handlePractice"
+      @closed="closeCoachPreview"
+    />
+
     <QuestionPracticeDialog
       v-model="coachPracticeVisible"
       :item="coachPracticeItem"
@@ -94,24 +113,31 @@ import CoachSkeleton from './CoachSkeleton.vue'
 import RecommendationSpotlightCard from './RecommendationSpotlightCard.vue'
 import RecommendationSecondaryCard from './RecommendationSecondaryCard.vue'
 import QuestionPracticeDialog from './QuestionPracticeDialog.vue'
+import QuestionPreviewDialog from './QuestionPreviewDialog.vue'
 import type { ChatRecommendation } from '../recommendation.types'
 import {
   acceptCoachRecommendation,
   closeCoachPractice,
+  closeCoachPreview,
+  coachCanRotate,
   coachErrorMessage,
   coachExpired,
   coachHeadline,
   coachPhase,
   coachPracticeItem,
   coachPracticeVisible,
+  coachPreviewItem,
+  coachPreviewVisible,
   coachSecondaryItems,
   coachSpotlight,
   coachVisibleItems,
   dismissCoachRecommendation,
   itemPhase,
+  openCoachPreview,
   openCoachPractice,
   reportCoachImpressions,
   retryCoach,
+  rotateCoachBatch,
   studyPlanPath,
   refreshAfterPractice,
 } from '../chatCoach'
@@ -171,6 +197,15 @@ function handlePractice(item: ChatRecommendation): void {
   openCoachPractice(item)
 }
 
+function handlePreview(item: ChatRecommendation): void {
+  openCoachPreview(item)
+}
+
+function handleRotate(): void {
+  rotateCoachBatch()
+  secondaryExpanded.value = false
+}
+
 function handlePracticeClosed(): void {
   closeCoachPractice()
   void refreshAfterPractice()
@@ -211,6 +246,33 @@ onBeforeUnmount(() => {
   gap: 3px;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.coach-rail__head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.coach-rail__rotate {
+  padding: 2px 8px;
+  border: 1px solid #cfe0ff;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 11px;
+  line-height: 18px;
+  color: #2f7cf6;
+  cursor: pointer;
+  background: #f5f9ff;
+  transition:
+    border-color 140ms ease,
+    background 140ms ease;
+}
+
+.coach-rail__rotate:hover {
+  border-color: #9fc2ff;
+  background: #eaf2ff;
 }
 
 .coach-rail__brand {

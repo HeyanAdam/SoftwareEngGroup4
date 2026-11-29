@@ -11,13 +11,19 @@
 
 import { describe, expect, it } from 'vitest'
 import {
+  __resetCoachForTest,
   acceptRecommendationEvent,
+  coachCanRotate,
+  coachItems,
+  coachRotation,
+  coachSpotlight,
   difficultyLabel,
   extractStudyPlanTask,
   formatDueText,
   mergeChatRecommendations,
   questionTypeLabel,
   recommendationTypeLabel,
+  rotateCoachBatch,
   shouldTriggerRecommendation,
 } from '../chatCoach'
 import type { ChatRecommendation, RecommendationUpdatedMessage, StudyPlanUpdatedMessage } from '../recommendation.types'
@@ -156,5 +162,28 @@ describe('展示文案', () => {
   it('截止文案带今天/明天，空值不展示', () => {
     expect(formatDueText('')).toBe('')
     expect(formatDueText('2026-11-29T21:30:00+08:00')).toContain('21:30')
+  })
+})
+
+describe('换一批', () => {
+  it('池里有 2 条以上时轮换主卡，不重复请求后端', () => {
+    __resetCoachForTest()
+    coachItems.value = [recommendation(1), recommendation(2), recommendation(3)]
+    expect(coachSpotlight.value?.id).toBe(1)
+    expect(coachCanRotate.value).toBe(true)
+
+    rotateCoachBatch()
+    expect(coachRotation.value).toBe(1)
+    expect(coachSpotlight.value?.id).toBe(2)
+
+    rotateCoachBatch()
+    rotateCoachBatch()
+    expect(coachSpotlight.value?.id).toBe(1)
+  })
+
+  it('只有一条推荐时不显示换一批', () => {
+    __resetCoachForTest()
+    coachItems.value = [recommendation(1)]
+    expect(coachCanRotate.value).toBe(false)
   })
 })
