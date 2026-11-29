@@ -19,6 +19,12 @@
         <result column="estimated_minutes" property="estimatedMinutes"/>
         <result column="subject" property="subject"/>
         <result column="knowledge_point" property="knowledgePoint"/>
+        <result column="knowledge_point_id" property="knowledgePointId"/>
+        <result column="question_id" property="questionId"/>
+        <result column="reason_code" property="reasonCode"/>
+        <result column="difficulty" property="difficulty"/>
+        <result column="suggested_due_at" property="suggestedDueAt"/>
+        <result column="reason_tags_json" property="reasonTagsJson"/>
         <result column="status" property="status"/>
         <result column="accepted_task_id" property="acceptedTaskId"/>
         <result column="dedup_key" property="dedupKey"/>
@@ -29,7 +35,8 @@
 
     <sql id="Base_Column_List">
         id, user_id, scene, context_type, context_id, type, title, reason, action_type, action_label,
-        action_path, score, estimated_minutes, subject, knowledge_point, status, accepted_task_id,
+        action_path, score, estimated_minutes, subject, knowledge_point, knowledge_point_id, question_id,
+        reason_code, difficulty, suggested_due_at, reason_tags_json, status, accepted_task_id,
         dedup_key, expires_at, create_time, update_time
     </sql>
 
@@ -48,16 +55,45 @@
         ORDER BY score DESC, id DESC
     </select>
 
+    <select id="selectActiveByUserSceneAndContext" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM user_recommendation
+        WHERE user_id = #{userId}
+          AND scene = #{scene}
+          AND context_type = #{contextType}
+          AND context_id = #{contextId}
+          AND status = 'ACTIVE'
+          AND (expires_at IS NULL OR expires_at > #{now})
+        ORDER BY score DESC, id DESC
+    </select>
+
+    <select id="countRecentByKnowledgePoint" resultType="int">
+        SELECT COUNT(*) FROM user_recommendation
+        WHERE user_id = #{userId}
+          AND knowledge_point_id = #{knowledgePointId}
+          AND status IN ('ACTIVE', 'ACCEPTED')
+          AND create_time &gt;= #{since}
+    </select>
+
+    <select id="selectRecentQuestionIds" resultType="java.lang.Long">
+        SELECT DISTINCT question_id FROM user_recommendation
+        WHERE user_id = #{userId}
+          AND question_id IS NOT NULL
+          AND create_time &gt;= #{since}
+    </select>
+
     <insert id="insert" parameterType="com.group4.kaoyan.modules.recommendation.entity.UserRecommendation"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO user_recommendation
             (user_id, scene, context_type, context_id, type, title, reason, action_type, action_label,
-             action_path, score, estimated_minutes, subject, knowledge_point, status, accepted_task_id,
+             action_path, score, estimated_minutes, subject, knowledge_point, knowledge_point_id, question_id,
+             reason_code, difficulty, suggested_due_at, reason_tags_json, status, accepted_task_id,
              dedup_key, expires_at, create_time, update_time)
         VALUES
             (#{userId}, #{scene}, #{contextType}, #{contextId}, #{type}, #{title}, #{reason},
              #{actionType}, #{actionLabel}, #{actionPath}, #{score}, #{estimatedMinutes}, #{subject},
-             #{knowledgePoint}, #{status}, #{acceptedTaskId}, #{dedupKey}, #{expiresAt},
+             #{knowledgePoint}, #{knowledgePointId}, #{questionId}, #{reasonCode}, #{difficulty},
+             #{suggestedDueAt}, #{reasonTagsJson}, #{status}, #{acceptedTaskId}, #{dedupKey}, #{expiresAt},
              #{createTime}, #{updateTime})
     </insert>
 

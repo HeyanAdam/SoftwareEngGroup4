@@ -39,8 +39,12 @@ public class RecommendationController {
     @Idempotent
     @SaCheckPermission(PermissionConstants.RECOMMENDATION_UPDATE)
     @PostMapping("/recommendations/{id}/accept")
-    public R<AcceptRecommendationResult> accept(@PathVariable Long id) {
-        return R.ok(recommendationService.accept(SecurityUtils.currentUserId(), id));
+    public R<AcceptRecommendationResult> accept(
+            @PathVariable Long id,
+            @RequestBody(required = false) AcceptRecommendationRequest request) {
+        return R.ok(recommendationService.accept(
+                SecurityUtils.currentUserId(), id,
+                request == null ? null : request.targetDate()));
     }
 
     /**

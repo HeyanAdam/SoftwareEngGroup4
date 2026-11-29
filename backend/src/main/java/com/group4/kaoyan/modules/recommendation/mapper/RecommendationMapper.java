@@ -22,6 +22,23 @@ public interface RecommendationMapper {
                                                      @Param("scene") String scene,
                                                      @Param("now") LocalDateTime now);
 
+    /** 只返回当前答疑上下文内的有效推荐，避免不同会话串推荐。 */
+    List<UserRecommendation> selectActiveByUserSceneAndContext(
+            @Param("userId") Long userId,
+            @Param("scene") String scene,
+            @Param("contextType") String contextType,
+            @Param("contextId") Long contextId,
+            @Param("now") LocalDateTime now);
+
+    /** 同知识点在 since 之后已有的 ACTIVE/ACCEPTED 推荐数量，用于 24 小时冷却。 */
+    int countRecentByKnowledgePoint(@Param("userId") Long userId,
+                                    @Param("knowledgePointId") Long knowledgePointId,
+                                    @Param("since") LocalDateTime since);
+
+    /** since 之后推荐过的题目 ID，用于 24 小时曝光去重。 */
+    List<Long> selectRecentQuestionIds(@Param("userId") Long userId,
+                                       @Param("since") LocalDateTime since);
+
     int insert(UserRecommendation rec);
 
     int updateAccepted(@Param("id") Long id,
