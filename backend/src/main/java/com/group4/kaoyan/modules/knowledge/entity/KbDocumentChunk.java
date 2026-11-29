@@ -22,12 +22,27 @@ public class KbDocumentChunk {
 
     private Integer chunkIndex;
 
+    /** 同一文档重新解析时用于区分新旧版本 */
+    private Integer contentVersion;
+
     private String content;
 
     /** Milvus 中的主键，与业务表 id 保持一致，便于双向定位 */
     private Long milvusId;
 
     private Integer charCount;
+
+    /** 主知识点（契约 7.3）：一个切片只能有一个主知识点 */
+    private Long knowledgePointId;
+
+    private Integer pageNo;
+
+    private String chapter;
+
+    private String heading;
+
+    /** DEFINITION / THEOREM / EXAMPLE / EXERCISE / OTHER */
+    private String contentType;
 
     private LocalDateTime createTime;
 }

@@ -158,7 +158,8 @@ kaoyan:
   milvus:
     host: ${MILVUS_HOST:localhost}
     port: ${MILVUS_PORT:19530}
-    collection: ${MILVUS_COLLECTION:doc_chunk}
+    # 数一知识库 v2 Collection：带 subject / knowledge_point_id / page_no / chapter / content_type
+    collection: ${MILVUS_COLLECTION:doc_chunk_v2}
     dimension: ${EMBEDDING_DIMENSION:1024}
     top-k: ${VECTOR_TOP_K:6}
     score-threshold: ${VECTOR_SCORE_THRESHOLD:0.3}

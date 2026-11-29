@@ -1,0 +1,408 @@
+# 数学一知识点树（第一版）
+# 口径：共同契约 6.1 / B 后端导入字段
+# 字段：code / subject / name / parentCode / aliases / description / examRequirement / difficulty / sort / status
+# 叶子知识点 25 个，模块与章节节点 18 个，共 43 个节点。
+items:
+  # ================= 高等数学 =================
+  - code: KP_MATH1_CALC_001
+    subject: 数学一
+    name: 高等数学
+    description: 数学一高等数学模块根节点
+    sort: 1
+    status: 1
+
+  - code: KP_MATH1_CALC_002
+    subject: 数学一
+    parentCode: KP_MATH1_CALC_001
+    name: 函数、极限与连续
+    sort: 11
+    status: 1
+
+  - code: KP_MATH1_CALC_003
+    subject: 数学一
+    parentCode: KP_MATH1_CALC_002
+    name: 极限的计算
+    aliases: [求极限, 极限运算, 极限求解]
+    difficulty: MEDIUM
+    description: 利用等价无穷小、重要极限、洛必达法则与泰勒展开计算函数极限
+    examRequirement: 掌握七种未定式的处理方法，能综合使用等价无穷小与洛必达法则
+    sort: 111
+    status: 1
+
+  - code: KP_MATH1_CALC_004
+    subject: 数学一
+    parentCode: KP_MATH1_CALC_002
+    name: 无穷小的比较
+    aliases: [等价无穷小, 高阶无穷小, 同阶无穷小]
+    difficulty: EASY
+    description: 判断两个无穷小的阶，掌握常用等价无穷小替换
+    examRequirement: 熟记常用等价无穷小，理解替换的适用条件
+    sort: 112
+    status: 1
+
+  - code: KP_MATH1_CALC_005
+    subject: 数学一
+    parentCode: KP_MATH1_CALC_002
+    name: 函数的连续性与间断点
+    aliases: [连续, 间断点分类]
+    difficulty: EASY
+    description: 连续的定义、间断点的分类与闭区间上连续函数的性质
+    examRequirement: 会判断间断点类型，会用介值定理与最值定理
+    sort: 113
+    status: 1
+
+  - code: KP_MATH1_CALC_006
+    subject: 数学一
+    parentCode: KP_MATH1_CALC_001
+    name: 一元函数微分学
+    sort: 12
+    status: 1
+
+  - code: KP_MATH1_CALC_007
+    subject: 数学一
+    parentCode: KP_MATH1_CALC_006
+    name: 导数与微分
+    aliases: [求导, 微分公式, 高阶导数]
+    difficulty: EASY
+    description: 导数定义、求导法则、复合函数与隐函数求导
+    examRequirement: 熟练计算各类函数的导数与微分
+    sort: 121
+    status: 1
+
+  - code: KP_MATH1_CALC_008
+    subject: 数学一
+    parentCode: KP_MATH1_CALC_006
+    name: 拉格朗日中值定理
+    aliases: [拉格朗日定理, Lagrange中值定理, 微分中值定理]
+    difficulty: MEDIUM
+    description: 连接函数增量与导数取值的中值定理，是证明不等式与存在性的核心工具
+    examRequirement: 掌握定理条件与结论，能构造辅助函数证明存在性与不等式
+    sort: 122
+    status: 1
+
+  - code: KP_MATH1_CALC_009
+    subject: 数学一
+    parentCode: KP_MATH1_CALC_006
+    name: 导数的应用
+    aliases: [单调性, 极值, 最值, 凹凸性]
+    difficulty: MEDIUM
+    description: 利用导数判断单调性、求极值与最值、判断凹凸与拐点
+    examRequirement: 会求单调区间、极值与闭区间最值
+    sort: 123
+    status: 1
+
+  - code: KP_MATH1_CALC_010
+    subject: 数学一
+    parentCode: KP_MATH1_CALC_001
+    name: 一元函数积分学
+    sort: 13
+    status: 1
+
+  - code: KP_MATH1_CALC_011
+    subject: 数学一
+    parentCode: KP_MATH1_CALC_010
+    name: 不定积分与定积分的计算
+    aliases: [换元积分, 分部积分, 积分公式]
+    difficulty: MEDIUM
+    description: 基本积分公式、第一类与第二类换元、分部积分
+    examRequirement: 熟练计算不定积分与定积分，掌握分部积分的选取原则
+    sort: 131
+    status: 1
+
+  - code: KP_MATH1_CALC_012
+    subject: 数学一
+    parentCode: KP_MATH1_CALC_010
+    name: 定积分的应用与变上限积分
+    aliases: [变上限积分, 积分求导, 面积体积]
+    difficulty: MEDIUM
+    description: 变上限积分求导、定积分求面积与旋转体体积
+    examRequirement: 会对变上限积分函数求导，会求平面图形面积
+    sort: 132
+    status: 1
+
+  - code: KP_MATH1_CALC_013
+    subject: 数学一
+    parentCode: KP_MATH1_CALC_001
+    name: 多元函数微积分学
+    sort: 14
+    status: 1
+
+  - code: KP_MATH1_CALC_014
+    subject: 数学一
+    parentCode: KP_MATH1_CALC_013
+    name: 二重积分的计算
+    aliases: [二重积分, 极坐标积分, 交换积分次序]
+    difficulty: MEDIUM
+    description: 直角坐标与极坐标下二重积分的计算，交换积分次序
+    examRequirement: 会根据区域特征选择坐标系，能交换积分次序
+    sort: 141
+    status: 1
+
+  - code: KP_MATH1_CALC_015
+    subject: 数学一
+    parentCode: KP_MATH1_CALC_001
+    name: 无穷级数
+    sort: 15
+    status: 1
+
+  - code: KP_MATH1_CALC_016
+    subject: 数学一
+    parentCode: KP_MATH1_CALC_015
+    name: 级数的敛散性判别
+    aliases: [正项级数, 交错级数, 比值判别法, p级数]
+    difficulty: MEDIUM
+    description: 正项级数与交错级数的敛散性判别，绝对收敛与条件收敛
+    examRequirement: 掌握比值、根值、比较判别法与莱布尼茨判别法
+    sort: 151
+    status: 1
+
+  - code: KP_MATH1_CALC_017
+    subject: 数学一
+    parentCode: KP_MATH1_CALC_001
+    name: 常微分方程
+    sort: 16
+    status: 1
+
+  - code: KP_MATH1_CALC_018
+    subject: 数学一
+    parentCode: KP_MATH1_CALC_017
+    name: 一阶微分方程的求解
+    aliases: [可分离变量方程, 一阶线性方程, 齐次方程]
+    difficulty: MEDIUM
+    description: 可分离变量方程与一阶线性微分方程的求解
+    examRequirement: 会识别方程类型并使用通解公式求解
+    sort: 161
+    status: 1
+
+  # ================= 线性代数 =================
+  - code: KP_MATH1_LINALG_001
+    subject: 数学一
+    name: 线性代数
+    description: 数学一线性代数模块根节点
+    sort: 2
+    status: 1
+
+  - code: KP_MATH1_LINALG_002
+    subject: 数学一
+    parentCode: KP_MATH1_LINALG_001
+    name: 行列式与矩阵
+    sort: 21
+    status: 1
+
+  - code: KP_MATH1_LINALG_003
+    subject: 数学一
+    parentCode: KP_MATH1_LINALG_002
+    name: 行列式的计算
+    aliases: [行列式性质, 范德蒙德行列式]
+    difficulty: MEDIUM
+    description: 利用行列式性质化三角形计算行列式
+    examRequirement: 会用性质化简，掌握范德蒙德行列式
+    sort: 211
+    status: 1
+
+  - code: KP_MATH1_LINALG_004
+    subject: 数学一
+    parentCode: KP_MATH1_LINALG_002
+    name: 矩阵的秩
+    aliases: [秩, 初等变换]
+    difficulty: MEDIUM
+    description: 用初等行变换求矩阵的秩，理解秩与线性相关性的关系
+    examRequirement: 会求矩阵的秩，理解秩的等价刻画
+    sort: 212
+    status: 1
+
+  - code: KP_MATH1_LINALG_005
+    subject: 数学一
+    parentCode: KP_MATH1_LINALG_002
+    name: 逆矩阵
+    aliases: [可逆矩阵, 伴随矩阵, 初等变换求逆]
+    difficulty: MEDIUM
+    description: 逆矩阵存在的条件与求法
+    examRequirement: 会用伴随矩阵法与初等变换法求逆
+    sort: 213
+    status: 1
+
+  - code: KP_MATH1_LINALG_006
+    subject: 数学一
+    parentCode: KP_MATH1_LINALG_001
+    name: 向量与线性方程组
+    sort: 22
+    status: 1
+
+  - code: KP_MATH1_LINALG_007
+    subject: 数学一
+    parentCode: KP_MATH1_LINALG_006
+    name: 向量组的线性相关性
+    aliases: [线性相关, 线性无关, 极大无关组]
+    difficulty: MEDIUM
+    description: 向量组线性相关的判定与极大线性无关组
+    examRequirement: 会用秩判定相关性，会求极大无关组
+    sort: 221
+    status: 1
+
+  - code: KP_MATH1_LINALG_008
+    subject: 数学一
+    parentCode: KP_MATH1_LINALG_006
+    name: 线性方程组解的结构
+    aliases: [基础解系, 通解, 非齐次方程组]
+    difficulty: HARD
+    description: 齐次与非齐次线性方程组解的结构、基础解系与通解
+    examRequirement: 会判断解的存在性，会求基础解系与通解
+    sort: 222
+    status: 1
+
+  - code: KP_MATH1_LINALG_009
+    subject: 数学一
+    parentCode: KP_MATH1_LINALG_001
+    name: 特征值与特征向量
+    sort: 23
+    status: 1
+
+  - code: KP_MATH1_LINALG_010
+    subject: 数学一
+    parentCode: KP_MATH1_LINALG_009
+    name: 相似对角化
+    aliases: [对角化, 相似矩阵, 特征值重数]
+    difficulty: HARD
+    description: 矩阵可对角化的条件、相似变换与实对称矩阵的正交对角化
+    examRequirement: 会判断可对角化，会求可逆矩阵 P 与对角阵
+    sort: 231
+    status: 1
+
+  - code: KP_MATH1_LINALG_011
+    subject: 数学一
+    parentCode: KP_MATH1_LINALG_001
+    name: 二次型
+    sort: 24
+    status: 1
+
+  - code: KP_MATH1_LINALG_012
+    subject: 数学一
+    parentCode: KP_MATH1_LINALG_011
+    name: 二次型的正定性
+    aliases: [正定二次型, 顺序主子式, 惯性定理]
+    difficulty: HARD
+    description: 二次型的标准形、正惯性指数与正定性判定
+    examRequirement: 会用顺序主子式与特征值判定正定
+    sort: 241
+    status: 1
+
+  # ================= 概率论与数理统计 =================
+  - code: KP_MATH1_PROB_001
+    subject: 数学一
+    name: 概率论与数理统计
+    description: 数学一概率论与数理统计模块根节点
+    sort: 3
+    status: 1
+
+  - code: KP_MATH1_PROB_002
+    subject: 数学一
+    parentCode: KP_MATH1_PROB_001
+    name: 随机事件与概率
+    sort: 31
+    status: 1
+
+  - code: KP_MATH1_PROB_003
+    subject: 数学一
+    parentCode: KP_MATH1_PROB_002
+    name: 全概率公式与贝叶斯公式
+    aliases: [全概率, 贝叶斯, 完备事件组, 逆概率公式]
+    difficulty: MEDIUM
+    description: 用完备事件组计算全概率，用贝叶斯公式求后验概率
+    examRequirement: 掌握完备事件组的构造与先验、后验概率的计算
+    sort: 311
+    status: 1
+
+  - code: KP_MATH1_PROB_004
+    subject: 数学一
+    parentCode: KP_MATH1_PROB_002
+    name: 事件的独立性
+    aliases: [独立事件, 相互独立]
+    difficulty: EASY
+    description: 两个事件与多个事件相互独立的判定
+    examRequirement: 会用独立性计算概率，区分互斥与独立
+    sort: 312
+    status: 1
+
+  - code: KP_MATH1_PROB_005
+    subject: 数学一
+    parentCode: KP_MATH1_PROB_001
+    name: 随机变量及其分布
+    sort: 32
+    status: 1
+
+  - code: KP_MATH1_PROB_006
+    subject: 数学一
+    parentCode: KP_MATH1_PROB_005
+    name: 分布函数与常见分布
+    aliases: [分布函数, 正态分布, 二项分布, 泊松分布, 均匀分布, 指数分布]
+    difficulty: MEDIUM
+    description: 分布函数的性质与常见离散、连续分布的密度与分布函数
+    examRequirement: 熟记常见分布的参数、期望与方差，会由密度求分布函数
+    sort: 321
+    status: 1
+
+  - code: KP_MATH1_PROB_007
+    subject: 数学一
+    parentCode: KP_MATH1_PROB_005
+    name: 二维随机变量与独立性
+    aliases: [联合分布, 边缘分布, 随机变量独立]
+    difficulty: HARD
+    description: 二维随机变量的联合分布、边缘分布与独立性判定
+    examRequirement: 会由联合密度求边缘密度，会判断独立性
+    sort: 322
+    status: 1
+
+  - code: KP_MATH1_PROB_008
+    subject: 数学一
+    parentCode: KP_MATH1_PROB_001
+    name: 数字特征
+    sort: 33
+    status: 1
+
+  - code: KP_MATH1_PROB_009
+    subject: 数学一
+    parentCode: KP_MATH1_PROB_008
+    name: 数学期望与方差
+    aliases: [期望, 方差, 协方差, 相关系数]
+    difficulty: MEDIUM
+    description: 期望与方差的性质、常见分布的期望方差、协方差与相关系数
+    examRequirement: 会用性质计算期望与方差，理解独立与不相关的关系
+    sort: 331
+    status: 1
+
+  - code: KP_MATH1_PROB_010
+    subject: 数学一
+    parentCode: KP_MATH1_PROB_001
+    name: 极限定理
+    sort: 34
+    status: 1
+
+  - code: KP_MATH1_PROB_011
+    subject: 数学一
+    parentCode: KP_MATH1_PROB_010
+    name: 中心极限定理
+    aliases: [大数定律, 中心极限定理, 棣莫弗-拉普拉斯]
+    difficulty: MEDIUM
+    description: 切比雪夫不等式、大数定律与中心极限定理的应用
+    examRequirement: 会用中心极限定理近似计算和式概率
+    sort: 341
+    status: 1
+
+  - code: KP_MATH1_PROB_012
+    subject: 数学一
+    parentCode: KP_MATH1_PROB_001
+    name: 参数估计
+    sort: 35
+    status: 1
+
+  - code: KP_MATH1_PROB_013
+    subject: 数学一
+    parentCode: KP_MATH1_PROB_012
+    name: 矩估计与极大似然估计
+    aliases: [矩估计, 极大似然估计, MLE]
+    difficulty: HARD
+    description: 矩估计法与极大似然估计法的步骤
+    examRequirement: 会写出似然函数并求极大似然估计量
+    sort: 351
+    status: 1
