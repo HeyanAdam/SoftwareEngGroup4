@@ -20,6 +20,11 @@ public class StudyTask implements TimedEntity {
     private String title;
     private String subject;
     private String knowledgePoint;
+    private Long knowledgePointId;
+    private Long questionId;
+    /** RECOMMENDATION / MANUAL */
+    private String sourceType;
+    private Long sourceId;
     private Integer estimatedMinutes;
     private LocalDateTime dueAt;
     /** TODO / IN_PROGRESS / COMPLETED / CANCELLED */

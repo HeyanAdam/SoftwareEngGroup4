@@ -54,6 +54,7 @@ public class StudyTaskService {
         task.setUserId(userId);
         task.setPlanDate(today);
         applyEditableFields(task, req);
+        task.setSourceType("MANUAL");
         task.setStatus("TODO");
         task.setVersion(0);
         task.setCompletedAt(null);

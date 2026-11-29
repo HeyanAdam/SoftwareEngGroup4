@@ -16,5 +16,9 @@ public record StudyTaskVO(
         String status,
         boolean overdue,
         Integer priority,
-        Integer version) {
+        Integer version,
+        Long questionId,
+        Long knowledgePointId,
+        String sourceType,
+        Long sourceId) {
 }
