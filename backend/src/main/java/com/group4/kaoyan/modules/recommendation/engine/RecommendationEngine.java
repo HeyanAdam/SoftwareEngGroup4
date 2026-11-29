@@ -173,15 +173,15 @@ public class RecommendationEngine {
         Optional<KnowledgePointClassification> resolved =
                 knowledgePointResolver.resolve(question, referencedKpIds);
         if (resolved.isEmpty()) {
-            return result;
+            return List.of(buildFallbackKnowledgeRec(userId, assistantMessageId, question, LocalDateTime.now(studyClock)));
         }
         KnowledgePointClassification classification = resolved.get();
         if (classification.confidence().compareTo(C_0_55) < 0) {
-            return result;
+            return List.of(buildFallbackKnowledgeRec(userId, assistantMessageId, question, LocalDateTime.now(studyClock)));
         }
         KnowledgePoint kp = knowledgePointMapper.selectById(classification.knowledgePointId());
         if (kp == null) {
-            return result;
+            return List.of(buildFallbackKnowledgeRec(userId, assistantMessageId, question, LocalDateTime.now(studyClock)));
         }
 
         LocalDateTime now = LocalDateTime.now(studyClock);
@@ -413,6 +413,52 @@ public class RecommendationEngine {
         rec.setSuggestedDueAt(suggestedDueAt(now, minutes));
         rec.setReasonTagsJson(toJson(candidate.reasonTags()));
         return rec;
+    }
+
+    /**
+     * 未命中题库知识点时的动态兜底：不伪造题目，只基于本次提问给出一次概念梳理任务，
+     * 保证右侧推荐栏对任何真实提问都有可执行的下一步，而不是直接空着。
+     */
+    private UserRecommendation buildFallbackKnowledgeRec(Long userId, Long messageId,
+                                                         String question, LocalDateTime now) {
+        String subject = matchSubject(question);
+        String topic = extractFallbackTopic(question);
+        UserRecommendation rec = buildRec(userId, "CHAT", "MESSAGE", messageId, "KNOWLEDGE_POINT",
+                "梳理「" + topic + "」的知识框架",
+                "这次提问还没有匹配到题库知识点，先把「" + topic + "」的概念、边界和典型考法理一遍",
+                "CREATE_TASK", "加入今日计划", null,
+                new BigDecimal("0.60"), 10,
+                subject == null ? "综合" : subject, topic,
+                "CHAT:" + userId + ":" + messageId + ":FALLBACK");
+        rec.setReasonCode("KNOWLEDGE_PRACTICE");
+        rec.setDifficulty("EASY");
+        rec.setSuggestedDueAt(suggestedDueAt(now, 10));
+        rec.setReasonTagsJson(toJson(List.of("概念梳理", "即时答疑")));
+        return rec;
+    }
+
+    private String extractFallbackTopic(String question) {
+        if (question == null || question.isBlank()) {
+            return "本次提问";
+        }
+        String cleaned = question
+                .replaceAll("[？?。！!，,；;：:\\n\\r]", " ")
+                .replaceAll("什么(是|叫)?|为什么|怎么|如何|请|解释|一下", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        String best = "";
+        for (String part : cleaned.split(" ")) {
+            if (part.length() > best.length()) {
+                best = part;
+            }
+        }
+        if (best.isBlank()) {
+            best = cleaned;
+        }
+        if (best.isBlank()) {
+            return "本次提问";
+        }
+        return best.length() > 20 ? best.substring(0, 20) + "…" : best;
     }
 
     private UserRecommendation buildKnowledgeRec(Long userId, Long messageId, KnowledgePoint kp,

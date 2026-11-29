@@ -250,7 +250,7 @@ watch(
   },
 )
 
-/** 切换会话：历史消息只恢复上下文，不逐条触发推荐 */
+/** 切换会话：先清空旧推荐，等历史消息加载完成后再恢复最后一条回答的推荐 */
 watch(
   () => chat.activeConversationId,
   () => {
@@ -258,15 +258,37 @@ watch(
     lastCoachSignature = ''
     coachMessageId.value = null
     resetCoachForConversation()
-    void nextTick(() => {
-      if (chat.loadingMessages) return
-      const last = chat.messages[chat.messages.length - 1]
-      coachMessageId.value = last?.role === 'assistant' && last.status === 'completed' ? (last.serverId ?? null) : null
-      lastCoachSignature = completedAssistantSignature.value
-      coachHistoryReady = true
-    })
   },
 )
+
+/**
+ * 历史消息加载完成后，只为最后一条已完成回答拉一次推荐。
+ * 旧实现依赖 activeConversationId 的 nextTick，常常在 loading 还没结束时提前返回，
+ * 导致切进旧会话右侧一直空着。
+ */
+watch(
+  () => chat.loadingMessages,
+  (loading) => {
+    if (loading) {
+      coachHistoryReady = false
+      return
+    }
+    if (!chat.activeConversationId && !chat.isDraftConversation) return
+    syncCoachFromHistory()
+  },
+)
+
+function syncCoachFromHistory(): void {
+  const last = chat.messages[chat.messages.length - 1]
+  const completed = last?.role === 'assistant' && last.status === 'completed' && last.serverId
+  coachMessageId.value = completed ? (last.serverId ?? null) : null
+  lastCoachSignature = completedAssistantSignature.value
+  coachHistoryReady = true
+  // 只对最后一条回答请求一次，不对历史消息逐条触发。
+  if (completed && canRecommendation.value && last?.serverId) {
+    void loadCoachForMessage(last.serverId)
+  }
+}
 
 /** 历史消息加载结束：记录"最后一条旧回答"的签名，不触发 REST */
 watch(
