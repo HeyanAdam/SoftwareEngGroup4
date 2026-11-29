@@ -1,9 +1,20 @@
 package com.group4.kaoyan.modules.recommendation.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.common.ErrorCode;
 import com.group4.kaoyan.modules.chat.entity.ChatMessage;
 import com.group4.kaoyan.modules.chat.service.ChatService;
+import com.group4.kaoyan.modules.knowledge.entity.KnowledgePoint;
+import com.group4.kaoyan.modules.knowledge.mapper.KnowledgePointMapper;
+import com.group4.kaoyan.modules.knowledge.mapper.QuestionMapper;
+import com.group4.kaoyan.modules.learning.constant.ConfusionType;
+import com.group4.kaoyan.modules.learning.dto.KnowledgePointClassification;
+import com.group4.kaoyan.modules.learning.dto.KnowledgeStateView;
+import com.group4.kaoyan.modules.learning.entity.LearningEvent;
+import com.group4.kaoyan.modules.learning.service.KnowledgePointResolver;
+import com.group4.kaoyan.modules.learning.service.KnowledgeStateService;
+import com.group4.kaoyan.modules.learning.service.LearningEventService;
 import com.group4.kaoyan.modules.recommendation.dto.*;
 import com.group4.kaoyan.modules.recommendation.engine.RecommendationEngine;
 import com.group4.kaoyan.modules.recommendation.entity.UserRecommendation;
@@ -13,6 +24,7 @@ import com.group4.kaoyan.modules.studyplan.entity.StudyPlan;
 import com.group4.kaoyan.modules.studyplan.mapper.StudyTaskMapper;
 import com.group4.kaoyan.modules.studyplan.service.StudyPlanService;
 import com.group4.kaoyan.modules.user.mapper.UserProfileMapper;
+import com.group4.kaoyan.platform.realtime.delivery.RealtimeDeliveryPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,6 +37,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -46,6 +59,13 @@ class RecommendationServiceTest {
     private StudyPlanService studyPlanService;
     private ChatService chatService;
     private UserProfileMapper userProfileMapper;
+    private KnowledgePointMapper knowledgePointMapper;
+    private QuestionMapper questionMapper;
+    private LearningEventService learningEventService;
+    private KnowledgeStateService knowledgeStateService;
+    private KnowledgePointResolver knowledgePointResolver;
+    private QuestionRecommendationService questionRecommendationService;
+    private RealtimeDeliveryPort delivery;
     private Clock clock;
     private RecommendationService service;
 
@@ -63,14 +83,25 @@ class RecommendationServiceTest {
         studyPlanService = mock(StudyPlanService.class);
         chatService = mock(ChatService.class);
         userProfileMapper = mock(UserProfileMapper.class);
+        knowledgePointMapper = mock(KnowledgePointMapper.class);
+        questionMapper = mock(QuestionMapper.class);
+        learningEventService = mock(LearningEventService.class);
+        knowledgeStateService = mock(KnowledgeStateService.class);
+        knowledgePointResolver = mock(KnowledgePointResolver.class);
+        questionRecommendationService = mock(QuestionRecommendationService.class);
+        delivery = mock(RealtimeDeliveryPort.class);
         StudyPlan plan = new StudyPlan();
         plan.setId(900L);
         when(studyPlanService.ensureTodayPlan(USER_ID)).thenReturn(plan);
+        when(studyPlanService.ensurePlan(eq(USER_ID), any())).thenReturn(plan);
         recommendationEngine = new RecommendationEngine(
-                engineTaskMapper, chatService, userProfileMapper, clock);
+                engineTaskMapper, chatService, userProfileMapper, knowledgePointMapper,
+                learningEventService, knowledgeStateService, knowledgePointResolver,
+                questionRecommendationService, clock);
         service = new RecommendationService(
                 recommendationMapper, recommendationEngine, serviceTaskMapper,
-                studyPlanService, chatService, clock);
+                studyPlanService, chatService, knowledgePointMapper, questionMapper,
+                learningEventService, knowledgeStateService, delivery, new ObjectMapper(), clock);
 
         // engine 默认查询空
         when(engineTaskMapper.selectById(anyLong())).thenReturn(null);
@@ -194,32 +225,46 @@ class RecommendationServiceTest {
     // ===== list 上下文归属 =====
 
     @Test
-    @DisplayName("list:CHAT 消息命中科目 → 生成同科任务推荐,dedupKey 带 SUBJECT")
-    void listChatMatchesSubjectTask() {
+    @DisplayName("list:CHAT 命中知识点且无合格题 → 生成知识点复习推荐,只查当前上下文")
+    void listChatFallsBackToKnowledgePoint() {
         ChatMessage message = new ChatMessage();
         message.setId(88L);
         message.setUserId(USER_ID);
         message.setRole("user");
-        message.setContent("高数极限怎么求?");
+        message.setContent("全概率公式为什么要分类?");
         when(chatService.findMessage(88L)).thenReturn(message);
 
-        StudyTask mathTask = new StudyTask();
-        mathTask.setId(99L);
-        mathTask.setUserId(USER_ID);
-        mathTask.setStatus("TODO");
-        mathTask.setSubject("数学");
-        mathTask.setTitle("数学基础复习");
-        when(engineTaskMapper.selectByUserAndDate(eq(USER_ID), eq(TODAY)))
-                .thenReturn(List.of(mathTask));
-        when(recommendationMapper.selectActiveByUserScene(anyLong(), anyString(), any()))
+        KnowledgePoint kp = new KnowledgePoint();
+        kp.setId(5L);
+        kp.setCode("KP_MATH1_PROB_001");
+        kp.setName("全概率公式");
+        kp.setSubject("数学一");
+        when(knowledgePointResolver.resolve(anyString(), anyList()))
+                .thenReturn(Optional.of(new KnowledgePointClassification(
+                        5L, ConfusionType.CONDITION_CONFUSED.name(), new BigDecimal("0.85"))));
+        when(knowledgePointMapper.selectById(5L)).thenReturn(kp);
+        LearningEvent event = new LearningEvent();
+        event.setId(1L);
+        event.setUserId(USER_ID);
+        event.setKnowledgePointId(5L);
+        when(learningEventService.record(any()))
+                .thenReturn(new LearningEventService.RecordResult(event, false));
+        when(knowledgeStateService.apply(anyLong(), any(), anyBoolean()))
+                .thenReturn(new KnowledgeStateView(new BigDecimal("0.20"), new BigDecimal("0.25"), 2, "继续巩固"));
+        when(questionRecommendationService.findCandidates(any(), any(), any(), any(), anyInt()))
+                .thenReturn(List.of());
+        when(recommendationMapper.selectActiveByUserSceneAndContext(anyLong(), anyString(), anyString(), anyLong(), any()))
                 .thenReturn(Collections.emptyList())
-                .thenReturn(List.of(rec(20L, "ACTIVE", new BigDecimal("0.85"))));
+                .thenReturn(List.of(rec(20L, "ACTIVE", new BigDecimal("0.70"))));
 
         RecommendationListVO vo = service.list(USER_ID, "CHAT", "MESSAGE", 88L, null);
 
         assertEquals(1, vo.items().size());
         verify(recommendationMapper).insert(argThat(r ->
-                r.getDedupKey().contains("SUBJECT:99") && Long.valueOf(88L).equals(r.getContextId())));
+                r.getDedupKey().contains("KNOWLEDGE_POINT:5")
+                        && Long.valueOf(5L).equals(r.getKnowledgePointId())
+                        && Long.valueOf(88L).equals(r.getContextId())));
+        verify(recommendationMapper, never()).selectActiveByUserScene(anyLong(), anyString(), any());
     }
 
     @Test
@@ -348,6 +393,85 @@ class RecommendationServiceTest {
         assertEquals("ACCEPTED", result.recommendation().status());
         assertNotNull(result.task());
         verify(serviceTaskMapper, times(1)).insert(any(StudyTask.class));
+    }
+
+    @Test
+    @DisplayName("accept:指定明日 → dueAt 为明日 21:30,并记录来源")
+    void acceptFutureDateUsesEveningDueAt() {
+        UserRecommendation rec = rec(1L, "ACTIVE", new BigDecimal("0.9"));
+        rec.setEstimatedMinutes(30);
+        UserRecommendation after = rec(1L, "ACCEPTED", new BigDecimal("0.9"));
+        after.setAcceptedTaskId(600L);
+        when(recommendationMapper.selectById(1L)).thenReturn(rec).thenReturn(after);
+        when(recommendationMapper.updateAccepted(eq(1L), eq(USER_ID), anyLong())).thenReturn(1);
+
+        LocalDate tomorrow = TODAY.plusDays(1);
+        service.accept(USER_ID, 1L, tomorrow.toString());
+
+        org.mockito.ArgumentCaptor<StudyTask> captor =
+                org.mockito.ArgumentCaptor.forClass(StudyTask.class);
+        verify(serviceTaskMapper).insert(captor.capture());
+        assertEquals(tomorrow.atTime(21, 30), captor.getValue().getDueAt());
+        assertEquals(tomorrow, captor.getValue().getPlanDate());
+        assertEquals(900L, captor.getValue().getPlanId());
+        assertEquals("RECOMMENDATION", captor.getValue().getSourceType());
+        assertEquals(1L, captor.getValue().getSourceId());
+    }
+
+    @Test
+    @DisplayName("accept:提交后推送 study-plan.updated,payload 含 taskId/task/reason")
+    void acceptPushesStudyPlanUpdated() {
+        UserRecommendation rec = rec(1L, "ACTIVE", new BigDecimal("0.9"));
+        UserRecommendation after = rec(1L, "ACCEPTED", new BigDecimal("0.9"));
+        after.setAcceptedTaskId(600L);
+        when(recommendationMapper.selectById(1L)).thenReturn(rec).thenReturn(after);
+        when(recommendationMapper.updateAccepted(eq(1L), eq(USER_ID), anyLong())).thenReturn(1);
+
+        service.accept(USER_ID, 1L);
+
+        org.mockito.ArgumentCaptor<com.group4.kaoyan.platform.realtime.delivery.RealtimeOutboundMessage>
+                captor = org.mockito.ArgumentCaptor.forClass(
+                        com.group4.kaoyan.platform.realtime.delivery.RealtimeOutboundMessage.class);
+        verify(delivery).pushToUser(eq(USER_ID), captor.capture());
+        assertEquals("study-plan.updated", captor.getValue().type());
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Object> payload =
+                (java.util.Map<String, Object>) captor.getValue().data();
+        assertTrue(payload.containsKey("taskId"));
+        assertNotNull(payload.get("task"));
+        assertEquals("RECOMMENDATION_ACCEPTED", payload.get("reason"));
+    }
+
+    @Test
+    @DisplayName("accept:当天已过 23:00 → 10000,提示加入明日")
+    void acceptAfterElevenPmRejected() {
+        Clock lateClock = Clock.fixed(
+                TODAY.atTime(23, 30).toInstant(ZoneOffset.ofHours(8)), ZoneOffset.ofHours(8));
+        RecommendationService lateService = new RecommendationService(
+                recommendationMapper, recommendationEngine, serviceTaskMapper, studyPlanService,
+                chatService, knowledgePointMapper, questionMapper, learningEventService,
+                knowledgeStateService, delivery, new ObjectMapper(), lateClock);
+        UserRecommendation rec = rec(1L, "ACTIVE", new BigDecimal("0.9"));
+        when(recommendationMapper.selectById(1L)).thenReturn(rec);
+
+        BizException e = assertThrows(BizException.class,
+                () -> lateService.accept(USER_ID, 1L, null));
+
+        assertEquals(ErrorCode.PARAM_INVALID, e.getCode());
+        assertTrue(e.getMessage().contains("23:00"));
+        verify(serviceTaskMapper, never()).insert(any());
+    }
+
+    @Test
+    @DisplayName("accept:targetDate 格式非法 → 10000")
+    void acceptRejectsBadTargetDate() {
+        UserRecommendation rec = rec(1L, "ACTIVE", new BigDecimal("0.9"));
+        when(recommendationMapper.selectById(1L)).thenReturn(rec);
+
+        BizException e = assertThrows(BizException.class,
+                () -> service.accept(USER_ID, 1L, "2026/11/27"));
+
+        assertEquals(ErrorCode.PARAM_INVALID, e.getCode());
     }
 
     // ===== dismiss =====

@@ -66,7 +66,13 @@ class StudyTaskServiceTest {
         clock = Clock.fixed(NOW.toInstant(ZoneOffset.ofHours(8)), ZoneOffset.ofHours(8));
         // engine 用真实实例,依赖被 mock
         recommendationEngine = new RecommendationEngine(
-                engineTaskMapper, chatService, userProfileMapper, clock);
+                engineTaskMapper, chatService, userProfileMapper,
+                mock(com.group4.kaoyan.modules.knowledge.mapper.KnowledgePointMapper.class),
+                mock(com.group4.kaoyan.modules.learning.service.LearningEventService.class),
+                mock(com.group4.kaoyan.modules.learning.service.KnowledgeStateService.class),
+                mock(com.group4.kaoyan.modules.learning.service.KnowledgePointResolver.class),
+                mock(com.group4.kaoyan.modules.recommendation.service.QuestionRecommendationService.class),
+                clock);
         // engine 内部查询默认返回空,避免 NPE
         when(engineTaskMapper.selectById(anyLong())).thenReturn(null);
         when(engineTaskMapper.selectByPlanId(anyLong())).thenReturn(Collections.emptyList());
