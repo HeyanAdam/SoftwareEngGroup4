@@ -300,8 +300,8 @@ export function listQuestions(query: QuestionQuery): Promise<PageData<Question>>
   return adminGet<PageData<Question>>(KNOWLEDGE_ADMIN_PATHS.questions, {
     params: {
       subject: query.subject || undefined,
-      review_status: query.reviewStatus || undefined,
-      publish_status: query.publishStatus || undefined,
+      reviewStatus: query.reviewStatus || undefined,
+      publishStatus: query.publishStatus || undefined,
       page: query.page_num,
       size: query.page_size,
     },
