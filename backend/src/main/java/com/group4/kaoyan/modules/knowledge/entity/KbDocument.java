@@ -41,6 +41,35 @@ public class KbDocument {
 
     private String errorMsg;
 
+    /** 科目：数学一（契约 7.2） */
+    private String subject;
+
+    /** SYLLABUS / TEXTBOOK / LECTURE / KNOWLEDGE_CARD / PAST_EXAM / OTHER */
+    private String docType;
+
+    private String sourceName;
+
+    private String sourceUrl;
+
+    /** OFFICIAL / UNIVERSITY / TEAM_REVIEWED / PERSONAL */
+    private String authority;
+
+    private Integer examYear;
+
+    /** DRAFT / PUBLISHED / ARCHIVED：READY 不等于可检索，只有 PUBLISHED 参与学生答疑 */
+    private String publishStatus;
+
+    /** 当前对外服务的切片版本；0 表示还没有已发布版本 */
+    private Integer activeContentVersion;
+
+    /** 最近一次处理生成的切片版本 */
+    private Integer processingContentVersion;
+
+    /** 已通过检索测试的切片版本 */
+    private Integer retrievalTestVersion;
+
+    private LocalDateTime retrievalTestTime;
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;

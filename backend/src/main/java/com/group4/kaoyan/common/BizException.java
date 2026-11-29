@@ -11,7 +11,7 @@ public class BizException extends RuntimeException {
     private final int code;
 
     public BizException(String message) {
-        this(400, message);
+        this(ErrorCode.PARAM_INVALID, message);
     }
 
     public BizException(int code, String message) {
