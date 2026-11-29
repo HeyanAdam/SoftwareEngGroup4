@@ -101,6 +101,13 @@ const routes: RouteRecordRaw[] = [
         component: () => import('../../features/admin/login-logs/AdminLogsPage.vue'),
         meta: { permission: 'admin:user:list' },
       },
+      {
+        // 知识库管理：按契约 §10，进入页面只需 kb:view
+        path: 'knowledge',
+        name: 'AdminKnowledge',
+        component: () => import('../../features/admin/knowledge/AdminKnowledgePage.vue'),
+        meta: { permission: 'kb:view' },
+      },
     ],
   },
   {
