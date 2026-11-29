@@ -45,6 +45,12 @@
         FROM user_recommendation WHERE id = #{id}
     </select>
 
+    <select id="selectByIdForUpdate" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM user_recommendation WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
     <select id="selectActiveByUserScene" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/>
         FROM user_recommendation

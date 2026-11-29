@@ -16,6 +16,12 @@ public interface RecommendationMapper {
     UserRecommendation selectById(@Param("id") Long id);
 
     /**
+     * 行锁读取（SELECT ... FOR UPDATE）。接受推荐时用它串行化并发请求：
+     * 后到的请求会阻塞到先到者提交，从而读到 ACCEPTED 并直接返回原任务，避免重复建任务。
+     */
+    UserRecommendation selectByIdForUpdate(@Param("id") Long id);
+
+    /**
      * 查询某用户某场景下仍有效的推荐。
      */
     List<UserRecommendation> selectActiveByUserScene(@Param("userId") Long userId,

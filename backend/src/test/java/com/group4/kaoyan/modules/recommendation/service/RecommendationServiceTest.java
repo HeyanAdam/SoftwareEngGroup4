@@ -319,7 +319,7 @@ class RecommendationServiceTest {
     @Test
     @DisplayName("accept:推荐不存在 → 404")
     void acceptReturns404WhenMissing() {
-        when(recommendationMapper.selectById(99L)).thenReturn(null);
+        when(recommendationMapper.selectByIdForUpdate(99L)).thenReturn(null);
         BizException e = assertThrows(BizException.class, () -> service.accept(USER_ID, 99L));
         assertEquals(404, e.getCode());
     }
@@ -329,7 +329,7 @@ class RecommendationServiceTest {
     void acceptRejectsOtherUser() {
         UserRecommendation rec = rec(1L, "ACTIVE", new BigDecimal("0.9"));
         rec.setUserId(OTHER_USER);
-        when(recommendationMapper.selectById(1L)).thenReturn(rec);
+        when(recommendationMapper.selectByIdForUpdate(1L)).thenReturn(rec);
         BizException e = assertThrows(BizException.class, () -> service.accept(USER_ID, 1L));
         assertEquals(ErrorCode.NO_DATA_ACCESS, e.getCode());
     }
@@ -338,7 +338,7 @@ class RecommendationServiceTest {
     @DisplayName("accept:已 DISMISSED → 409 该推荐已失效")
     void acceptRejectsDismissed() {
         UserRecommendation rec = rec(1L, "DISMISSED", new BigDecimal("0.9"));
-        when(recommendationMapper.selectById(1L)).thenReturn(rec);
+        when(recommendationMapper.selectByIdForUpdate(1L)).thenReturn(rec);
         BizException e = assertThrows(BizException.class, () -> service.accept(USER_ID, 1L));
         assertEquals(409, e.getCode());
         assertTrue(e.getMessage().contains("失效"));
@@ -349,7 +349,7 @@ class RecommendationServiceTest {
     void acceptRejectsNonCreateTask() {
         UserRecommendation rec = rec(1L, "ACTIVE", new BigDecimal("0.9"));
         rec.setActionType("OPEN_CHAT");
-        when(recommendationMapper.selectById(1L)).thenReturn(rec);
+        when(recommendationMapper.selectByIdForUpdate(1L)).thenReturn(rec);
         BizException e = assertThrows(BizException.class, () -> service.accept(USER_ID, 1L));
         assertEquals(409, e.getCode());
     }
@@ -365,7 +365,7 @@ class RecommendationServiceTest {
         existingTask.setStatus("TODO");
         existingTask.setVersion(0);
         existingTask.setDeleted(0);
-        when(recommendationMapper.selectById(1L)).thenReturn(accepted);
+        when(recommendationMapper.selectByIdForUpdate(1L)).thenReturn(accepted);
         when(serviceTaskMapper.selectById(500L)).thenReturn(existingTask);
 
         AcceptRecommendationResult result = service.accept(USER_ID, 1L);
@@ -385,8 +385,9 @@ class RecommendationServiceTest {
         rec.setEstimatedMinutes(30);
         UserRecommendation after = rec(1L, "ACCEPTED", new BigDecimal("0.9"));
         after.setAcceptedTaskId(600L);
-        when(recommendationMapper.selectById(1L)).thenReturn(rec).thenReturn(after);
-        when(recommendationMapper.updateAccepted(eq(1L), eq(USER_ID), anyLong())).thenReturn(1);
+        when(recommendationMapper.selectByIdForUpdate(1L)).thenReturn(rec);
+        when(recommendationMapper.selectById(1L)).thenReturn(after);
+        when(recommendationMapper.updateAccepted(eq(1L), eq(USER_ID), any())).thenReturn(1);
 
         AcceptRecommendationResult result = service.accept(USER_ID, 1L);
 
@@ -402,8 +403,9 @@ class RecommendationServiceTest {
         rec.setEstimatedMinutes(30);
         UserRecommendation after = rec(1L, "ACCEPTED", new BigDecimal("0.9"));
         after.setAcceptedTaskId(600L);
-        when(recommendationMapper.selectById(1L)).thenReturn(rec).thenReturn(after);
-        when(recommendationMapper.updateAccepted(eq(1L), eq(USER_ID), anyLong())).thenReturn(1);
+        when(recommendationMapper.selectByIdForUpdate(1L)).thenReturn(rec);
+        when(recommendationMapper.selectById(1L)).thenReturn(after);
+        when(recommendationMapper.updateAccepted(eq(1L), eq(USER_ID), any())).thenReturn(1);
 
         LocalDate tomorrow = TODAY.plusDays(1);
         service.accept(USER_ID, 1L, tomorrow.toString());
@@ -424,8 +426,9 @@ class RecommendationServiceTest {
         UserRecommendation rec = rec(1L, "ACTIVE", new BigDecimal("0.9"));
         UserRecommendation after = rec(1L, "ACCEPTED", new BigDecimal("0.9"));
         after.setAcceptedTaskId(600L);
-        when(recommendationMapper.selectById(1L)).thenReturn(rec).thenReturn(after);
-        when(recommendationMapper.updateAccepted(eq(1L), eq(USER_ID), anyLong())).thenReturn(1);
+        when(recommendationMapper.selectByIdForUpdate(1L)).thenReturn(rec);
+        when(recommendationMapper.selectById(1L)).thenReturn(after);
+        when(recommendationMapper.updateAccepted(eq(1L), eq(USER_ID), any())).thenReturn(1);
 
         service.accept(USER_ID, 1L);
 
@@ -443,6 +446,20 @@ class RecommendationServiceTest {
     }
 
     @Test
+    @DisplayName("accept:并发下 updateAccepted 影响 0 行 → 409，事务回滚撤销刚插入的任务")
+    void acceptFailsWhenConcurrentUpdateLoses() {
+        UserRecommendation rec = rec(1L, "ACTIVE", new BigDecimal("0.9"));
+        when(recommendationMapper.selectByIdForUpdate(1L)).thenReturn(rec);
+        when(recommendationMapper.updateAccepted(eq(1L), eq(USER_ID), any())).thenReturn(0);
+
+        BizException e = assertThrows(BizException.class, () -> service.accept(USER_ID, 1L));
+
+        assertEquals(409, e.getCode());
+        // 抛异常后 @Transactional 回滚，刚插入的孤儿任务不会提交；唯一任务由赢家创建
+        verify(serviceTaskMapper, times(1)).insert(any(StudyTask.class));
+    }
+
+    @Test
     @DisplayName("accept:当天已过 23:00 → 10000,提示加入明日")
     void acceptAfterElevenPmRejected() {
         Clock lateClock = Clock.fixed(
@@ -452,7 +469,7 @@ class RecommendationServiceTest {
                 chatService, knowledgePointMapper, questionMapper, learningEventService,
                 knowledgeStateService, delivery, new ObjectMapper(), lateClock);
         UserRecommendation rec = rec(1L, "ACTIVE", new BigDecimal("0.9"));
-        when(recommendationMapper.selectById(1L)).thenReturn(rec);
+        when(recommendationMapper.selectByIdForUpdate(1L)).thenReturn(rec);
 
         BizException e = assertThrows(BizException.class,
                 () -> lateService.accept(USER_ID, 1L, null));
@@ -466,7 +483,7 @@ class RecommendationServiceTest {
     @DisplayName("accept:targetDate 格式非法 → 10000")
     void acceptRejectsBadTargetDate() {
         UserRecommendation rec = rec(1L, "ACTIVE", new BigDecimal("0.9"));
-        when(recommendationMapper.selectById(1L)).thenReturn(rec);
+        when(recommendationMapper.selectByIdForUpdate(1L)).thenReturn(rec);
 
         BizException e = assertThrows(BizException.class,
                 () -> service.accept(USER_ID, 1L, "2026/11/27"));

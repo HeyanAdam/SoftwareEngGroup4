@@ -69,7 +69,12 @@ public class KnowledgeStateService {
         decay(state, at);
         applyEvent(state, event, at);
 
-        state.setEvidenceCount(nvl(state.getEvidenceCount()) + 1);
+        // 分类事件是对同一次提问的派生结果，不单独计证据；
+        // 否则一次提问同时写 QUESTION_ASKED + QUESTION_CLASSIFIED 会让证据直接到 2，
+        // 首问就点亮“薄弱”标签，违反契约“首次提问只算困惑候选”。
+        if (!LearningEventType.QUESTION_CLASSIFIED.name().equals(event.getEventType())) {
+            state.setEvidenceCount(nvl(state.getEvidenceCount()) + 1);
+        }
         state.setLastEventAt(at);
         state.setUpdateTime(LocalDateTime.now(studyClock));
         stateMapper.update(state);

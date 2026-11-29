@@ -53,7 +53,12 @@ public class LearningFeedbackController {
     public R<FeedbackResult> feedback(@PathVariable Long messageId,
                                       @RequestBody(required = false) FeedbackRequest request) {
         Long userId = SecurityUtils.currentUserId();
-        boolean helpful = request != null && Boolean.TRUE.equals(request.helpful());
+        // 只接受显式的 true/false；空 body 或 helpful=null 视为参数错误，
+        // 避免前端漏传字段被误判成“没看懂”写入负反馈。
+        if (request == null || request.helpful() == null) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "helpful 必须显式传 true 或 false");
+        }
+        boolean helpful = request.helpful();
 
         ChatMessage message = chatService.findMessage(messageId);
         if (message == null) {

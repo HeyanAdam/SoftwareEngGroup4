@@ -228,7 +228,9 @@ public class RecommendationService {
      */
     @Transactional
     public AcceptRecommendationResult accept(Long userId, Long recId, String targetDate) {
-        UserRecommendation rec = recommendationMapper.selectById(recId);
+        // 行锁读取：并发接受同一推荐时，后到请求会在此阻塞，待先到者提交后读到 ACCEPTED，
+        // 从而走“返回原任务”分支，保证“一键接受只创建一个任务”。
+        UserRecommendation rec = recommendationMapper.selectByIdForUpdate(recId);
         if (rec == null) throw new BizException(404, "推荐不存在");
         if (!rec.getUserId().equals(userId))
             throw new BizException(ErrorCode.NO_DATA_ACCESS, "推荐不属于当前用户");
@@ -274,8 +276,11 @@ public class RecommendationService {
         task.setUpdateTime(now);
         studyTaskMapper.insert(task);
 
-        // 更新推荐
-        recommendationMapper.updateAccepted(recId, userId, task.getId());
+        // 更新推荐：行锁已保证唯一赢家；若仍影响 0 行说明状态被并发改动，
+        // 抛异常触发事务回滚，连带撤销刚插入的任务，避免留下无人认领的孤儿任务。
+        if (recommendationMapper.updateAccepted(recId, userId, task.getId()) == 0) {
+            throw new BizException(409, "该推荐已被处理，请刷新后重试");
+        }
 
         // 学习事件（唯一键兜底，重复接受不重复加分）
         recordEvent(userId, LearningEventType.RECOMMENDATION_ACCEPTED,

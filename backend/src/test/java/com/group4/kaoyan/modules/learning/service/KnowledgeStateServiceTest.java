@@ -141,6 +141,25 @@ class KnowledgeStateServiceTest {
         assertEquals("继续巩固", service.current(USER_ID, KP_ID).weaknessLabel());
     }
 
+    @Test
+    @DisplayName("首轮提问(含分类派生事件)不点亮薄弱标签")
+    void firstQuestionRoundDoesNotShowWeaknessLabel() {
+        UserKnowledgeState state = state("0.00", "0.00");
+        state.setEvidenceCount(0);
+        when(stateMapper.selectByUserAndKp(USER_ID, KP_ID)).thenReturn(state);
+        when(eventMapper.countByUserKpTypeSince(anyLong(), anyLong(), anyString(), any())).thenReturn(1);
+
+        KnowledgeStateView afterAsked = service.apply(USER_ID,
+                event(LearningEventType.QUESTION_ASKED, null, null), true);
+        assertNull(afterAsked.weaknessLabel());
+        assertEquals(1, state.getEvidenceCount());
+
+        KnowledgeStateView afterClassified = service.apply(USER_ID,
+                event(LearningEventType.QUESTION_CLASSIFIED, new BigDecimal("0.90"), null), true);
+        assertNull(afterClassified.weaknessLabel(), "分类事件只派生，不应让首问即达标签门槛");
+        assertEquals(1, state.getEvidenceCount(), "分类事件不应重复计证据");
+    }
+
     private UserKnowledgeState state(String mastery, String confusion) {
         UserKnowledgeState state = new UserKnowledgeState();
         state.setId(1L);
