@@ -12,6 +12,7 @@ import com.group4.kaoyan.platform.ai.llm.LlmStreamException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import reactor.core.publisher.Flux;
 
 import java.time.Duration;
@@ -50,6 +51,7 @@ class ChatStreamServiceTest {
     private PromptTemplateLoader promptLoader;
     private LlmClient llmClient;
     private ChatCancellationRegistry cancellationRegistry;
+    private ApplicationEventPublisher eventPublisher;
     private ChatStreamService service;
 
     private ChatConversation conversation;
@@ -63,11 +65,12 @@ class ChatStreamServiceTest {
         promptLoader = mock(PromptTemplateLoader.class);
         llmClient = mock(LlmClient.class);
         cancellationRegistry = new ChatCancellationRegistry();
+        eventPublisher = mock(ApplicationEventPublisher.class);
 
         AiProperties props = new AiProperties();
         props.getLlm().setModel("deepseek-chat");
         service = new ChatStreamService(chatService, retrievalService, promptLoader,
-                llmClient, props, new ObjectMapper(), cancellationRegistry);
+                llmClient, props, new ObjectMapper(), cancellationRegistry, eventPublisher);
 
         conversation = new ChatConversation();
         conversation.setId(10L);
@@ -253,6 +256,43 @@ class ChatStreamServiceTest {
         while (events.size() < expected && System.nanoTime() < deadline) {
             Thread.sleep(10L);
         }
+    }
+
+    @Test
+    @DisplayName("回答完成：发布 ChatAnswerCompletedEvent，携带命中知识点与文档")
+    void shouldPublishCompletedEvent() {
+        when(retrievalService.retrieve(anyLong(), anyString(), anyBoolean())).thenReturn(List.of(
+                new RetrievalService.Retrieved("x.pdf", 11L, 22L, "内容", 0.8f, 42L, 1, null, null)));
+        when(llmClient.streamChat(any())).thenReturn(Flux.just("回答"));
+        userMessage.setContent("问题");
+
+        collect(context(false), "问题");
+
+        org.mockito.ArgumentCaptor<Object> captor =
+                org.mockito.ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher).publishEvent(captor.capture());
+        assertTrue(captor.getValue()
+                instanceof com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent);
+        com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent event =
+                (com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent) captor.getValue();
+        assertEquals(7L, event.userId());
+        assertEquals(10L, event.conversationId());
+        assertEquals(200L, event.assistantMessageId());
+        assertEquals("问题", event.question());
+        assertEquals(List.of(22L), event.referencedDocumentIds());
+        assertEquals(List.of(42L), event.referencedKnowledgePointIds());
+    }
+
+    @Test
+    @DisplayName("模型失败：不发布完成事件")
+    void shouldNotPublishEventOnFailure() {
+        when(retrievalService.retrieve(anyLong(), anyString(), anyBoolean())).thenReturn(List.of());
+        when(llmClient.streamChat(any())).thenReturn(Flux.error(
+                new LlmStreamException(LlmStreamException.UPSTREAM_ERROR, "失败", false)));
+
+        collect(context(false), "问题");
+
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     @Test

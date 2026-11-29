@@ -46,6 +46,9 @@ public final class RealtimeProtocol {
     /** 推荐列表变化 (任务完成后后端 A 推送)。 */
     public static final String TYPE_RECOMMENDATION_UPDATED = "recommendation.updated";
 
+    /** 学习计划/任务变化（接受推荐建任务、任务状态变化时推送）。 */
+    public static final String TYPE_STUDY_PLAN_UPDATED = "study-plan.updated";
+
     /** 新通知 (后端 B 推送,但事件类型常量由后端 A 统一维护)。 */
     public static final String TYPE_NOTIFICATION_CREATED = "notification.created";
 }

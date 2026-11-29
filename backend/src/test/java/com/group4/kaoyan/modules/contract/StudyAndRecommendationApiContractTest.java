@@ -131,7 +131,7 @@ class StudyAndRecommendationApiContractTest {
     @DisplayName("RecommendationController.accept 声明 recommendation:update")
     void recommendationAcceptPermission() throws Exception {
         assertPermission(RecommendationController.class, "accept",
-                new Class[]{Long.class},
+                new Class[]{Long.class, com.group4.kaoyan.modules.recommendation.dto.AcceptRecommendationRequest.class},
                 PermissionConstants.RECOMMENDATION_UPDATE);
     }
 
@@ -150,7 +150,8 @@ class StudyAndRecommendationApiContractTest {
     void studyPlanVOFieldContract() throws Exception {
         LocalDate planDate = LocalDate.of(2026, 11, 26);
         StudyTaskVO task = new StudyTaskVO(1L, "复习极限", "数学", "极限", 30,
-                OffsetDateTime.of(2026, 11, 26, 23, 59, 0, 0, ZoneOffset.ofHours(8)), "TODO", true, 70, 0);
+                OffsetDateTime.of(2026, 11, 26, 23, 59, 0, 0, ZoneOffset.ofHours(8)), "TODO", true, 70, 0,
+                null, null, null, null);
         StudyPlanVO vo = new StudyPlanVO(100L, planDate, "考研计划", planDate.plusDays(30),
                 30, new TodayStudySummary(1, 3, 30, 5), List.of(task));
 
@@ -194,17 +195,19 @@ class StudyAndRecommendationApiContractTest {
     @DisplayName("Recommendation 字段与契约 4.3 对齐,时间带 +08:00")
     void recommendationVOFieldContract() throws Exception {
         OffsetDateTime now = OffsetDateTime.of(2026, 11, 26, 10, 0, 0, 0, ZoneOffset.ofHours(8));
-        RecommendationVO rec = new RecommendationVO(1L, "TODAY", "STUDY_TASK",
-                "复习极限", "该任务已逾期", "CREATE_TASK", "加入任务", null,
-                new BigDecimal("0.9500"), 30, "数学", "极限",
-                "ACTIVE", now, now.plusDays(1));
+        RecommendationVO rec = new RecommendationVO(1L, "TODAY", "NONE", null, "STUDY_TASK",
+                "复习极限", "该任务已逾期", List.of("逾期"),
+                "CREATE_TASK", "加入任务", null,
+                new BigDecimal("0.9500"), 30, "数学",
+                new RecommendationVO.KnowledgePointBrief(5L, "KP_MATH1_CALC_001", "极限"),
+                null, null, "ACTIVE", null, now, now.plusDays(1));
 
         String json = mapper.writeValueAsString(rec);
 
-        for (String field : List.of("id", "scene", "type", "title", "reason",
-                "actionType", "actionLabel", "actionPath", "score",
+        for (String field : List.of("id", "scene", "contextType", "type", "title", "reason",
+                "reasonTags", "actionType", "actionLabel", "actionPath", "score",
                 "estimatedMinutes", "subject", "knowledgePoint", "status",
-                "createdAt", "expiresAt")) {
+                "suggestedDueAt", "acceptedTaskId", "createdAt", "expiresAt")) {
             assertTrue(json.contains("\"" + field + "\""), "缺少字段 " + field + ": " + json);
         }
         assertTrue(json.contains("+08:00"), "时间应带 +08:00: " + json);
@@ -217,9 +220,9 @@ class StudyAndRecommendationApiContractTest {
     @DisplayName("RecommendationList 字段与契约 4.4 对齐")
     void recommendationListContract() throws Exception {
         OffsetDateTime now = OffsetDateTime.of(2026, 11, 26, 10, 0, 0, 0, ZoneOffset.ofHours(8));
-        RecommendationVO rec = new RecommendationVO(1L, "TODAY", "STUDY_TASK",
-                "t", "r", "CREATE_TASK", "label", null,
-                new BigDecimal("0.9"), 20, null, null, "ACTIVE", now, now.plusDays(1));
+        RecommendationVO rec = new RecommendationVO(1L, "TODAY", "NONE", null, "STUDY_TASK",
+                "t", "r", List.of(), "CREATE_TASK", "label", null,
+                new BigDecimal("0.9"), 20, null, null, null, null, "ACTIVE", null, now, now.plusDays(1));
         RecommendationListVO vo = new RecommendationListVO(List.of(rec), now);
         String json = mapper.writeValueAsString(vo);
         assertTrue(json.contains("\"items\""), json);
@@ -230,10 +233,11 @@ class StudyAndRecommendationApiContractTest {
     @DisplayName("AcceptRecommendationResult 字段与契约 4.5 对齐")
     void acceptResultContract() throws Exception {
         OffsetDateTime now = OffsetDateTime.of(2026, 11, 26, 10, 0, 0, 0, ZoneOffset.ofHours(8));
-        RecommendationVO rec = new RecommendationVO(1L, "TODAY", "STUDY_TASK",
-                "t", "r", "CREATE_TASK", "label", null,
-                new BigDecimal("0.9"), 20, "数学", null, "ACCEPTED", now, now.plusDays(1));
-        StudyTaskVO task = new StudyTaskVO(500L, "t", "数学", null, 20, null, "TODO", false, 90, 0);
+        RecommendationVO rec = new RecommendationVO(1L, "TODAY", "NONE", null, "STUDY_TASK",
+                "t", "r", List.of(), "CREATE_TASK", "label", null,
+                new BigDecimal("0.9"), 20, "数学", null, null, null, "ACCEPTED", null, now, now.plusDays(1));
+        StudyTaskVO task = new StudyTaskVO(500L, "t", "数学", null, 20, null, "TODO", false, 90, 0,
+                null, null, null, null);
         AcceptRecommendationResult result = new AcceptRecommendationResult(rec, task);
         String json = mapper.writeValueAsString(result);
         assertTrue(json.contains("\"recommendation\""), json);
@@ -257,7 +261,7 @@ class StudyAndRecommendationApiContractTest {
         LocalDate planDate = LocalDate.of(2026, 11, 26);
         StudyTaskVO task = new StudyTaskVO(1L, "复习极限", "数学", "极限", 30,
                 OffsetDateTime.of(2026, 11, 26, 23, 59, 0, 0, ZoneOffset.ofHours(8)),
-                "TODO", true, 70, 2);
+                "TODO", true, 70, 2, null, null, null, null);
         StudyPlanVO vo = new StudyPlanVO(100L, planDate, "考研计划",
                 planDate.plusDays(30), 30, new TodayStudySummary(1, 3, 30, 0), List.of(task));
         when(studyPlanService.today(USER_ID)).thenReturn(vo);
@@ -279,10 +283,11 @@ class StudyAndRecommendationApiContractTest {
     @DisplayName("GET /recommendations → data.items / data.generatedAt")
     void recommendationsEndpointReturnsContractJson() throws Exception {
         OffsetDateTime now = OffsetDateTime.of(2026, 11, 26, 10, 0, 0, 0, ZoneOffset.ofHours(8));
-        RecommendationVO rec = new RecommendationVO(1L, "TODAY", "STUDY_TASK",
-                "复习极限", "该任务已逾期", "CREATE_TASK", "加入任务", null,
-                new BigDecimal("0.95"), 30, "数学", "极限",
-                "ACTIVE", now, now.plusDays(1));
+        RecommendationVO rec = new RecommendationVO(1L, "TODAY", "NONE", null, "STUDY_TASK",
+                "复习极限", "该任务已逾期", List.of(), "CREATE_TASK", "加入任务", null,
+                new BigDecimal("0.95"), 30, "数学",
+                new RecommendationVO.KnowledgePointBrief(5L, "KP_MATH1_CALC_001", "极限"),
+                null, null, "ACTIVE", null, now, now.plusDays(1));
         when(recommendationService.list(USER_ID, "TODAY", null, null, null))
                 .thenReturn(new RecommendationListVO(List.of(rec), now));
 

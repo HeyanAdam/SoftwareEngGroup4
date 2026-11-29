@@ -11,6 +11,10 @@
         <result column="title" property="title"/>
         <result column="subject" property="subject"/>
         <result column="knowledge_point" property="knowledgePoint"/>
+        <result column="knowledge_point_id" property="knowledgePointId"/>
+        <result column="question_id" property="questionId"/>
+        <result column="source_type" property="sourceType"/>
+        <result column="source_id" property="sourceId"/>
         <result column="estimated_minutes" property="estimatedMinutes"/>
         <result column="due_at" property="dueAt"/>
         <result column="status" property="status"/>
@@ -23,7 +27,8 @@
     </resultMap>
 
     <sql id="Base_Column_List">
-        id, plan_id, user_id, plan_date, title, subject, knowledge_point, estimated_minutes,
+        id, plan_id, user_id, plan_date, title, subject, knowledge_point, knowledge_point_id, question_id,
+        source_type, source_id, estimated_minutes,
         due_at, status, priority, version, completed_at, deleted, create_time, update_time
     </sql>
 
@@ -55,10 +60,12 @@
     <insert id="insert" parameterType="com.group4.kaoyan.modules.studyplan.entity.StudyTask"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO study_task
-            (plan_id, user_id, plan_date, title, subject, knowledge_point, estimated_minutes,
+            (plan_id, user_id, plan_date, title, subject, knowledge_point, knowledge_point_id, question_id,
+             source_type, source_id, estimated_minutes,
              due_at, status, priority, version, completed_at, deleted, create_time, update_time)
         VALUES
-            (#{planId}, #{userId}, #{planDate}, #{title}, #{subject}, #{knowledgePoint}, #{estimatedMinutes},
+            (#{planId}, #{userId}, #{planDate}, #{title}, #{subject}, #{knowledgePoint},
+             #{knowledgePointId}, #{questionId}, #{sourceType}, #{sourceId}, #{estimatedMinutes},
              #{dueAt}, #{status}, #{priority}, #{version}, #{completedAt}, 0, #{createTime}, #{updateTime})
     </insert>
 

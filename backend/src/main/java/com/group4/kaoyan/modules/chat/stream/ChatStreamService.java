@@ -8,10 +8,12 @@ import com.group4.kaoyan.modules.chat.entity.ChatMessage;
 import com.group4.kaoyan.modules.chat.service.ChatService;
 import com.group4.kaoyan.modules.knowledge.service.PromptTemplateLoader;
 import com.group4.kaoyan.modules.knowledge.service.RetrievalService;
+import com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent;
 import com.group4.kaoyan.platform.ai.llm.LlmClient;
 import com.group4.kaoyan.platform.ai.llm.LlmStreamException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
@@ -45,6 +47,7 @@ public class ChatStreamService {
     private final AiProperties props;
     private final ObjectMapper objectMapper;
     private final ChatCancellationRegistry cancellationRegistry;
+    private final ApplicationEventPublisher eventPublisher;
 
     public Flux<ChatStreamEvent> stream(AiRequestContext context, String question) {
         return stream(context, question, ChatStreamLifecycle.NOOP);
@@ -163,6 +166,7 @@ public class ChatStreamService {
             }
             closeCancellationRegistration();
             ChatMessage saved = persistAssistantIfPossible(null, "COMPLETED", null);
+            publishCompletedEvent(saved);
             Map<String, Object> data = new LinkedHashMap<>();
             data.put("messageId", saved == null ? null : saved.getId());
             data.put("model", props.getLlm().getModel());
@@ -246,6 +250,34 @@ public class ChatStreamService {
             } catch (Exception saveError) {
                 log.warn("保存回答失败（不影响流关闭）：{}", saveError.getMessage());
                 return null;
+            }
+        }
+
+        /**
+         * 回答完成事件。发布失败只记 WARN，不影响 done 事件与流关闭。
+         * 失败/取消链路不调用本方法。
+         */
+        private void publishCompletedEvent(ChatMessage saved) {
+            if (saved == null || conversation == null || userMessage == null) {
+                return;
+            }
+            try {
+                List<Long> docIds = hits.stream()
+                        .map(RetrievalService.Retrieved::docId)
+                        .filter(id -> id > 0)
+                        .distinct()
+                        .toList();
+                List<Long> kpIds = hits.stream()
+                        .map(RetrievalService.Retrieved::knowledgePointId)
+                        .filter(id -> id > 0)
+                        .distinct()
+                        .toList();
+                eventPublisher.publishEvent(new ChatAnswerCompletedEvent(
+                        ctx.userId(), conversation.getId(), userMessage.getId(), saved.getId(),
+                        userMessage.getContent(), saved.getContent(), docIds, kpIds));
+            } catch (Exception e) {
+                log.warn("发布答疑完成事件失败，忽略 assistantMessageId={} err={}",
+                        saved.getId(), e.getMessage());
             }
         }
 
