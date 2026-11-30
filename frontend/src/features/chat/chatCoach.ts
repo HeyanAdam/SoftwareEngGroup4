@@ -33,6 +33,7 @@ import type {
   StudyPlanUpdatedMessage,
   SubmitAttemptResult,
 } from './recommendation.types'
+import type { StudyTask } from '../studyplan/types'
 
 export const COACH_POOL_LIMIT = 5
 export const COACH_MAX_VISIBLE = 3
@@ -92,12 +93,27 @@ export function acceptRecommendationEvent(
   return payload.items
 }
 
+/**
+ * WebSocket 的 task.knowledgePoint 在联调环境里可能是 {id,code,name} 对象，
+ * 而 REST 任务接口返回的是字符串。边界处统一成名称，避免学习计划列表直接渲染出 JSON。
+ */
+export function normalizeStudyTask(task: StudyTask): StudyTask {
+  const raw = (task as unknown as { knowledgePoint?: unknown }).knowledgePoint
+  const knowledgePoint =
+    typeof raw === 'string'
+      ? raw
+      : raw && typeof raw === 'object' && typeof (raw as { name?: unknown }).name === 'string'
+        ? (raw as { name: string }).name
+        : null
+  return { ...task, knowledgePoint }
+}
+
 /** 学习计划事件：只取任务本身，是否属于今天由 Store 判断 */
 export function extractStudyPlanTask(message: ServerMessage): StudyPlanUpdatedMessage['data'] | null {
   if (message.type !== 'study-plan.updated') return null
   const payload = (message as StudyPlanUpdatedMessage).data
   if (!payload || !payload.task || !payload.task.id) return null
-  return payload
+  return { ...payload, task: normalizeStudyTask(payload.task) }
 }
 
 /**

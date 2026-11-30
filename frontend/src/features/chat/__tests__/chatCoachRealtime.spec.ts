@@ -172,6 +172,34 @@ describe('展示文案', () => {
   })
 })
 
+describe('study-plan.updated 任务归一化', () => {
+  it('把对象形式的 knowledgePoint 归一化为名称，学习计划不渲染 JSON', () => {
+    const message = {
+      type: 'study-plan.updated',
+      data: {
+        eventId: 'evt-1',
+        taskId: 13,
+        reason: 'RECOMMENDATION_ACCEPTED',
+        task: {
+          id: 13,
+          title: '全概率公式与贝叶斯公式 · 完备事件组',
+          subject: '数学一',
+          knowledgePoint: { id: 48, code: 'KP_MATH1_PROB_003', name: '全概率公式与贝叶斯公式' },
+          estimatedMinutes: 8,
+          dueAt: '2026-11-30T17:40:39+08:00',
+          status: 'TODO',
+          overdue: false,
+          priority: 90,
+          version: 0,
+        },
+      },
+    } as unknown as ServerMessage
+
+    const payload = extractStudyPlanTask(message)
+    expect(payload?.task.knowledgePoint).toBe('全概率公式与贝叶斯公式')
+  })
+})
+
 describe('换一批', () => {
   it('点换一批重新请求后端，并用返回的 3 道新题替换', async () => {
     __resetCoachForTest()
