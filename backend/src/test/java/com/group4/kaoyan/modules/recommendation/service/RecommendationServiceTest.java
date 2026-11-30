@@ -97,7 +97,7 @@ class RecommendationServiceTest {
         recommendationEngine = new RecommendationEngine(
                 engineTaskMapper, chatService, userProfileMapper, knowledgePointMapper,
                 learningEventService, knowledgeStateService, knowledgePointResolver,
-                questionRecommendationService, clock);
+                questionRecommendationService, mock(AiChatQuestionService.class), clock);
         service = new RecommendationService(
                 recommendationMapper, recommendationEngine, serviceTaskMapper,
                 studyPlanService, chatService, knowledgePointMapper, questionMapper,

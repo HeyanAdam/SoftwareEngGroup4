@@ -17,6 +17,7 @@ import com.group4.kaoyan.modules.learning.service.KnowledgePointResolver;
 import com.group4.kaoyan.modules.learning.service.KnowledgeStateService;
 import com.group4.kaoyan.modules.learning.service.LearningEventService;
 import com.group4.kaoyan.modules.recommendation.entity.UserRecommendation;
+import com.group4.kaoyan.modules.recommendation.service.AiChatQuestionService;
 import com.group4.kaoyan.modules.recommendation.service.QuestionRecommendationService;
 import com.group4.kaoyan.modules.studyplan.entity.StudyTask;
 import com.group4.kaoyan.modules.studyplan.mapper.StudyTaskMapper;
@@ -76,6 +77,7 @@ public class RecommendationEngine {
     private final KnowledgeStateService knowledgeStateService;
     private final KnowledgePointResolver knowledgePointResolver;
     private final QuestionRecommendationService questionRecommendationService;
+    private final AiChatQuestionService aiChatQuestionService;
     private final Clock studyClock;
 
     /**
@@ -172,16 +174,28 @@ public class RecommendationEngine {
 
         Optional<KnowledgePointClassification> resolved =
                 knowledgePointResolver.resolve(question, referencedKpIds);
+        KnowledgePoint classifiedKp = resolved
+                .filter(c -> c.confidence() != null && c.confidence().compareTo(C_0_55) >= 0)
+                .map(c -> knowledgePointMapper.selectById(c.knowledgePointId()))
+                .orElse(null);
+
+        // 优先按本次真实提问让大模型生成 3 道题；固定题库只是兜底。
+        AiChatQuestionService.GeneratedSet aiSet = aiChatQuestionService.generateAndPersist(
+                assistantMessageId, question, classifiedKp, matchSubject(question), 3);
+        if (aiSet != null && !aiSet.questions().isEmpty()) {
+            return buildAiQuestionRecs(userId, assistantMessageId, question, aiSet, LocalDateTime.now(studyClock));
+        }
+
         if (resolved.isEmpty()) {
-            return result;
+            return List.of(buildFallbackKnowledgeRec(userId, assistantMessageId, question, LocalDateTime.now(studyClock)));
         }
         KnowledgePointClassification classification = resolved.get();
         if (classification.confidence().compareTo(C_0_55) < 0) {
-            return result;
+            return List.of(buildFallbackKnowledgeRec(userId, assistantMessageId, question, LocalDateTime.now(studyClock)));
         }
         KnowledgePoint kp = knowledgePointMapper.selectById(classification.knowledgePointId());
         if (kp == null) {
-            return result;
+            return List.of(buildFallbackKnowledgeRec(userId, assistantMessageId, question, LocalDateTime.now(studyClock)));
         }
 
         LocalDateTime now = LocalDateTime.now(studyClock);
@@ -393,6 +407,33 @@ public class RecommendationEngine {
         return s.isBlank() ? null : s;
     }
 
+    private List<UserRecommendation> buildAiQuestionRecs(Long userId, Long messageId, String question,
+                                                         AiChatQuestionService.GeneratedSet set,
+                                                         LocalDateTime now) {
+        KnowledgePoint kp = set.knowledgePoint();
+        String ask = question.length() > 28 ? question.substring(0, 28) + "…" : question;
+        List<UserRecommendation> result = new ArrayList<>();
+        for (AiChatQuestionService.GeneratedQuestion generated : set.questions()) {
+            Question q = generated.question();
+            int minutes = "EASY".equals(q.getDifficulty()) ? 5
+                    : "HARD".equals(q.getDifficulty()) ? 12 : 8;
+            String title = kp.getName() + " · " + generated.focus();
+            String reason = "针对你刚问的「" + ask + "」，AI 现出了一道「" + generated.focus() + "」题";
+            UserRecommendation rec = buildRec(userId, "CHAT", "MESSAGE", messageId, "QUESTION",
+                    title, reason, "CREATE_TASK", "加入今日计划", null,
+                    new BigDecimal("0.92"), minutes, kp.getSubject(), kp.getName(),
+                    "CHAT:" + userId + ":" + messageId + ":AIQ:" + q.getId());
+            rec.setKnowledgePointId(kp.getId());
+            rec.setQuestionId(q.getId());
+            rec.setReasonCode("AI_GENERATED");
+            rec.setDifficulty(q.getDifficulty());
+            rec.setSuggestedDueAt(suggestedDueAt(now, minutes));
+            rec.setReasonTagsJson(toJson(List.of(generated.focus(), typeName(q.getType()), "AI 新题")));
+            result.add(rec);
+        }
+        return result;
+    }
+
     private UserRecommendation buildQuestionRec(Long userId, Long messageId, KnowledgePoint kp,
                                                 QuestionRecommendationService.Candidate candidate,
                                                 LocalDateTime now) {
@@ -413,6 +454,52 @@ public class RecommendationEngine {
         rec.setSuggestedDueAt(suggestedDueAt(now, minutes));
         rec.setReasonTagsJson(toJson(candidate.reasonTags()));
         return rec;
+    }
+
+    /**
+     * 未命中题库知识点时的动态兜底：不伪造题目，只基于本次提问给出一次概念梳理任务，
+     * 保证右侧推荐栏对任何真实提问都有可执行的下一步，而不是直接空着。
+     */
+    private UserRecommendation buildFallbackKnowledgeRec(Long userId, Long messageId,
+                                                         String question, LocalDateTime now) {
+        String subject = matchSubject(question);
+        String topic = extractFallbackTopic(question);
+        UserRecommendation rec = buildRec(userId, "CHAT", "MESSAGE", messageId, "KNOWLEDGE_POINT",
+                "梳理「" + topic + "」的知识框架",
+                "这次提问还没有匹配到题库知识点，先把「" + topic + "」的概念、边界和典型考法理一遍",
+                "CREATE_TASK", "加入今日计划", null,
+                new BigDecimal("0.60"), 10,
+                subject == null ? "综合" : subject, topic,
+                "CHAT:" + userId + ":" + messageId + ":FALLBACK");
+        rec.setReasonCode("KNOWLEDGE_PRACTICE");
+        rec.setDifficulty("EASY");
+        rec.setSuggestedDueAt(suggestedDueAt(now, 10));
+        rec.setReasonTagsJson(toJson(List.of("概念梳理", "即时答疑")));
+        return rec;
+    }
+
+    private String extractFallbackTopic(String question) {
+        if (question == null || question.isBlank()) {
+            return "本次提问";
+        }
+        String cleaned = question
+                .replaceAll("[？?。！!，,；;：:\\n\\r]", " ")
+                .replaceAll("什么(是|叫)?|为什么|怎么|如何|请|解释|一下", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        String best = "";
+        for (String part : cleaned.split(" ")) {
+            if (part.length() > best.length()) {
+                best = part;
+            }
+        }
+        if (best.isBlank()) {
+            best = cleaned;
+        }
+        if (best.isBlank()) {
+            return "本次提问";
+        }
+        return best.length() > 20 ? best.substring(0, 20) + "…" : best;
     }
 
     private UserRecommendation buildKnowledgeRec(Long userId, Long messageId, KnowledgePoint kp,

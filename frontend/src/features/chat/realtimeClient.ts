@@ -274,7 +274,10 @@ export function createRealtimeChatClient(options: RealtimeClientOptions = {}): C
     // 聊天业务事件：带 streamId + sequence，按序号单调去重
     if (isChatEvent(message)) {
       const applied = streamSequences.get(message.streamId) ?? 0
-      if (message.sequence > 0 && message.sequence <= applied) return
+      const terminal = message.type === 'done' || message.type === 'error'
+      // 终态事件允许与最后一个 delta 同序号：后端收口时 sequence 不再自增，
+      // 若按普通事件去重会把 done 丢掉，导致气泡一直停在“生成中”。
+      if (!terminal && message.sequence > 0 && message.sequence <= applied) return
       streamSequences.set(message.streamId, Math.max(applied, message.sequence))
       persistStreams()
       emit(message)
@@ -318,8 +321,9 @@ export function createRealtimeChatClient(options: RealtimeClientOptions = {}): C
         const events = [...backlog.events].sort((a, b) => a.sequence - b.sequence)
         for (const event of events) {
           const applied = streamSequences.get(streamId) ?? 0
-          if (event.sequence > 0 && event.sequence <= applied) continue
-          streamSequences.set(streamId, event.sequence)
+          const terminal = event.type === 'done' || event.type === 'error'
+          if (!terminal && event.sequence > 0 && event.sequence <= applied) continue
+          streamSequences.set(streamId, Math.max(applied, event.sequence))
           emit(event)
           if (event.type === 'done') settle(streamId)
           if (event.type === 'error') {

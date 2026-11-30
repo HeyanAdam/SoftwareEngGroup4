@@ -123,7 +123,7 @@ class StudyAndRecommendationApiContractTest {
     @DisplayName("RecommendationController.list 声明 recommendation:view")
     void recommendationListPermission() throws Exception {
         assertPermission(RecommendationController.class, "list",
-                new Class[]{String.class, String.class, Long.class, Integer.class},
+                new Class[]{String.class, String.class, Long.class, Integer.class, boolean.class},
                 PermissionConstants.RECOMMENDATION_VIEW);
     }
 
@@ -288,7 +288,7 @@ class StudyAndRecommendationApiContractTest {
                 new BigDecimal("0.95"), 30, "数学",
                 new RecommendationVO.KnowledgePointBrief(5L, "KP_MATH1_CALC_001", "极限"),
                 null, null, "ACTIVE", null, now, now.plusDays(1));
-        when(recommendationService.list(USER_ID, "TODAY", null, null, null))
+        when(recommendationService.list(USER_ID, "TODAY", null, null, null, false))
                 .thenReturn(new RecommendationListVO(List.of(rec), now));
 
         try (MockedStatic<SecurityUtils> mocked = mockStatic(SecurityUtils.class)) {
