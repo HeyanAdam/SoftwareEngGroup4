@@ -16,11 +16,34 @@ public interface RecommendationMapper {
     UserRecommendation selectById(@Param("id") Long id);
 
     /**
+     * 行锁读取（SELECT ... FOR UPDATE）。接受推荐时用它串行化并发请求：
+     * 后到的请求会阻塞到先到者提交，从而读到 ACCEPTED 并直接返回原任务，避免重复建任务。
+     */
+    UserRecommendation selectByIdForUpdate(@Param("id") Long id);
+
+    /**
      * 查询某用户某场景下仍有效的推荐。
      */
     List<UserRecommendation> selectActiveByUserScene(@Param("userId") Long userId,
                                                      @Param("scene") String scene,
                                                      @Param("now") LocalDateTime now);
+
+    /** 只返回当前答疑上下文内的有效推荐，避免不同会话串推荐。 */
+    List<UserRecommendation> selectActiveByUserSceneAndContext(
+            @Param("userId") Long userId,
+            @Param("scene") String scene,
+            @Param("contextType") String contextType,
+            @Param("contextId") Long contextId,
+            @Param("now") LocalDateTime now);
+
+    /** 同知识点在 since 之后已有的 ACTIVE/ACCEPTED 推荐数量，用于 24 小时冷却。 */
+    int countRecentByKnowledgePoint(@Param("userId") Long userId,
+                                    @Param("knowledgePointId") Long knowledgePointId,
+                                    @Param("since") LocalDateTime since);
+
+    /** since 之后推荐过的题目 ID，用于 24 小时曝光去重。 */
+    List<Long> selectRecentQuestionIds(@Param("userId") Long userId,
+                                       @Param("since") LocalDateTime since);
 
     int insert(UserRecommendation rec);
 

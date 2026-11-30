@@ -63,6 +63,16 @@ public class OpenAiLlmClient implements LlmClient {
     }
 
     private Map<String, Object> buildBody(List<Msg> messages, boolean stream) {
+        return buildBody(messages, stream, null);
+    }
+
+    private Map<String, Object> buildBody(List<Msg> messages, boolean stream,
+                                          Map<String, Object> responseFormat) {
+        return buildBody(messages, stream, responseFormat, props.getLlm().getTemperature());
+    }
+
+    private Map<String, Object> buildBody(List<Msg> messages, boolean stream,
+                                          Map<String, Object> responseFormat, double temperature) {
         AiProperties.Llm cfg = props.getLlm();
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", cfg.getModel());
@@ -72,13 +82,23 @@ public class OpenAiLlmClient implements LlmClient {
         }
         body.put("messages", msgs);
         body.put("stream", stream);
-        body.put("temperature", cfg.getTemperature());
+        body.put("temperature", temperature);
         body.put("max_tokens", cfg.getMaxTokens());
+        if (responseFormat != null) {
+            body.put("response_format", responseFormat);
+        }
         return body;
     }
 
     @Override
     public Flux<String> streamChat(List<Msg> messages) {
+        if (!props.getLlm().isStreamEnabled()) {
+            // 兼容只提供非流式 /chat/completions 的 OpenAI 兼容服务：
+            // 一次拿完整回答，再按自然段/标点切块，上层仍按 delta 处理。
+            return Mono.fromCallable(() -> chat(messages))
+                    .subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic())
+                    .flatMapMany(text -> Flux.fromIterable(splitForStream(text)));
+        }
         return Flux.defer(() -> {
             OpenAiSseParser parser = new OpenAiSseParser(objectMapper);
             Flux<String> raw = webClient.post()
@@ -114,11 +134,36 @@ public class OpenAiLlmClient implements LlmClient {
 
     @Override
     public String chat(List<Msg> messages) {
+        return chatInternal(messages, null);
+    }
+
+    @Override
+    public String chatJson(List<Msg> messages, String schemaName, Map<String, Object> schema) {
+        return chatJson(messages, schemaName, schema, props.getLlm().getTemperature());
+    }
+
+    @Override
+    public String chatJson(List<Msg> messages, String schemaName, Map<String, Object> schema,
+                           double temperature) {
+        Map<String, Object> jsonSchema = new LinkedHashMap<>();
+        jsonSchema.put("name", schemaName);
+        jsonSchema.put("strict", true);
+        jsonSchema.put("schema", schema);
+        return chatInternal(messages,
+                Map.of("type", "json_schema", "json_schema", jsonSchema), temperature);
+    }
+
+    private String chatInternal(List<Msg> messages, Map<String, Object> responseFormat) {
+        return chatInternal(messages, responseFormat, props.getLlm().getTemperature());
+    }
+
+    private String chatInternal(List<Msg> messages, Map<String, Object> responseFormat,
+                                double temperature) {
         AiProperties.Llm cfg = props.getLlm();
         String raw = webClient.post()
                 .uri("/chat/completions")
                 .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(buildBody(messages, false))
+                .bodyValue(buildBody(messages, false, responseFormat, temperature))
                 .retrieve()
                 .onStatus(HttpStatusCode::isError, resp -> resp.bodyToMono(String.class)
                         .defaultIfEmpty("")
@@ -132,6 +177,19 @@ public class OpenAiLlmClient implements LlmClient {
         } catch (Exception e) {
             throw new BizException(500, "模型返回解析失败：" + e.getMessage());
         }
+    }
+
+    /** 非流式回答切成小段，避免前端一次收到整段后没有“正在生成”的渐进感。 */
+    static List<String> splitForStream(String text) {
+        if (text == null || text.isEmpty()) {
+            return List.of();
+        }
+        List<String> chunks = new ArrayList<>();
+        int size = 24;
+        for (int i = 0; i < text.length(); i += size) {
+            chunks.add(text.substring(i, Math.min(text.length(), i + size)));
+        }
+        return chunks;
     }
 
     /** HTTP 状态码 → 明确错误码；401/403 不重试，429/5xx 可重试。 */

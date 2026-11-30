@@ -1,0 +1,48 @@
+package com.group4.kaoyan.modules.learning.listener;
+
+import com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent;
+import com.group4.kaoyan.modules.recommendation.service.RecommendationService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+@DisplayName("答疑完成监听器")
+class ChatAnswerCompletedListenerTest {
+
+    private RecommendationService recommendationService;
+    private ChatAnswerCompletedListener listener;
+
+    @BeforeEach
+    void setUp() {
+        recommendationService = mock(RecommendationService.class);
+        listener = new ChatAnswerCompletedListener(recommendationService);
+    }
+
+    @Test
+    @DisplayName("把 userId 与知识点显式传给推荐服务")
+    void delegatesToRecommendationService() {
+        listener.onChatAnswerCompleted(event());
+
+        verify(recommendationService).generateAndPushChat(7L, 200L, List.of(5L));
+    }
+
+    @Test
+    @DisplayName("推荐失败被吞掉,不影响答疑")
+    void swallowsFailure() {
+        when(recommendationService.generateAndPushChat(anyLong(), anyLong(), any()))
+                .thenThrow(new IllegalStateException("boom"));
+
+        assertDoesNotThrow(() -> listener.onChatAnswerCompleted(event()));
+    }
+
+    private ChatAnswerCompletedEvent event() {
+        return new ChatAnswerCompletedEvent(7L, 10L, 100L, 200L,
+                "问题", "回答", List.of(), List.of(5L));
+    }
+}

@@ -3,6 +3,7 @@ package com.group4.kaoyan.modules.knowledge.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.group4.kaoyan.modules.knowledge.entity.KnowledgePoint;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
@@ -23,4 +24,9 @@ public interface KnowledgePointMapper extends BaseMapper<KnowledgePoint> {
      */
     @Select("SELECT id, subject, name FROM knowledge_point WHERE status = 1")
     List<KnowledgePoint> selectEnabled();
+
+    /** AI 动态出题时复用同名知识点，避免每次刷新都新建一个。 */
+    @Select("SELECT * FROM knowledge_point WHERE status = 1 "
+            + "AND subject = #{subject} AND name = #{name} ORDER BY id ASC LIMIT 1")
+    KnowledgePoint selectByNameAndSubject(@Param("subject") String subject, @Param("name") String name);
 }

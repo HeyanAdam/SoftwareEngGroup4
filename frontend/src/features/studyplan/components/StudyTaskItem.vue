@@ -18,6 +18,7 @@
       </div>
 
       <div class="task-item__meta">
+        <span v-if="task.sourceType === 'RECOMMENDATION'" class="task-item__tag task-item__tag--ai">AI 推荐</span>
         <span class="task-item__tag">{{ task.subject }}</span>
         <span v-if="task.knowledgePoint" class="task-item__tag">{{ task.knowledgePoint }}</span>
         <span v-if="task.estimatedMinutes > 0" class="task-item__hint">约 {{ task.estimatedMinutes }} 分钟</span>
@@ -159,6 +160,11 @@ const dueText = computed(() => formatTaskTime(props.task.dueAt))
   border-radius: 4px;
   color: var(--el-text-color-secondary);
   background: var(--el-fill-color-light);
+}
+
+.task-item__tag--ai {
+  color: #1659c7;
+  background: #eaf2ff;
 }
 
 .task-item__hint {

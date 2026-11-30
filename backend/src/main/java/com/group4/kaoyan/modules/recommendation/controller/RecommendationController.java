@@ -28,9 +28,10 @@ public class RecommendationController {
     public R<RecommendationListVO> list(@RequestParam String scene,
                                          @RequestParam(required = false) String contextType,
                                          @RequestParam(required = false) Long contextId,
-                                         @RequestParam(required = false) Integer limit) {
+                                         @RequestParam(required = false) Integer limit,
+                                         @RequestParam(defaultValue = "false") boolean refresh) {
         return R.ok(recommendationService.list(
-                SecurityUtils.currentUserId(), scene, contextType, contextId, limit));
+                SecurityUtils.currentUserId(), scene, contextType, contextId, limit, refresh));
     }
 
     /**
@@ -39,8 +40,12 @@ public class RecommendationController {
     @Idempotent
     @SaCheckPermission(PermissionConstants.RECOMMENDATION_UPDATE)
     @PostMapping("/recommendations/{id}/accept")
-    public R<AcceptRecommendationResult> accept(@PathVariable Long id) {
-        return R.ok(recommendationService.accept(SecurityUtils.currentUserId(), id));
+    public R<AcceptRecommendationResult> accept(
+            @PathVariable Long id,
+            @RequestBody(required = false) AcceptRecommendationRequest request) {
+        return R.ok(recommendationService.accept(
+                SecurityUtils.currentUserId(), id,
+                request == null ? null : request.targetDate()));
     }
 
     /**

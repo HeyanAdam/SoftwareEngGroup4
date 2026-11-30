@@ -22,6 +22,11 @@ export interface StudyTask {
   overdue: boolean
   priority: number
   version: number
+  /** 实时推荐采纳生成的任务：来源、题目与知识点（契约 §10） */
+  questionId?: number | null
+  knowledgePointId?: number | null
+  sourceType?: string | null
+  sourceId?: number | null
 }
 
 /** 手工新增或编辑任务的请求体；状态仍通过 PATCH 单独维护 */

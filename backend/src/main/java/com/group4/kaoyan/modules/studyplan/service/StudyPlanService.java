@@ -116,13 +116,20 @@ public class StudyPlanService {
      */
     @Transactional
     public StudyPlan ensureTodayPlan(Long userId) {
-        LocalDate today = LocalDate.now(studyClock);
-        StudyPlan existing = studyPlanMapper.selectByUserAndDate(userId, today);
+        return ensurePlan(userId, LocalDate.now(studyClock));
+    }
+
+    /**
+     * 获取或创建指定日期的计划容器。接受推荐时可指定未来日期。
+     */
+    @Transactional
+    public StudyPlan ensurePlan(Long userId, LocalDate date) {
+        StudyPlan existing = studyPlanMapper.selectByUserAndDate(userId, date);
         if (existing != null) {
             return existing;
         }
         UserStudyGoal goal = findActiveGoal(userId);
-        return createPlan(userId, today, goal == null ? "考研学习计划" : buildTitle(goal));
+        return createPlan(userId, date, goal == null ? "考研学习计划" : buildTitle(goal));
     }
 
     // ===== 内部方法 =====
@@ -291,6 +298,7 @@ public class StudyPlanService {
         return new StudyTaskVO(t.getId(), t.getTitle(), t.getSubject(),
                 t.getKnowledgePoint(), t.getEstimatedMinutes(),
                 StudyTimeUtils.toOffset(t.getDueAt()),
-                t.getStatus(), overdue, t.getPriority(), t.getVersion());
+                t.getStatus(), overdue, t.getPriority(), t.getVersion(),
+                t.getQuestionId(), t.getKnowledgePointId(), t.getSourceType(), t.getSourceId());
     }
 }

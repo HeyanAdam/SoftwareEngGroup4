@@ -4,7 +4,21 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.group4.kaoyan.modules.chat.entity.ChatMessage;
 import com.group4.kaoyan.modules.chat.service.ChatService;
+import com.group4.kaoyan.modules.knowledge.entity.KnowledgePoint;
+import com.group4.kaoyan.modules.knowledge.entity.Question;
+import com.group4.kaoyan.modules.knowledge.mapper.KnowledgePointMapper;
+import com.group4.kaoyan.modules.learning.constant.ConfusionType;
+import com.group4.kaoyan.modules.learning.constant.LearningEventType;
+import com.group4.kaoyan.modules.learning.constant.LearningSourceType;
+import com.group4.kaoyan.modules.learning.dto.KnowledgePointClassification;
+import com.group4.kaoyan.modules.learning.dto.KnowledgeStateView;
+import com.group4.kaoyan.modules.learning.dto.LearningEventCommand;
+import com.group4.kaoyan.modules.learning.service.KnowledgePointResolver;
+import com.group4.kaoyan.modules.learning.service.KnowledgeStateService;
+import com.group4.kaoyan.modules.learning.service.LearningEventService;
 import com.group4.kaoyan.modules.recommendation.entity.UserRecommendation;
+import com.group4.kaoyan.modules.recommendation.service.AiChatQuestionService;
+import com.group4.kaoyan.modules.recommendation.service.QuestionRecommendationService;
 import com.group4.kaoyan.modules.studyplan.entity.StudyTask;
 import com.group4.kaoyan.modules.studyplan.mapper.StudyTaskMapper;
 import com.group4.kaoyan.modules.user.entity.UserProfile;
@@ -17,10 +31,12 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -40,6 +56,9 @@ public class RecommendationEngine {
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
+    private static final BigDecimal C_0_55 = new BigDecimal("0.55");
+    private static final BigDecimal C_0_75 = new BigDecimal("0.75");
+
     /** 科目关键词 → 规范科目名，按顺序匹配，长词优先。 */
     private static final Map<String, String> SUBJECT_KEYWORDS = Map.ofEntries(
             Map.entry("高数", "数学"), Map.entry("高等数学", "数学"), Map.entry("线性代数", "数学"),
@@ -53,6 +72,12 @@ public class RecommendationEngine {
     private final StudyTaskMapper studyTaskMapper;
     private final ChatService chatService;
     private final UserProfileMapper userProfileMapper;
+    private final KnowledgePointMapper knowledgePointMapper;
+    private final LearningEventService learningEventService;
+    private final KnowledgeStateService knowledgeStateService;
+    private final KnowledgePointResolver knowledgePointResolver;
+    private final QuestionRecommendationService questionRecommendationService;
+    private final AiChatQuestionService aiChatQuestionService;
     private final Clock studyClock;
 
     /**
@@ -123,54 +148,94 @@ public class RecommendationEngine {
     }
 
     /**
-     * 聊天场景推荐：校验消息归属 → 匹配科目关键词 → 同科未完成任务 → 无任务时知识点复习。
+     * 聊天场景推荐（旧签名）：没有检索命中的知识点，委托到新签名。
      */
     public List<UserRecommendation> generateCHAT(Long userId, Long messageId) {
+        return generateCHAT(userId, messageId, List.of());
+    }
+
+    /**
+     * 聊天场景推荐：答疑完成后基于真实知识点与题库生成。
+     *
+     * <p>流程：校验消息归属 → 识别知识点 → 幂等写 QUESTION_ASKED / QUESTION_CLASSIFIED
+     * → 只对首次事件更新状态 → 检索候选题目 → 无合格题退化为知识点复习。</p>
+     */
+    public List<UserRecommendation> generateCHAT(Long userId, Long assistantMessageId,
+                                                 List<Long> referencedKpIds) {
         List<UserRecommendation> result = new ArrayList<>();
-        ChatMessage message = chatService.findMessage(messageId);
+        ChatMessage message = chatService.findMessage(assistantMessageId);
         if (message == null || !userId.equals(message.getUserId())) {
-            // 消息不存在或不属于当前用户：规则失败，返回空数组
             return result;
         }
-
-        // 助手消息 → 取它回答的那个用户问题；用户消息 → 取自身内容
         String question = resolveQuestion(message);
         if (question == null || question.isBlank()) {
             return result;
         }
 
-        String subject = matchSubject(question);
-        if (subject == null) {
+        Optional<KnowledgePointClassification> resolved =
+                knowledgePointResolver.resolve(question, referencedKpIds);
+        KnowledgePoint classifiedKp = resolved
+                .filter(c -> c.confidence() != null && c.confidence().compareTo(C_0_55) >= 0)
+                .map(c -> knowledgePointMapper.selectById(c.knowledgePointId()))
+                .orElse(null);
+
+        // 优先按本次真实提问让大模型生成 3 道题；固定题库只是兜底。
+        AiChatQuestionService.GeneratedSet aiSet = aiChatQuestionService.generateAndPersist(
+                assistantMessageId, question, classifiedKp, matchSubject(question), 3);
+        if (aiSet != null && !aiSet.questions().isEmpty()) {
+            return buildAiQuestionRecs(userId, assistantMessageId, question, aiSet, LocalDateTime.now(studyClock));
+        }
+
+        if (resolved.isEmpty()) {
+            return List.of(buildFallbackKnowledgeRec(userId, assistantMessageId, question, LocalDateTime.now(studyClock)));
+        }
+        KnowledgePointClassification classification = resolved.get();
+        if (classification.confidence().compareTo(C_0_55) < 0) {
+            return List.of(buildFallbackKnowledgeRec(userId, assistantMessageId, question, LocalDateTime.now(studyClock)));
+        }
+        KnowledgePoint kp = knowledgePointMapper.selectById(classification.knowledgePointId());
+        if (kp == null) {
+            return List.of(buildFallbackKnowledgeRec(userId, assistantMessageId, question, LocalDateTime.now(studyClock)));
+        }
+
+        LocalDateTime now = LocalDateTime.now(studyClock);
+
+        // 1. 提问事件：不带 confidence，避免与分类事件重复做低置信度处理
+        LearningEventService.RecordResult asked = learningEventService.record(new LearningEventCommand(
+                userId, LearningEventType.QUESTION_ASKED.name(), LearningSourceType.MESSAGE.name(),
+                assistantMessageId, assistantMessageId, kp.getId(), classification.intent(), null, null,
+                assistantMessageId + ":" + LearningEventType.QUESTION_ASKED.name(), now));
+        KnowledgeStateView state = knowledgeStateService.apply(userId, asked.event(), asked.created());
+
+        // 2. 分类事件：带 confidence，低置信度只做短期困惑
+        LearningEventService.RecordResult classified = learningEventService.record(new LearningEventCommand(
+                userId, LearningEventType.QUESTION_CLASSIFIED.name(), LearningSourceType.MESSAGE.name(),
+                assistantMessageId, assistantMessageId, kp.getId(), classification.intent(),
+                classification.confidence(), null,
+                assistantMessageId + ":" + LearningEventType.QUESTION_CLASSIFIED.name(), now));
+        KnowledgeStateView latest = knowledgeStateService.apply(userId, classified.event(), classified.created());
+        if (latest != null) {
+            state = latest;
+        }
+
+        // 3. 只有高置信度才出题目推荐
+        ConfusionType confusion = parseConfusion(classification.intent());
+        List<QuestionRecommendationService.Candidate> candidates =
+                classification.confidence().compareTo(C_0_75) >= 0
+                        ? questionRecommendationService.findCandidates(
+                                userId, kp, confusion, state, 3)
+                        : List.of();
+
+        if (!candidates.isEmpty()) {
+            for (QuestionRecommendationService.Candidate candidate : candidates) {
+                result.add(buildQuestionRec(userId, assistantMessageId, kp, candidate, now));
+            }
             return result;
         }
 
-        // 同科目未完成任务
-        List<StudyTask> tasks = studyTaskMapper.selectByUserAndDate(userId, LocalDate.now(studyClock));
-        List<StudyTask> sameSubject = tasks.stream()
-                .filter(t -> !"COMPLETED".equals(t.getStatus()) && !"CANCELLED".equals(t.getStatus()))
-                .filter(t -> subject.equals(t.getSubject()))
-                .limit(2)
-                .toList();
-        for (StudyTask t : sameSubject) {
-            result.add(buildRec(userId, "CHAT", "MESSAGE", messageId, "STUDY_TASK",
-                    t.getTitle(), "刚才聊到" + subject + ",这道任务正好可以接着做",
-                    "CREATE_TASK", "加入任务", null,
-                    new BigDecimal("0.85"), t.getEstimatedMinutes(),
-                    t.getSubject(), t.getKnowledgePoint(),
-                    "CHAT:" + userId + ":" + messageId + ":SUBJECT:" + t.getId()));
-        }
-
-        // 没有同科任务 → 推荐该科目的知识点复习
-        if (result.isEmpty()) {
-            String point = extractKnowledgePoint(question);
-            result.add(buildRec(userId, "CHAT", "MESSAGE", messageId, "KNOWLEDGE",
-                    subject + "知识点复习: " + point, "围绕刚才的提问做一次针对性巩固",
-                    "CREATE_TASK", "开始复习", null,
-                    new BigDecimal("0.70"), 20, subject, point,
-                    "CHAT:" + userId + ":" + messageId + ":REVIEW"));
-        }
-
-        return result.stream().limit(3).toList();
+        // 4. 没有合格题：退化为知识点复习，绝不伪造题目
+        result.add(buildKnowledgeRec(userId, assistantMessageId, kp, classification, state, now));
+        return result;
     }
 
     /**
@@ -340,6 +405,173 @@ public class RecommendationEngine {
         }
         String s = String.valueOf(item);
         return s.isBlank() ? null : s;
+    }
+
+    private List<UserRecommendation> buildAiQuestionRecs(Long userId, Long messageId, String question,
+                                                         AiChatQuestionService.GeneratedSet set,
+                                                         LocalDateTime now) {
+        KnowledgePoint kp = set.knowledgePoint();
+        String ask = question.length() > 28 ? question.substring(0, 28) + "…" : question;
+        List<UserRecommendation> result = new ArrayList<>();
+        for (AiChatQuestionService.GeneratedQuestion generated : set.questions()) {
+            Question q = generated.question();
+            int minutes = "EASY".equals(q.getDifficulty()) ? 5
+                    : "HARD".equals(q.getDifficulty()) ? 12 : 8;
+            String title = kp.getName() + " · " + generated.focus();
+            String reason = "针对你刚问的「" + ask + "」，AI 现出了一道「" + generated.focus() + "」题";
+            UserRecommendation rec = buildRec(userId, "CHAT", "MESSAGE", messageId, "QUESTION",
+                    title, reason, "CREATE_TASK", "加入今日计划", null,
+                    new BigDecimal("0.92"), minutes, kp.getSubject(), kp.getName(),
+                    "CHAT:" + userId + ":" + messageId + ":AIQ:" + q.getId());
+            rec.setKnowledgePointId(kp.getId());
+            rec.setQuestionId(q.getId());
+            rec.setReasonCode("AI_GENERATED");
+            rec.setDifficulty(q.getDifficulty());
+            rec.setSuggestedDueAt(suggestedDueAt(now, minutes));
+            rec.setReasonTagsJson(toJson(List.of(generated.focus(), typeName(q.getType()), "AI 新题")));
+            result.add(rec);
+        }
+        return result;
+    }
+
+    private UserRecommendation buildQuestionRec(Long userId, Long messageId, KnowledgePoint kp,
+                                                QuestionRecommendationService.Candidate candidate,
+                                                LocalDateTime now) {
+        Question q = candidate.question();
+        int minutes = "EASY".equals(q.getDifficulty()) ? 5
+                : "HARD".equals(q.getDifficulty()) ? 12 : 8;
+        String reason = "基于你对「" + kp.getName() + "」的提问，"
+                + String.join("；", candidate.reasonTags());
+        UserRecommendation rec = buildRec(userId, "CHAT", "MESSAGE", messageId, "QUESTION",
+                "完成 1 道" + kp.getName() + typeName(q.getType()), reason,
+                "CREATE_TASK", "加入今日计划", null, candidate.score(), minutes,
+                kp.getSubject(), kp.getName(),
+                "CHAT:" + userId + ":" + messageId + ":QUESTION:" + q.getId());
+        rec.setKnowledgePointId(kp.getId());
+        rec.setQuestionId(q.getId());
+        rec.setReasonCode(candidate.reasonCode());
+        rec.setDifficulty(q.getDifficulty());
+        rec.setSuggestedDueAt(suggestedDueAt(now, minutes));
+        rec.setReasonTagsJson(toJson(candidate.reasonTags()));
+        return rec;
+    }
+
+    /**
+     * 未命中题库知识点时的动态兜底：不伪造题目，只基于本次提问给出一次概念梳理任务，
+     * 保证右侧推荐栏对任何真实提问都有可执行的下一步，而不是直接空着。
+     */
+    private UserRecommendation buildFallbackKnowledgeRec(Long userId, Long messageId,
+                                                         String question, LocalDateTime now) {
+        String subject = matchSubject(question);
+        String topic = extractFallbackTopic(question);
+        UserRecommendation rec = buildRec(userId, "CHAT", "MESSAGE", messageId, "KNOWLEDGE_POINT",
+                "梳理「" + topic + "」的知识框架",
+                "这次提问还没有匹配到题库知识点，先把「" + topic + "」的概念、边界和典型考法理一遍",
+                "CREATE_TASK", "加入今日计划", null,
+                new BigDecimal("0.60"), 10,
+                subject == null ? "综合" : subject, topic,
+                "CHAT:" + userId + ":" + messageId + ":FALLBACK");
+        rec.setReasonCode("KNOWLEDGE_PRACTICE");
+        rec.setDifficulty("EASY");
+        rec.setSuggestedDueAt(suggestedDueAt(now, 10));
+        rec.setReasonTagsJson(toJson(List.of("概念梳理", "即时答疑")));
+        return rec;
+    }
+
+    private String extractFallbackTopic(String question) {
+        if (question == null || question.isBlank()) {
+            return "本次提问";
+        }
+        String cleaned = question
+                .replaceAll("[？?。！!，,；;：:\\n\\r]", " ")
+                .replaceAll("什么(是|叫)?|为什么|怎么|如何|请|解释|一下", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        String best = "";
+        for (String part : cleaned.split(" ")) {
+            if (part.length() > best.length()) {
+                best = part;
+            }
+        }
+        if (best.isBlank()) {
+            best = cleaned;
+        }
+        if (best.isBlank()) {
+            return "本次提问";
+        }
+        return best.length() > 20 ? best.substring(0, 20) + "…" : best;
+    }
+
+    private UserRecommendation buildKnowledgeRec(Long userId, Long messageId, KnowledgePoint kp,
+                                                 KnowledgePointClassification classification,
+                                                 KnowledgeStateView state, LocalDateTime now) {
+        int evidence = state == null ? 0 : state.evidenceCount();
+        String reason = evidence <= 1
+                ? "当前知识点证据较少，先做一次系统复习"
+                : "已累计 " + evidence + " 次相关证据，当前需要针对性巩固";
+        List<String> tags = List.of("知识点复习", "难度匹配");
+        UserRecommendation rec = buildRec(userId, "CHAT", "MESSAGE", messageId, "KNOWLEDGE_POINT",
+                "复习知识点：" + kp.getName(), reason,
+                "CREATE_TASK", "加入今日计划", null, new BigDecimal("0.70"), 10,
+                kp.getSubject(), kp.getName(),
+                "CHAT:" + userId + ":" + messageId + ":KNOWLEDGE_POINT:" + kp.getId());
+        rec.setKnowledgePointId(kp.getId());
+        rec.setReasonCode(classification.intent() == null ? "KNOWLEDGE_PRACTICE" : classification.intent());
+        rec.setDifficulty("EASY");
+        rec.setSuggestedDueAt(suggestedDueAt(now, 10));
+        rec.setReasonTagsJson(toJson(tags));
+        return rec;
+    }
+
+    /** 建议截止时间：当天 max(now+时长+10min, 下一个半点)，最晚 23:00；23:00 之后顺延到明日 21:30。 */
+    private LocalDateTime suggestedDueAt(LocalDateTime now, int minutes) {
+        LocalDateTime dayEnd = now.toLocalDate().atTime(LocalTime.of(23, 0));
+        if (!now.isBefore(dayEnd)) {
+            return now.toLocalDate().plusDays(1).atTime(LocalTime.of(21, 30));
+        }
+        LocalDateTime base = now.withSecond(0).withNano(0);
+        int minute = base.getMinute();
+        LocalDateTime nextHalf = base.plusMinutes(minute < 30 ? 30 - minute : 60 - minute);
+
+        LocalDateTime candidate = now.plusMinutes(minutes + 10L);
+        if (candidate.isBefore(nextHalf)) {
+            candidate = nextHalf;
+        }
+        return candidate.isAfter(dayEnd) ? dayEnd : candidate;
+    }
+
+    private static ConfusionType parseConfusion(String intent) {
+        if (intent == null) {
+            return ConfusionType.UNKNOWN;
+        }
+        try {
+            return ConfusionType.valueOf(intent);
+        } catch (IllegalArgumentException e) {
+            return ConfusionType.UNKNOWN;
+        }
+    }
+
+    private static String typeName(String type) {
+        if (type == null) {
+            return "练习题";
+        }
+        return switch (type) {
+            case "SINGLE_CHOICE" -> "单选题";
+            case "MULTIPLE_CHOICE" -> "多选题";
+            case "TRUE_FALSE" -> "判断题";
+            case "SHORT_ANSWER" -> "简答题";
+            case "CALCULATION" -> "计算题";
+            case "PROOF" -> "证明题";
+            default -> "练习题";
+        };
+    }
+
+    private static String toJson(List<String> tags) {
+        try {
+            return JSON.writeValueAsString(tags);
+        } catch (Exception e) {
+            return "[]";
+        }
     }
 
     private UserRecommendation buildRec(Long userId, String scene, String contextType, Long contextId,

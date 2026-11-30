@@ -28,6 +28,15 @@ public class UserRecommendation {
     private Integer estimatedMinutes;
     private String subject;
     private String knowledgePoint;
+    private Long knowledgePointId;
+    private Long questionId;
+    /** 推荐原因码，如 CONFUSION_TARGETED / KNOWLEDGE_PRACTICE */
+    private String reasonCode;
+    /** EASY / MEDIUM / HARD */
+    private String difficulty;
+    private LocalDateTime suggestedDueAt;
+    /** JSON 数组字符串，展示用短标签 */
+    private String reasonTagsJson;
     /** ACTIVE / ACCEPTED / DISMISSED / EXPIRED */
     private String status;
     private Long acceptedTaskId;

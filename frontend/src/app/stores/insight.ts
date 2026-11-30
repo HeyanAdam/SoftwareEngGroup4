@@ -33,6 +33,7 @@ import {
   updateTaskStatus as updateTaskStatusApi,
 } from '../../features/studyplan/api/studyplan.api'
 import type {
+  StudyTask,
   StudyTaskUpdateStatus,
   StudyTaskWritePayload,
   TodayStudyPlan,
@@ -220,6 +221,32 @@ export const useInsightStore = defineStore('insight', () => {
     }
   }
 
+  /**
+   * 实时推荐采纳成功后，把任务直接插入共享 todayPlan（指南第 8 / 12 章）。
+   * 只能插到任务所属日期：明日任务不能污染今天的列表。
+   * 使用现有 insertTask，保证排序与 summary 重算逻辑不变。
+   */
+  async function applyRealtimeTask(task: StudyTask): Promise<void> {
+    if (!todayPlan.value) {
+      await loadTodayStudy()
+    }
+    const plan = todayPlan.value
+    if (!plan) return
+    if (task.dueAt && task.dueAt.slice(0, 10) !== plan.planDate) return
+    todayPlan.value = insertTask(plan, task)
+  }
+
+  /** WebSocket `study-plan.updated`：不存在则插入，已存在用较新版本覆盖 */
+  async function mergeRealtimeTask(task: StudyTask): Promise<void> {
+    if (!todayPlan.value) {
+      await loadTodayStudy()
+    }
+    const plan = todayPlan.value
+    if (!plan) return
+    if (task.dueAt && task.dueAt.slice(0, 10) !== plan.planDate) return
+    todayPlan.value = insertTask(plan, task)
+  }
+
   /** 查询推荐（契约 5.4）；失败只置推荐区错误，不影响任务列表 */
   async function loadRecommendations(
     scene: RecommendationScene,
@@ -350,6 +377,8 @@ export const useInsightStore = defineStore('insight', () => {
     createTask,
     editTask,
     removeTask,
+    applyRealtimeTask,
+    mergeRealtimeTask,
     loadRecommendations,
     acceptRecommendation,
     dismissRecommendation,

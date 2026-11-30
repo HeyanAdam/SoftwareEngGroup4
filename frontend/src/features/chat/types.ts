@@ -1,8 +1,7 @@
 /**
  * 聊天模块前端类型（C-1）
  *
- * 契约来源（逐项对照远程 main 后端代码，不是文档描述）：
- * - 客户端上行：`platform/realtime/protocol/RealtimeEnvelope.java`（B-1）
+ * 契约来源（逐项对照远程 main 后端代码，不是文档描述）： * - 客户端上行：`platform/realtime/protocol/RealtimeEnvelope.java`（B-1）
  * - 服务端连接层：`RealtimeMessageWriter.java` + `RealtimeCommandContext.java`（pong / error / ack）
  * - 聊天业务事件：`modules/chat/stream/ChatStreamEvent.java` + `ChatStreamService.java`（A-1）
  * - WebSocket 接入：`modules/chat/realtime/ChatRealtimeCommandHandler.java`（B-2）
@@ -14,6 +13,11 @@
  * 3. 同名 `error` 有两种：连接层 `{code:number, reason}`、聊天级 `{code:string, message}`
  *    —— 用有没有 streamId 区分（isChatEvent）
  */
+
+import type {
+  RecommendationUpdatedMessage,
+  StudyPlanUpdatedMessage,
+} from './recommendation.types'
 
 /* ══════════════════════════════════════════════════════════════
  * 一、客户端上行（B-1 RealtimeEnvelope）
@@ -185,8 +189,14 @@ export type ChatEvent<TType extends ChatEventType = ChatEventType> = {
 /** 分发用：按 type 可判别 data，避免到处 as */
 export type ChatServerEvent = { [K in ChatEventType]: ChatEvent<K> }[ChatEventType]
 
-/** 端口回调收到的所有服务端消息 */
-export type ServerMessage = PongMessage | RealtimeErrorMessage | AckMessage | ChatServerEvent
+/** 端口回调收到的所有服务端消息（含实时推荐与计划推送） */
+export type ServerMessage =
+  | PongMessage
+  | RealtimeErrorMessage
+  | AckMessage
+  | ChatServerEvent
+  | RecommendationUpdatedMessage
+  | StudyPlanUpdatedMessage
 
 /**
  * 区分聊天级 error 与连接层 error（A 确认的判据）：
