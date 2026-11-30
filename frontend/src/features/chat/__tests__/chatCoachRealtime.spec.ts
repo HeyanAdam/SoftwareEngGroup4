@@ -19,6 +19,7 @@ import { fetchChatRecommendations } from '../recommendation.api'
 import {
   __resetCoachForTest,
   acceptRecommendationEvent,
+  attachCoachRealtime,
   coachCanRotate,
   coachContextId,
   coachItems,
@@ -34,7 +35,7 @@ import {
   shouldTriggerRecommendation,
 } from '../chatCoach'
 import type { ChatRecommendation, RecommendationUpdatedMessage, StudyPlanUpdatedMessage } from '../recommendation.types'
-import type { ServerMessage } from '../types'
+import type { ChatPort, ServerMessage } from '../types'
 
 function recommendation(id: number, overrides: Partial<ChatRecommendation> = {}): ChatRecommendation {
   return {
@@ -101,6 +102,22 @@ describe('acceptRecommendationEvent', () => {
         1001,
       ),
     ).toBeNull()
+  })
+
+  it('挂接端口后收到匹配事件，卡片立即更新（不依赖下一次 REST）', () => {
+    __resetCoachForTest()
+    coachContextId.value = 1001
+    coachItems.value = [recommendation(1)]
+    const handlers: Array<(message: ServerMessage) => void> = []
+    const port = { connect: (handler: (message: ServerMessage) => void) => { handlers.push(handler) } } as unknown as ChatPort
+
+    attachCoachRealtime(port)
+    handlers[0]({
+      ...base,
+      data: { ...base.data, items: [recommendation(1), recommendation(2)] },
+    } as ServerMessage)
+
+    expect(new Set(coachItems.value.map((item) => item.id))).toEqual(new Set([1, 2]))
   })
 })
 
