@@ -40,20 +40,31 @@
 
           <!-- 空态与错误互斥：网络/500 只显示错误卡，不能同时显示“还没有今日学习计划”（契约 9.1） -->
           <div v-if="emptyPlan && !errorMessage" class="study-plan__empty">
-            <p class="study-plan__empty-title">还没有今日学习计划</p>
+            <p class="study-plan__empty-title">还没有今日任务</p>
             <p class="study-plan__empty-hint">
-              根据你的备考目标、基础水平和每周可学习时间，生成 1～3 项今日任务。
+              可以自己添加一个明确的小目标，也可以让 AI 根据你的备考目标、基础水平和每周可学习时间生成今日任务。
             </p>
-            <el-button
-              v-if="canGeneratePlan"
-              type="primary"
-              :loading="loadingPlan"
-              @click="handleGenerate"
-            >
-              生成学习计划
-            </el-button>
-            <el-button v-if="canGeneratePlan" @click="openSettings">先完善学习目标</el-button>
-            <p v-else class="study-plan__empty-hint">当前账号没有生成学习计划的权限。</p>
+            <div class="study-plan__empty-actions">
+              <el-button
+                v-if="canManageTasks"
+                type="primary"
+                :loading="savingTask"
+                @click="openCreateTask"
+              >
+                添加任务
+              </el-button>
+              <el-button
+                v-if="canGeneratePlan"
+                :loading="loadingPlan"
+                @click="handleGenerate"
+              >
+                AI 生成计划
+              </el-button>
+              <el-button v-if="canGeneratePlan" @click="openSettings">先完善学习目标</el-button>
+            </div>
+            <p v-if="!canManageTasks && !canGeneratePlan" class="study-plan__empty-hint">
+              当前账号没有管理任务的权限。
+            </p>
           </div>
 
           <template v-else-if="plan">
@@ -367,6 +378,14 @@ function handleRetryWeeklyReport(): void {
   font-size: 12px;
   line-height: 1.7;
   color: var(--el-text-color-secondary);
+}
+
+.study-plan__empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
 }
 
 @media (max-width: 1200px) {

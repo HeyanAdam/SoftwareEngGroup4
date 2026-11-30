@@ -53,6 +53,71 @@ services:
       timeout: 5s
       retries: 10
 
+  # ===== Milvus 向量库（standalone，2.4.x，匹配 milvus-sdk-java 2.4.1）=====
+  # etcd：Milvus 元数据存储
+  milvus-etcd:
+    image: quay.io/coreos/etcd:v3.5.5
+    container_name: kaoyan-milvus-etcd
+    restart: unless-stopped
+    environment:
+      ETCD_AUTO_COMPACTION_MODE: revision
+      ETCD_AUTO_COMPACTION_RETENTION: "1000"
+      ETCD_QUOTA_BACKEND_BYTES: "4294967296"
+      ETCD_SNAPSHOT_COUNT: "50000"
+    command: >-
+      etcd -advertise-client-urls=http://milvus-etcd:2379
+      -listen-client-urls=http://0.0.0.0:2379
+    volumes:
+      - milvus_etcd_data:/etcd
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # 内部 MinIO：Milvus 段日志/索引对象存储，仅 compose 内网通信，不映射宿主端口
+  milvus-minio:
+    image: minio/minio:latest
+    container_name: kaoyan-milvus-minio
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: minio server /minio_data --console-address ":9001"
+    volumes:
+      - milvus_minio_data:/minio_data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  milvus-standalone:
+    image: milvusdb/milvus:v2.4.14
+    container_name: kaoyan-milvus
+    restart: unless-stopped
+    command: milvus run standalone
+    environment:
+      ETCD_ENDPOINTS: milvus-etcd:2379
+      MINIO_ADDRESS: milvus-minio:9000
+      MINIO_ACCESS_KEY_ID: minioadmin
+      MINIO_SECRET_ACCESS_KEY: minioadmin
+    ports:
+      - "${MILVUS_PORT}:19530"
+      - "9091:9091"
+    volumes:
+      - milvus_data:/var/lib/milvus
+    depends_on:
+      milvus-etcd:
+        condition: service_healthy
+      milvus-minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   # MinIO（原始文件存储）：默认不启用，原因见 README「MinIO 说明」。
   # 启用方法：取消下面整段注释 + `docker compose up -d minio`；未启用时后端会自动降级为「文件功能不可用」。
   # minio:
@@ -94,3 +159,6 @@ volumes:
   redis_data:
   rabbitmq_data:
   minio_data:
+  milvus_data:
+  milvus_etcd_data:
+  milvus_minio_data:
