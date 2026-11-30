@@ -18,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -56,6 +57,10 @@ public class ChatController {
     private final ChatStreamStore chatStreamStore;
 
     public record ChatReq(Long conversationId, Long kbId, String question, String clientMessageId) {
+    }
+
+    /** 会话重命名请求体：仅更新标题 */
+    public record RenameReq(String title) {
     }
 
     /** 文档口径：SSE 流式问答，会话 ID 在路径上。事件依次为 meta / references / delta / done */
@@ -131,6 +136,14 @@ public class ChatController {
     @DeleteMapping("/conversations/{id}")
     public R<Void> delete(@PathVariable Long id) {
         chatService.delete(StpUtil.getLoginIdAsLong(), id);
+        return R.ok();
+    }
+
+    /** 重命名会话（归属校验在 Service 内完成），权限与删除一致：chat:send。 */
+    @SaCheckPermission("chat:send")
+    @PatchMapping("/conversations/{id}")
+    public R<Void> rename(@PathVariable Long id, @RequestBody RenameReq req) {
+        chatService.rename(StpUtil.getLoginIdAsLong(), id, req == null ? null : req.title());
         return R.ok();
     }
 

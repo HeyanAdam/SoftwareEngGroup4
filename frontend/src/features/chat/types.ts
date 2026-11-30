@@ -330,6 +330,8 @@ export interface ChatPort {
   listConversations(): Promise<ChatConversationRecord[]>
   listMessages(conversationId: number): Promise<ChatMessageRecord[]>
   deleteConversation(conversationId: number): Promise<void>
+  /** 重命名会话标题（可选；未实现时 store 只更新本地列表） */
+  renameConversation?(conversationId: number, title: string): Promise<void>
   sendQuestion(payload: ChatSendPayload, onMessage?: (message: ServerMessage) => void): Promise<void>
   /** 停止当前生成：真实链路发 chat.cancel，mock 直接以 done(cancelled) 收尾 */
   abort(): void

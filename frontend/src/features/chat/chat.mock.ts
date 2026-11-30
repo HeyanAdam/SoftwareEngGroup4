@@ -218,6 +218,10 @@ export function createMockChatPort(options: MockChatPortOptions = {}): ChatPort 
       await delay(60)
     },
 
+    async renameConversation(_conversationId: number, _title: string): Promise<void> {
+      await delay(60)
+    },
+
     sendQuestion(
       payload: ChatSendPayload,
       onMessage: (message: ServerMessage) => void,
