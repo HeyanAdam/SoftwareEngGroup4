@@ -62,7 +62,8 @@ class ChatRecommendationFlowTest {
         Clock clock = Clock.fixed(NOW.toInstant(ZoneOffset.ofHours(8)), ZoneOffset.ofHours(8));
         engine = new RecommendationEngine(mock(StudyTaskMapper.class), chatService,
                 mock(UserProfileMapper.class), knowledgePointMapper, learningEventService,
-                knowledgeStateService, resolver, questionRecommendationService, clock);
+                knowledgeStateService, resolver, questionRecommendationService,
+                mock(AiChatQuestionService.class), clock);
     }
 
     @Test
@@ -75,22 +76,29 @@ class ChatRecommendationFlowTest {
     }
 
     @Test
-    @DisplayName("知识点识别为空 → 空结果")
-    void returnsEmptyWhenUnresolved() {
+    @DisplayName("知识点识别为空 → AI 仍按原问题兜底出知识点复习")
+    void returnsFallbackWhenUnresolved() {
         when(chatService.findMessage(MESSAGE_ID)).thenReturn(message(USER_ID));
         when(resolver.resolve(anyString(), any())).thenReturn(Optional.empty());
 
-        assertTrue(engine.generateCHAT(USER_ID, MESSAGE_ID, List.of()).isEmpty());
+        List<UserRecommendation> result = engine.generateCHAT(USER_ID, MESSAGE_ID, List.of());
+
+        assertEquals(1, result.size());
+        assertEquals("KNOWLEDGE_POINT", result.get(0).getType());
+        verifyNoInteractions(learningEventService);
     }
 
     @Test
-    @DisplayName("低置信度(<0.55) → 不写事件也不推荐")
+    @DisplayName("低置信度(<0.55) → 不写事件，仍给知识点复习兜底")
     void ignoresLowConfidence() {
         stubMessageAndPoint();
         when(resolver.resolve(anyString(), any())).thenReturn(Optional.of(
                 new KnowledgePointClassification(KP_ID, ConfusionType.UNKNOWN.name(), new BigDecimal("0.40"))));
 
-        assertTrue(engine.generateCHAT(USER_ID, MESSAGE_ID, List.of()).isEmpty());
+        List<UserRecommendation> result = engine.generateCHAT(USER_ID, MESSAGE_ID, List.of());
+
+        assertEquals(1, result.size());
+        assertEquals("KNOWLEDGE_POINT", result.get(0).getType());
         verifyNoInteractions(learningEventService);
     }
 

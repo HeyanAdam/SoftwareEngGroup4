@@ -15,7 +15,7 @@
 </template>
 
 <script setup lang="ts">
-withDefaults(defineProps<{ label?: string }>(), { label: '正在根据这次答疑整理下一步建议…' })
+withDefaults(defineProps<{ label?: string }>(), { label: 'AI 正在根据本次提问实时出题，约需 1 分钟…' })
 </script>
 
 <style scoped>

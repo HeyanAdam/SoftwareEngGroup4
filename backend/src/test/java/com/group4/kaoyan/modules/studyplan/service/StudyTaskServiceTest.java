@@ -72,6 +72,7 @@ class StudyTaskServiceTest {
                 mock(com.group4.kaoyan.modules.learning.service.KnowledgeStateService.class),
                 mock(com.group4.kaoyan.modules.learning.service.KnowledgePointResolver.class),
                 mock(com.group4.kaoyan.modules.recommendation.service.QuestionRecommendationService.class),
+                mock(com.group4.kaoyan.modules.recommendation.service.AiChatQuestionService.class),
                 clock);
         // engine 内部查询默认返回空,避免 NPE
         when(engineTaskMapper.selectById(anyLong())).thenReturn(null);

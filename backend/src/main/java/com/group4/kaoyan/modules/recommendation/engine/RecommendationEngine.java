@@ -17,6 +17,7 @@ import com.group4.kaoyan.modules.learning.service.KnowledgePointResolver;
 import com.group4.kaoyan.modules.learning.service.KnowledgeStateService;
 import com.group4.kaoyan.modules.learning.service.LearningEventService;
 import com.group4.kaoyan.modules.recommendation.entity.UserRecommendation;
+import com.group4.kaoyan.modules.recommendation.service.AiChatQuestionService;
 import com.group4.kaoyan.modules.recommendation.service.QuestionRecommendationService;
 import com.group4.kaoyan.modules.studyplan.entity.StudyTask;
 import com.group4.kaoyan.modules.studyplan.mapper.StudyTaskMapper;
@@ -76,6 +77,7 @@ public class RecommendationEngine {
     private final KnowledgeStateService knowledgeStateService;
     private final KnowledgePointResolver knowledgePointResolver;
     private final QuestionRecommendationService questionRecommendationService;
+    private final AiChatQuestionService aiChatQuestionService;
     private final Clock studyClock;
 
     /**
@@ -172,6 +174,18 @@ public class RecommendationEngine {
 
         Optional<KnowledgePointClassification> resolved =
                 knowledgePointResolver.resolve(question, referencedKpIds);
+        KnowledgePoint classifiedKp = resolved
+                .filter(c -> c.confidence() != null && c.confidence().compareTo(C_0_55) >= 0)
+                .map(c -> knowledgePointMapper.selectById(c.knowledgePointId()))
+                .orElse(null);
+
+        // 优先按本次真实提问让大模型生成 3 道题；固定题库只是兜底。
+        AiChatQuestionService.GeneratedSet aiSet = aiChatQuestionService.generateAndPersist(
+                assistantMessageId, question, classifiedKp, matchSubject(question), 3);
+        if (aiSet != null && !aiSet.questions().isEmpty()) {
+            return buildAiQuestionRecs(userId, assistantMessageId, question, aiSet, LocalDateTime.now(studyClock));
+        }
+
         if (resolved.isEmpty()) {
             return List.of(buildFallbackKnowledgeRec(userId, assistantMessageId, question, LocalDateTime.now(studyClock)));
         }
@@ -391,6 +405,33 @@ public class RecommendationEngine {
         }
         String s = String.valueOf(item);
         return s.isBlank() ? null : s;
+    }
+
+    private List<UserRecommendation> buildAiQuestionRecs(Long userId, Long messageId, String question,
+                                                         AiChatQuestionService.GeneratedSet set,
+                                                         LocalDateTime now) {
+        KnowledgePoint kp = set.knowledgePoint();
+        String ask = question.length() > 28 ? question.substring(0, 28) + "…" : question;
+        List<UserRecommendation> result = new ArrayList<>();
+        for (AiChatQuestionService.GeneratedQuestion generated : set.questions()) {
+            Question q = generated.question();
+            int minutes = "EASY".equals(q.getDifficulty()) ? 5
+                    : "HARD".equals(q.getDifficulty()) ? 12 : 8;
+            String title = kp.getName() + " · " + generated.focus();
+            String reason = "针对你刚问的「" + ask + "」，AI 现出了一道「" + generated.focus() + "」题";
+            UserRecommendation rec = buildRec(userId, "CHAT", "MESSAGE", messageId, "QUESTION",
+                    title, reason, "CREATE_TASK", "加入今日计划", null,
+                    new BigDecimal("0.92"), minutes, kp.getSubject(), kp.getName(),
+                    "CHAT:" + userId + ":" + messageId + ":AIQ:" + q.getId());
+            rec.setKnowledgePointId(kp.getId());
+            rec.setQuestionId(q.getId());
+            rec.setReasonCode("AI_GENERATED");
+            rec.setDifficulty(q.getDifficulty());
+            rec.setSuggestedDueAt(suggestedDueAt(now, minutes));
+            rec.setReasonTagsJson(toJson(List.of(generated.focus(), typeName(q.getType()), "AI 新题")));
+            result.add(rec);
+        }
+        return result;
     }
 
     private UserRecommendation buildQuestionRec(Long userId, Long messageId, KnowledgePoint kp,

@@ -151,10 +151,11 @@ export const coachHeadline = computed(() => {
   return point ? `基于刚才关于「${point}」的提问` : '基于刚才的答疑'
 })
 
-/** 换一批：把下一条推荐转到主卡位置，用户立即看到不同的类型/题目 */
-export function rotateCoachBatch(): void {
-  if (!coachCanRotate.value) return
-  coachRotation.value = (coachRotation.value + 1) % coachActiveItems.value.length
+/** 换一批：让后端针对同一条答疑重新生成 3 道新题，而不是在旧池子里轮播 */
+export async function rotateCoachBatch(): Promise<void> {
+  const messageId = coachContextId.value
+  if (!messageId) return
+  await loadCoachForMessage(messageId, { refresh: true })
 }
 
 export function itemPhase(item: ChatRecommendation): CoachItemPhase {
@@ -338,7 +339,10 @@ export function markCoachWaiting(): void {
  * 回答完成：REST 拉一次。只调用一次，不做轮询；
  * 后端异步推送若晚到，由 WebSocket 合并，不重复 GET。
  */
-export async function loadCoachForMessage(assistantMessageId: number): Promise<void> {
+export async function loadCoachForMessage(
+  assistantMessageId: number,
+  options: { refresh?: boolean } = {},
+): Promise<void> {
   if (!assistantMessageId || assistantMessageId <= 0) return
   const seq = ++requestSeq
   coachContextId.value = assistantMessageId
@@ -347,11 +351,16 @@ export async function loadCoachForMessage(assistantMessageId: number): Promise<v
   resetItemState()
 
   try {
-    const result = await fetchChatRecommendations(assistantMessageId, COACH_POOL_LIMIT)
+    const result = await fetchChatRecommendations(
+      assistantMessageId,
+      COACH_POOL_LIMIT,
+      options.refresh === true,
+    )
     if (seq !== requestSeq || coachContextId.value !== assistantMessageId) return
     const merged = mergeChatRecommendations([], result.items ?? [])
     coachItems.value = merged
     coachPhase.value = merged.length ? 'READY' : 'EMPTY'
+    coachRotation.value = 0
   } catch (error) {
     if (seq !== requestSeq || coachContextId.value !== assistantMessageId) return
     coachItems.value = []

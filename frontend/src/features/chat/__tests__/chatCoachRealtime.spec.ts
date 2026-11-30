@@ -9,11 +9,18 @@
  * - 展示文案不裸露 EASY/MEDIUM/HARD。
  */
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('../recommendation.api', () => ({
+  fetchChatRecommendations: vi.fn(),
+}))
+
+import { fetchChatRecommendations } from '../recommendation.api'
 import {
   __resetCoachForTest,
   acceptRecommendationEvent,
   coachCanRotate,
+  coachContextId,
   coachItems,
   coachRotation,
   coachSpotlight,
@@ -166,24 +173,32 @@ describe('展示文案', () => {
 })
 
 describe('换一批', () => {
-  it('池里有 2 条以上时轮换主卡，不重复请求后端', () => {
+  it('点换一批重新请求后端，并用返回的 3 道新题替换', async () => {
     __resetCoachForTest()
+    coachContextId.value = 1001
     coachItems.value = [recommendation(1), recommendation(2), recommendation(3)]
     expect(coachSpotlight.value?.id).toBe(1)
     expect(coachCanRotate.value).toBe(true)
 
-    rotateCoachBatch()
-    expect(coachRotation.value).toBe(1)
-    expect(coachSpotlight.value?.id).toBe(2)
+    const fresh = [recommendation(4), recommendation(5), recommendation(6)]
+    vi.mocked(fetchChatRecommendations).mockResolvedValue({
+      items: fresh,
+      generatedAt: '2026-11-29T23:00:00+08:00',
+    })
 
-    rotateCoachBatch()
-    rotateCoachBatch()
-    expect(coachSpotlight.value?.id).toBe(1)
+    await rotateCoachBatch()
+    expect(fetchChatRecommendations).toHaveBeenLastCalledWith(1001, 5, true)
+    expect(new Set(coachItems.value.map((item) => item.id))).toEqual(new Set([4, 5, 6]))
+    expect([4, 5, 6]).toContain(coachSpotlight.value?.id)
+    expect(coachRotation.value).toBe(0)
   })
 
-  it('只有一条推荐时不显示换一批', () => {
+  it('没有当前提问上下文时，换一批不发请求', async () => {
     __resetCoachForTest()
-    coachItems.value = [recommendation(1)]
-    expect(coachCanRotate.value).toBe(false)
+    coachItems.value = [recommendation(1), recommendation(2)]
+    vi.mocked(fetchChatRecommendations).mockClear()
+
+    await rotateCoachBatch()
+    expect(fetchChatRecommendations).not.toHaveBeenCalled()
   })
 })

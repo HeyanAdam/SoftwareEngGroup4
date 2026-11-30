@@ -44,17 +44,8 @@
       </TransitionGroup>
 
       <div v-if="coachSecondaryItems.length" class="coach-rail__secondary">
-        <button
-          type="button"
-          class="coach-rail__secondary-toggle"
-          :aria-expanded="secondaryExpanded"
-          @click="secondaryExpanded = !secondaryExpanded"
-        >
-          <span>更多建议</span>
-          <span class="coach-rail__secondary-count">{{ coachSecondaryItems.length }} 条</span>
-          <span class="coach-rail__chevron" :class="{ 'coach-rail__chevron--open': secondaryExpanded }">⌄</span>
-        </button>
-        <TransitionGroup v-if="secondaryExpanded" name="coach-list" tag="div" class="coach-rail__secondary-list">
+        <p class="coach-rail__secondary-title">本次共 {{ coachVisibleItems.length }} 道题</p>
+        <TransitionGroup name="coach-list" tag="div" class="coach-rail__secondary-list">
           <RecommendationSecondaryCard
             v-for="item in coachSecondaryItems"
             :key="item.id"
@@ -64,6 +55,7 @@
             @accept="handleAccept"
             @dismiss="handleDismiss"
             @practice="handlePractice"
+            @preview="handlePreview"
           />
         </TransitionGroup>
       </div>
@@ -154,7 +146,6 @@ const { hasPermission } = usePermission()
 const canView = computed(() => hasPermission(PERMISSIONS.RECOMMENDATION_VIEW))
 const canUpdate = computed(() => hasPermission(PERMISSIONS.RECOMMENDATION_UPDATE))
 
-const secondaryExpanded = ref(false)
 const acceptToast = ref<{ message: string } | null>(null)
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -201,9 +192,8 @@ function handlePreview(item: ChatRecommendation): void {
   openCoachPreview(item)
 }
 
-function handleRotate(): void {
-  rotateCoachBatch()
-  secondaryExpanded.value = false
+async function handleRotate(): Promise<void> {
+  await rotateCoachBatch()
 }
 
 function handlePracticeClosed(): void {
@@ -307,6 +297,12 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.coach-rail__secondary-title {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
 }
 
 .coach-rail__secondary-toggle {

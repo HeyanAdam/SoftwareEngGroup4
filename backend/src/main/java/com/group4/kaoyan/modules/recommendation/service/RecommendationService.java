@@ -76,6 +76,14 @@ public class RecommendationService {
      */
     public RecommendationListVO list(Long userId, String scene, String contextType,
                                       Long contextId, Integer limit) {
+        return list(userId, scene, contextType, contextId, limit, false);
+    }
+
+    /**
+     * 查询推荐；refresh=true 时作废当前上下文的旧推荐并重新生成一批（“换一批”）。
+     */
+    public RecommendationListVO list(Long userId, String scene, String contextType,
+                                      Long contextId, Integer limit, boolean refresh) {
         String normalizedContextType = contextType == null ? "NONE" : contextType;
         // 参数校验
         if (!VALID_SCENES.contains(scene)) {
@@ -100,6 +108,15 @@ public class RecommendationService {
                 ? recommendationMapper.selectActiveByUserSceneAndContext(
                         userId, scene, normalizedContextType, contextId, now)
                 : recommendationMapper.selectActiveByUserScene(userId, scene, now);
+
+        // “换一批”：作废当前上下文的旧主动推荐，再重新生成一批
+        if (refresh && scoped && !existing.isEmpty()) {
+            for (UserRecommendation old : existing) {
+                recommendationMapper.updateDismissed(old.getId(), userId);
+            }
+            existing = List.of();
+        }
+
         if (existing.isEmpty()) {
             List<UserRecommendation> generated = generateByScene(userId, scene, contextId);
             for (UserRecommendation rec : generated) {
@@ -153,21 +170,25 @@ public class RecommendationService {
      */
     public List<UserRecommendation> generateAndPushChat(Long userId, Long assistantMessageId,
                                                         List<Long> referencedKpIds) {
-        List<UserRecommendation> generated = recommendationEngine.generateCHAT(
-                userId, assistantMessageId, referencedKpIds);
-        for (UserRecommendation rec : generated) {
-            try {
-                recommendationMapper.insert(rec);
-            } catch (DataIntegrityViolationException e) {
-                log.debug("答疑推荐已存在,忽略 userId={} dedupKey={}", userId, rec.getDedupKey());
-            }
-        }
-
         LocalDateTime now = LocalDateTime.now(studyClock);
         List<UserRecommendation> persisted = recommendationMapper.selectActiveByUserSceneAndContext(
                 userId, "CHAT", "MESSAGE", assistantMessageId, now);
+        // 前端 REST 通常已先生成；这里只推送同一批，避免重复调用大模型出第二批
         if (persisted.isEmpty()) {
-            return generated;
+            List<UserRecommendation> generated = recommendationEngine.generateCHAT(
+                    userId, assistantMessageId, referencedKpIds);
+            for (UserRecommendation rec : generated) {
+                try {
+                    recommendationMapper.insert(rec);
+                } catch (DataIntegrityViolationException e) {
+                    log.debug("答疑推荐已存在,忽略 userId={} dedupKey={}", userId, rec.getDedupKey());
+                }
+            }
+            persisted = recommendationMapper.selectActiveByUserSceneAndContext(
+                    userId, "CHAT", "MESSAGE", assistantMessageId, now);
+        }
+        if (persisted.isEmpty()) {
+            return List.of();
         }
 
         try {

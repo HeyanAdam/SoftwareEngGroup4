@@ -28,6 +28,7 @@ export const RECOMMENDATION_PATHS = {
 export async function fetchChatRecommendations(
   assistantMessageId: number,
   limit = 5,
+  refresh = false,
 ): Promise<ChatRecommendationList> {
   if (!assistantMessageId || assistantMessageId <= 0) {
     return { items: [], generatedAt: new Date().toISOString() }
@@ -38,7 +39,10 @@ export async function fetchChatRecommendations(
       contextType: 'MESSAGE',
       contextId: assistantMessageId,
       limit,
+      refresh,
     },
+    // 首次/换一批由本地小模型实时出 3 道题，单批约 50~90 秒，不能沿用全局 15 秒超时
+    timeout: 120000,
   })
 }
 
