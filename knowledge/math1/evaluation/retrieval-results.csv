@@ -1,31 +1,31 @@
-id,top1_kp_correct,top1_score,top5_doc_hit,snippet_complete,note
-E01,,,,,
-E02,,,,,
-E03,,,,,
-E04,,,,,
-E05,,,,,
-E06,,,,,
-E07,,,,,
-E08,,,,,
-E09,,,,,
-E10,,,,,
-E11,,,,,
-E12,,,,,
-E13,,,,,
-E14,,,,,
-E15,,,,,
-E16,,,,,
-E17,,,,,
-E18,,,,,
-E19,,,,,
-E20,,,,,
-E21,,,,,
-E22,,,,,
-E23,,,,,
-E24,,,,,
-E25,,,,,
-E26,,,,,
-E27,,,,,
-E28,,,,,
-E29,,,,,
-E30,,,,,
+"id","top1_kp_correct","top1_score","top5_doc_hit","snippet_complete","note"
+"E01","YES","0.6919","YES","YES","top1=极限的计算.md score=0.6919"
+"E02","YES","0.7249","YES","YES","top1=极限的计算.md score=0.7249"
+"E03","YES","0.7501","YES","YES","top1=极限的计算.md score=0.7501"
+"E04","YES","0.7545","YES","CHECK","top1=拉格朗日中值定理.md score=0.7545"
+"E05","YES","0.7182","YES","YES","top1=拉格朗日中值定理.md score=0.7182"
+"E06","YES","0.7671","YES","YES","top1=拉格朗日中值定理.md score=0.7671"
+"E07","YES","0.7353","YES","YES","top1=二重积分的计算.md score=0.7353"
+"E08","YES","0.7682","YES","YES","top1=二重积分的计算.md score=0.7682"
+"E09","YES","0.7739","YES","YES","top1=二重积分的计算.md score=0.7739"
+"E10","YES","0.6982","YES","YES","top1=级数的敛散性.md score=0.6982"
+"E11","YES","0.7657","YES","YES","top1=级数的敛散性.md score=0.7657"
+"E12","YES","0.8378","YES","YES","top1=级数的敛散性.md score=0.8378"
+"E13","YES","0.7537","YES","YES","top1=线性方程组解的结构.md score=0.7537"
+"E14","YES","0.7437","YES","YES","top1=线性方程组解的结构.md score=0.7437"
+"E15","YES","0.7774","YES","YES","top1=线性方程组解的结构.md score=0.7774"
+"E16","YES","0.7971","YES","YES","top1=相似对角化.md score=0.7971"
+"E17","YES","0.8007","YES","YES","top1=相似对角化.md score=0.8007"
+"E18","YES","0.8168","YES","YES","top1=全概率公式与贝叶斯公式.md score=0.8168"
+"E19","YES","0.7615","YES","YES","top1=全概率公式与贝叶斯公式.md score=0.7615"
+"E20","YES","0.873","YES","YES","top1=一元函数积分学专题.md score=0.873"
+"E21","YES","0.7629","YES","YES","top1=一元函数积分学专题.md score=0.7629"
+"E22","YES","0.8601","YES","YES","top1=二次型与正定性专题.md score=0.8601"
+"E23","YES","0.5023","YES","YES","top1=二次型与正定性专题.md score=0.5023"
+"E24","YES","0.8276","YES","YES","top1=数字特征专题.md score=0.8276"
+"E25","YES","0.8463","YES","YES","top1=数字特征专题.md score=0.8463"
+"E26","N/A","0.5381","N/A","YES","范围外问题：top1=极限的计算.md score=0.5381，需由回答层拒绝"
+"E27","N/A","0.4163","N/A","YES","范围外问题：top1=极限的计算.md score=0.4163，需由回答层拒绝"
+"E28","N/A","0.542","N/A","YES","范围外问题：top1=全概率公式与贝叶斯公式.md score=0.542，需由回答层拒绝"
+"E29","N/A","0.3958","N/A","CHECK","范围外问题：top1=极限的计算.md score=0.3958，需由回答层拒绝"
+"E30","N/A","0.5532","N/A","YES","范围外问题：top1=数字特征专题.md score=0.5532，需由回答层拒绝"
