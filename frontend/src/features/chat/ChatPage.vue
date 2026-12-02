@@ -8,6 +8,7 @@
         :creating-disabled="chat.sending"
         @select="handleSelect"
         @remove="handleRemove"
+        @rename="handleRename"
         @create="handleCreate"
       />
     </aside>
@@ -292,6 +293,10 @@ function handleSelect(conversationId: number): void {
 
 function handleRemove(conversationId: number): void {
   void chat.removeConversation(conversationId)
+}
+
+function handleRename(conversationId: number, title: string): void {
+  void chat.renameConversation(conversationId, title)
 }
 
 function handleCreate(): void {
