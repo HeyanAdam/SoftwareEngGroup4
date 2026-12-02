@@ -146,6 +146,7 @@ public class AuthService {
         vo.setHasProfile(userProfileMapper.countByUserId(user.getId()) > 0);
 
         loginLogService.record(user.getId(), user.getUsername(), true, null);
+        log.info("登录成功: userId={}, account={}, ip={}", user.getId(), user.getUsername(), client.ip());
         return vo;
     }
 

@@ -2,16 +2,37 @@
 <configuration>
 
     <!--
+        运行日志分类配置。
+
         日志格式说明（P2 任务 4）：
         每行都带 requestId，同一个 HTTP 请求产生的所有日志可以用它串起来，
         排查线上问题时先按 requestId 过滤，再按时间排序。
 
         requestId 来自 RequestIdFilter（写入 MDC 的 requestId 键），
         非请求线程（定时任务、MQ 消费线程、异步线程）没有该值，显示 no-req。
+
+        文件划分（chore/logging-classification）：
+        - system.log          框架启动、基础设施及未归属模块的日志
+        - auth.log            认证与账号安全
+        - business.log        后台管理、知识库、文件、题目、学习计划、通知
+        - chat.log            对话、AI 能力、实时通信
+        - recommendation.log  推荐、学习行为、消息投递
+        - search.log          检索（模块尚未实现，先占位）
+        - error.log           全部模块的 ERROR 级别日志，统一聚合
+
+        说明：数据库中的 sys_login_log（登录日志）与 sys_audit_log（操作审计）
+        属于业务数据，仍由 MyBatis 写入 MySQL，不进入以上文本日志。
     -->
+
+    <!-- 路径与容量参数由环境变量覆盖，未设置时使用默认值 -->
+    <springProperty scope="context" name="LOG_PATH" source="LOG_PATH" defaultValue="logs"/>
+    <springProperty scope="context" name="LOG_MAX_HISTORY" source="LOG_MAX_HISTORY" defaultValue="30"/>
+    <springProperty scope="context" name="LOG_TOTAL_SIZE_CAP" source="LOG_TOTAL_SIZE_CAP" defaultValue="5GB"/>
+
     <property name="LOG_PATTERN"
               value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [%X{requestId:-no-req}] %logger{40} - %msg%n"/>
 
+    <!-- 开发环境保留控制台输出 -->
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
             <pattern>${LOG_PATTERN}</pattern>
@@ -19,12 +40,281 @@
         </encoder>
     </appender>
 
+    <!-- ==================== 文件 Appender ==================== -->
+
+    <appender name="SYSTEM_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/system.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/system.%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
+            <maxHistory>${LOG_MAX_HISTORY}</maxHistory>
+            <totalSizeCap>${LOG_TOTAL_SIZE_CAP}</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <appender name="AUTH_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/auth.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/auth.%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
+            <maxHistory>${LOG_MAX_HISTORY}</maxHistory>
+            <totalSizeCap>${LOG_TOTAL_SIZE_CAP}</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <appender name="BUSINESS_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/business.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/business.%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
+            <maxHistory>${LOG_MAX_HISTORY}</maxHistory>
+            <totalSizeCap>${LOG_TOTAL_SIZE_CAP}</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <appender name="CHAT_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/chat.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/chat.%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
+            <maxHistory>${LOG_MAX_HISTORY}</maxHistory>
+            <totalSizeCap>${LOG_TOTAL_SIZE_CAP}</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <appender name="RECOMMENDATION_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/recommendation.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/recommendation.%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
+            <maxHistory>${LOG_MAX_HISTORY}</maxHistory>
+            <totalSizeCap>${LOG_TOTAL_SIZE_CAP}</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <appender name="SEARCH_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/search.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/search.%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
+            <maxHistory>${LOG_MAX_HISTORY}</maxHistory>
+            <totalSizeCap>${LOG_TOTAL_SIZE_CAP}</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <appender name="ERROR_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/error.log</file>
+        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+            <level>ERROR</level>
+        </filter>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/error.%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
+            <maxHistory>${LOG_MAX_HISTORY}</maxHistory>
+            <totalSizeCap>${LOG_TOTAL_SIZE_CAP}</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!-- ==================== 异步包装 ==================== -->
+    <!-- 磁盘写入交由后台线程执行，避免阻塞业务线程 -->
+
+    <appender name="SYSTEM_ASYNC" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>1024</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>true</neverBlock>
+        <appender-ref ref="SYSTEM_FILE"/>
+    </appender>
+
+    <appender name="AUTH_ASYNC" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>1024</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>true</neverBlock>
+        <appender-ref ref="AUTH_FILE"/>
+    </appender>
+
+    <appender name="BUSINESS_ASYNC" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>1024</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>true</neverBlock>
+        <appender-ref ref="BUSINESS_FILE"/>
+    </appender>
+
+    <appender name="CHAT_ASYNC" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>1024</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>true</neverBlock>
+        <appender-ref ref="CHAT_FILE"/>
+    </appender>
+
+    <appender name="RECOMMENDATION_ASYNC" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>1024</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>true</neverBlock>
+        <appender-ref ref="RECOMMENDATION_FILE"/>
+    </appender>
+
+    <appender name="SEARCH_ASYNC" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>1024</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>true</neverBlock>
+        <appender-ref ref="SEARCH_FILE"/>
+    </appender>
+
+    <appender name="ERROR_ASYNC" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>1024</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>true</neverBlock>
+        <appender-ref ref="ERROR_FILE"/>
+    </appender>
+
     <!--
-        日志级别由 Spring Boot 的 logging.level.* 统一控制（见 application-dev.yml / application-prod.yml），
-        这里不写死级别，避免和配置文件互相打架。
+        模块 logger。
+
+        additivity="false"：本包日志只写入指定文件、error.log 与控制台，不再向 root 传播，
+        避免同一条日志同时落到多个文件。CONSOLE 仅用于开发期直接观察运行情况，不产生磁盘副本，也不影响文件分类。
+
+        不在此处写死 level：日志级别统一由 Spring Boot 的 logging.level.*
+        （见 config/application-dev.yml、config/application-prod.yml）控制。
+    -->
+
+    <!-- 认证与账号安全 -->
+    <logger name="com.group4.kaoyan.modules.auth" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="AUTH_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
+    </logger>
+
+    <!-- 登录日志的写入由审计模块的 Mapper 承担，归属认证链路 -->
+    <logger name="com.group4.kaoyan.modules.audit.mapper.LoginLogMapper" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="AUTH_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
+    </logger>
+
+    <!-- 后台管理与业务数据 -->
+    <logger name="com.group4.kaoyan.modules.admin" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="BUSINESS_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
+    </logger>
+    <logger name="com.group4.kaoyan.modules.audit" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="BUSINESS_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
+    </logger>
+    <logger name="com.group4.kaoyan.modules.knowledge" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="BUSINESS_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
+    </logger>
+    <logger name="com.group4.kaoyan.modules.file" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="BUSINESS_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
+    </logger>
+    <logger name="com.group4.kaoyan.modules.question" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="BUSINESS_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
+    </logger>
+    <logger name="com.group4.kaoyan.modules.studyplan" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="BUSINESS_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
+    </logger>
+    <logger name="com.group4.kaoyan.modules.studyreport" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="BUSINESS_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
+    </logger>
+    <logger name="com.group4.kaoyan.modules.notification" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="BUSINESS_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
+    </logger>
+    <logger name="com.group4.kaoyan.modules.user" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="BUSINESS_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
+    </logger>
+
+    <!-- 对话与实时通信 -->
+    <logger name="com.group4.kaoyan.modules.chat" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="CHAT_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
+    </logger>
+    <logger name="com.group4.kaoyan.platform.ai" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="CHAT_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
+    </logger>
+    <logger name="com.group4.kaoyan.platform.realtime" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="CHAT_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
+    </logger>
+
+    <!-- 推荐、学习行为与消息投递 -->
+    <logger name="com.group4.kaoyan.modules.recommendation" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="RECOMMENDATION_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
+    </logger>
+    <logger name="com.group4.kaoyan.modules.learning" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="RECOMMENDATION_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
+    </logger>
+    <logger name="com.group4.kaoyan.platform.messaging" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="RECOMMENDATION_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
+    </logger>
+
+    <!-- 检索（模块尚未实现，先占位，后续接入即可生效） -->
+    <logger name="com.group4.kaoyan.modules.search" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="SEARCH_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
+    </logger>
+
+    <!--
+        根 logger：接收未匹配到上述模块的日志（框架、第三方依赖、
+        platform 下的 cache / dashboard / health / idempotency / storage 等）。
     -->
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="SYSTEM_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
     </root>
 
 </configuration>
