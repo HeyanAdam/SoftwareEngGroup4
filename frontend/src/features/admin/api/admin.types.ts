@@ -73,3 +73,37 @@ export interface AdminLoginLogQuery {
   account?: string
   limit?: number
 }
+
+/**
+ * 后端 AuditLogRecord：操作审计一行（只增不改）。
+ *
+ * beforeJson / afterJson 对应数据库 JSON 列，后端字段类型为 Object，
+ * 序列化后可能是对象也可能是字符串，前端按 unknown 接收后再统一格式化。
+ */
+export interface AdminAuditLog {
+  id: number
+  userId?: number | null
+  /** 模块标识，取值来自 @AuditLog 注解，如 admin / knowledge / file */
+  module: string
+  /** 动作标识，如 ASSIGN_PERMISSIONS / REINDEX_VECTOR */
+  action: string
+  resourceType?: string | null
+  resourceId?: string | null
+  /** 与运行日志中的 requestId 一致，可用于跨「审计记录」与「文本日志」对照 */
+  requestId?: string | null
+  ipAddress?: string | null
+  /** 变更前快照，本版未采集，通常为 null */
+  beforeJson?: unknown
+  /** 返回体摘要，后端截断 8KB */
+  afterJson?: unknown
+  /** 后端 LocalDateTime，JSON 形如 2026-11-21T10:20:30 */
+  createTime: string
+}
+
+/** 操作审计查询参数（参数名与后端 page_num / page_size 对齐） */
+export interface AdminAuditLogQuery {
+  module?: string
+  action?: string
+  page_num?: number
+  page_size?: number
+}
