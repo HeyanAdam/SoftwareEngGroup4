@@ -6,7 +6,9 @@ import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.modules.admin.dto.AdminUserVO;
 import com.group4.kaoyan.modules.admin.service.AdminService;
 import com.group4.kaoyan.modules.audit.annotation.AuditLog;
+import com.group4.kaoyan.modules.audit.entity.AuditLogRecord;
 import com.group4.kaoyan.modules.audit.entity.LoginLog;
+import com.group4.kaoyan.modules.audit.service.AuditLogService;
 import com.group4.kaoyan.modules.audit.service.LoginLogService;
 import com.group4.kaoyan.modules.auth.entity.SysPermission;
 import com.group4.kaoyan.modules.auth.entity.SysRole;
@@ -36,6 +38,7 @@ public class AdminController {
     private final AdminService adminService;
     private final KnowledgeService knowledgeService;
     private final LoginLogService loginLogService;
+    private final AuditLogService auditLogService;
 
     public record StatusReq(Integer status) {
     }
@@ -172,5 +175,25 @@ public class AdminController {
     public R<List<LoginLog>> loginLogs(@RequestParam(required = false) String account,
                                        @RequestParam(defaultValue = "20") int limit) {
         return R.ok(loginLogService.recent(account, limit));
+    }
+
+    /**
+     * 操作审计查询入口：按模块与动作筛选，分页返回 sys_audit_log 记录。
+     *
+     * 数据来源为数据库表，与 logback 输出的运行日志文件相互独立：
+     * 前者记录「谁做了什么」，后者记录「程序执行过程」。
+     *
+     * 权限沿用 admin:user:list，与登录日志保持一致，不额外引入权限字典迁移。
+     */
+    @SaCheckPermission("admin:user:list")
+    @GetMapping("/audit-logs")
+    public R<R.PageData<AuditLogRecord>> auditLogs(
+            @RequestParam(required = false) String module,
+            @RequestParam(required = false) String action,
+            @RequestParam(name = "page_num", defaultValue = "1") long pageNum,
+            @RequestParam(name = "page_size", defaultValue = "20") long pageSize) {
+        long total = auditLogService.count(module, action, null, null);
+        List<AuditLogRecord> list = auditLogService.query(module, action, null, null, pageNum, pageSize);
+        return R.ok(R.PageData.of(total, list, pageNum, pageSize));
     }
 }
