@@ -212,6 +212,13 @@
         <appender-ref ref="ERROR_ASYNC"/>
     </logger>
 
+    <!-- 登录日志的写入由审计模块的 Mapper 承担，归属认证链路 -->
+    <logger name="com.group4.kaoyan.modules.audit.mapper.LoginLogMapper" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="AUTH_ASYNC"/>
+        <appender-ref ref="ERROR_ASYNC"/>
+    </logger>
+
     <!-- 后台管理与业务数据 -->
     <logger name="com.group4.kaoyan.modules.admin" additivity="false">
         <appender-ref ref="CONSOLE"/>
