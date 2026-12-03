@@ -1,50 +1,48 @@
 <template>
   <div class="study-plan">
-    <header class="study-plan__header">
-      <div class="study-plan__heading">
-        <h2 class="study-plan__title">学习计划</h2>
-        <p v-if="plan && !emptyPlan" class="study-plan__subtitle">
-          {{ plan.title || '今日学习计划' }}
-          <span class="study-plan__date">{{ plan.planDate }}</span>
-        </p>
-      </div>
-      <div class="study-plan__header-actions">
-        <span v-if="dataMode === 'mock'" class="study-plan__mode">Mock 数据</span>
+    <AppPageHeader
+      title="学习计划"
+      :description="plan && !emptyPlan ? `${plan.title || '今日学习计划'} · ${plan.planDate}` : ''"
+    >
+      <template #actions>
+        <AppStatusTag v-if="dataMode === 'mock'" type="warning">Mock 数据</AppStatusTag>
         <el-button size="small" @click="openSettings">学习设置</el-button>
-        <el-button v-if="plan && !emptyPlan" size="small" :loading="loadingPlan" @click="handleRefresh">
+        <el-button
+          v-if="plan && !emptyPlan"
+          size="small"
+          :loading="loadingPlan"
+          @click="handleRefresh"
+        >
           刷新
         </el-button>
-      </div>
-    </header>
+      </template>
+    </AppPageHeader>
 
     <div class="study-plan__grid">
       <main class="study-plan__main">
-        <el-skeleton v-if="loadingPlan && !plan" :rows="6" animated />
-
-        <template v-else>
+        <AppAsyncState :loading="loadingPlan && !plan" :loading-rows="6">
           <ExamCountdown
             v-if="plan && (plan.examDate || plan.daysUntilExam !== null)"
             :exam-date="plan.examDate"
             :days-until-exam="plan.daysUntilExam"
           />
 
-          <div v-if="errorMessage" class="study-plan__error">
-            <p class="study-plan__error-text">{{ errorMessage }}</p>
-            <div class="study-plan__error-actions">
+          <AppErrorState v-if="errorMessage" title="今日计划加载失败" :message="errorMessage">
+            <template #actions>
               <el-button v-if="needsGoal" size="small" type="primary" @click="openSettings">
                 填写备考目标
               </el-button>
               <el-button size="small" :loading="loadingPlan" @click="handleRefresh">重试</el-button>
-            </div>
-          </div>
+            </template>
+          </AppErrorState>
 
-          <!-- 空态与错误互斥：网络/500 只显示错误卡，不能同时显示“还没有今日学习计划”（契约 9.1） -->
-          <div v-if="emptyPlan && !errorMessage" class="study-plan__empty">
-            <p class="study-plan__empty-title">还没有今日任务</p>
-            <p class="study-plan__empty-hint">
-              可以自己添加一个明确的小目标，也可以让 AI 根据你的备考目标、基础水平和每周可学习时间生成今日任务。
-            </p>
-            <div class="study-plan__empty-actions">
+          <!-- 空态与错误互斥：网络异常只显示错误卡（契约 9.1） -->
+          <AppEmptyState
+            v-else-if="emptyPlan"
+            title="还没有今日任务"
+            :description="emptyDescription"
+          >
+            <template #actions>
               <el-button
                 v-if="canManageTasks"
                 type="primary"
@@ -53,19 +51,12 @@
               >
                 添加任务
               </el-button>
-              <el-button
-                v-if="canGeneratePlan"
-                :loading="loadingPlan"
-                @click="handleGenerate"
-              >
+              <el-button v-if="canGeneratePlan" :loading="loadingPlan" @click="handleGenerate">
                 AI 生成计划
               </el-button>
               <el-button v-if="canGeneratePlan" @click="openSettings">先完善学习目标</el-button>
-            </div>
-            <p v-if="!canManageTasks && !canGeneratePlan" class="study-plan__empty-hint">
-              当前账号没有管理任务的权限。
-            </p>
-          </div>
+            </template>
+          </AppEmptyState>
 
           <template v-else-if="plan">
             <TodayStudySummary :summary="plan.summary" />
@@ -87,7 +78,7 @@
             :error-message="weeklyReportErrorMessage"
             @retry="handleRetryWeeklyReport"
           />
-        </template>
+        </AppAsyncState>
       </main>
 
       <aside v-if="canViewRecommendations" class="study-plan__rail">
@@ -120,6 +111,11 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { PERMISSIONS } from '../../shared/constants/permissions'
 import { usePermission } from '../../shared/utils/permission'
+import AppPageHeader from '../../shared/components/AppPageHeader.vue'
+import AppAsyncState from '../../shared/components/AppAsyncState.vue'
+import AppEmptyState from '../../shared/components/AppEmptyState.vue'
+import AppErrorState from '../../shared/components/AppErrorState.vue'
+import AppStatusTag from '../../shared/components/AppStatusTag.vue'
 import { useInsightStore } from '../../app/stores/insight'
 import RecommendationRail from '../insight/components/RecommendationRail.vue'
 import type { Recommendation } from '../insight/types'
@@ -163,6 +159,12 @@ const { hasPermission } = usePermission()
 const canViewRecommendations = computed(() => hasPermission(PERMISSIONS.RECOMMENDATION_VIEW))
 const canGeneratePlan = computed(() => hasPermission(PERMISSIONS.STUDY_PLAN_CREATE))
 const canManageTasks = computed(() => hasPermission(PERMISSIONS.STUDY_TASK_UPDATE))
+
+const emptyDescription = computed(() =>
+  !canManageTasks.value && !canGeneratePlan.value
+    ? '当前账号没有管理任务的权限。'
+    : '可以自己添加一个明确的小目标，也可以让 AI 根据你的备考目标、基础水平和每周可学习时间生成今日任务。',
+)
 
 const plan = computed(() => todayPlan.value)
 const emptyPlan = computed(() => isPlanEmpty(todayPlan.value))
@@ -266,126 +268,40 @@ function handleRetryWeeklyReport(): void {
 .study-plan {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--app-space-4);
   min-width: 0;
 }
 
-.study-plan__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.study-plan__title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.study-plan__subtitle {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-
-.study-plan__date {
-  margin-left: 8px;
-  padding: 0 6px;
-  border-radius: 4px;
-  background: var(--el-fill-color-light);
-}
-
-.study-plan__header-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.study-plan__mode {
-  padding: 2px 8px;
-  border-radius: 10px;
-  font-size: 11px;
-  color: var(--el-color-warning);
-  background: var(--el-color-warning-light-9);
+/* 纵向间距由父容器统一承担 */
+.study-plan :deep(.app-page-header) {
+  margin-bottom: 0;
 }
 
 .study-plan__grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
   align-items: start;
-  gap: 16px;
+  gap: var(--app-space-4);
 }
 
 .study-plan__main {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--app-space-3);
   min-width: 0;
+}
+
+/* 共享异步态承接纵向间距 */
+.study-plan__main :deep(.app-async-state) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-space-3);
 }
 
 .study-plan__rail {
   position: sticky;
-  top: 12px;
+  top: var(--app-space-3);
   min-width: 0;
-}
-
-.study-plan__error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--el-color-danger-light-5);
-  border-radius: 8px;
-  background: var(--el-color-danger-light-9);
-}
-
-.study-plan__error-text {
-  margin: 0;
-  font-size: 12px;
-  color: var(--el-color-danger);
-}
-
-.study-plan__error-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-}
-
-.study-plan__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 24px 20px;
-  border: 1px dashed var(--el-border-color);
-  border-radius: 8px;
-  background: var(--el-fill-color-blank);
-}
-
-.study-plan__empty-title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.study-plan__empty-hint {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.7;
-  color: var(--el-text-color-secondary);
-}
-
-.study-plan__empty-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 4px;
 }
 
 @media (max-width: 1200px) {
@@ -401,21 +317,6 @@ function handleRetryWeeklyReport(): void {
 
   .study-plan__rail {
     position: static;
-  }
-}
-
-@media (max-width: 600px) {
-  .study-plan__header {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .study-plan__header-actions {
-    justify-content: flex-start;
-  }
-
-  .study-plan__empty {
-    padding: 18px 14px;
   }
 }
 </style>

@@ -95,7 +95,7 @@ const emit = defineEmits<{
 
 .task-panel__tip {
   font-size: 12px;
-  color: #8a9a93;
+  color: var(--app-color-text-muted);
 }
 
 .task-panel__alert {
@@ -115,14 +115,14 @@ const emit = defineEmits<{
 
 .task-panel__muted {
   font-size: 12px;
-  color: #a5b1ab;
+  color: var(--app-color-text-muted);
 }
 
 .task-panel__error {
   display: block;
   font-size: 12px;
   line-height: 1.6;
-  color: #b07c72;
+  color: var(--app-color-danger);
   white-space: pre-wrap;
   word-break: break-word;
 }

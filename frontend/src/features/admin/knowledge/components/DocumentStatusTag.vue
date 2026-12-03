@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** 状态标签：处理状态与发布状态共用，文案与色系统一取自 lib/status.ts */
+import AppStatusTag from '../../../../shared/components/AppStatusTag.vue'
 import {
   DOC_STATUS_META,
   PUBLISH_STATUS_LABEL,
@@ -31,9 +32,7 @@ function tone(): 'info' | 'warning' | 'success' | 'danger' {
 </script>
 
 <template>
-  <el-tag :type="tone()" size="small" disable-transitions class="document-status-tag">
-    {{ label() }}
-  </el-tag>
+  <AppStatusTag :type="tone()" class="document-status-tag">{{ label() }}</AppStatusTag>
 </template>
 
 <style scoped>

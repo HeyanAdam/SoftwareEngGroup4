@@ -127,7 +127,7 @@ const TABS: Array<{ value: KnowledgeTab; label: string }> = [
   margin: 6px 0 0;
   font-size: 12px;
   line-height: 1.6;
-  color: #8a9a93;
+  color: var(--app-color-text-muted);
   word-break: break-word;
 }
 
@@ -137,7 +137,7 @@ const TABS: Array<{ value: KnowledgeTab; label: string }> = [
   gap: 14px;
   margin-top: 8px;
   font-size: 12px;
-  color: #6d7d76;
+  color: var(--app-color-text-secondary);
 }
 
 .kb-header__actions {
