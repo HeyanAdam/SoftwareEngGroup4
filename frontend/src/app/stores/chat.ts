@@ -177,6 +177,24 @@ export const useChatStore = defineStore('chat', {
       this.errorMessage = ''
     },
 
+    /** 重命名会话：先通知远端，成功后更新本地标题；草稿会话（id<0）只改本地 */
+    async renameConversation(conversationId: number, title: string): Promise<void> {
+      const trimmed = title.trim()
+      if (!trimmed) return
+      try {
+        if (conversationId > 0) {
+          await activePort.renameConversation?.(conversationId, trimmed)
+        }
+      } catch {
+        // 远端失败不打断列表操作，由顶部错误条统一提示
+      }
+      this.conversations = this.conversations.map((item) =>
+        item.id === conversationId
+          ? { ...item, title: trimmed, updateTime: new Date().toISOString() }
+          : item,
+      )
+    },
+
     /** 删除会话：先删远端，再从本地列表移除 */
     async removeConversation(conversationId: number): Promise<void> {
       try {

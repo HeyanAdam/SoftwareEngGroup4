@@ -99,6 +99,23 @@ public class ChatService {
         conversationMapper.updateById(upd);
     }
 
+    /** 重命名会话：先校验归属，再更新标题与更新时间；标题去空白后不可为空，最长 50 字。 */
+    public void rename(Long userId, Long conversationId, String title) {
+        ChatConversation owned = requireOwned(userId, conversationId);
+        String trimmed = title == null ? "" : title.trim();
+        if (trimmed.isEmpty()) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "会话标题不能为空");
+        }
+        if (trimmed.length() > 50) {
+            trimmed = trimmed.substring(0, 50);
+        }
+        ChatConversation upd = new ChatConversation();
+        upd.setId(owned.getId());
+        upd.setTitle(trimmed);
+        upd.setUpdateTime(LocalDateTime.now());
+        conversationMapper.updateById(upd);
+    }
+
     /**
      * 会话存在性与归属校验。
      *

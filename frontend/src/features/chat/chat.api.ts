@@ -15,7 +15,7 @@
  * 统一响应 R 已在 shared/api/request.ts 里拆掉，这里拿到的就是 data 本身。
  */
 
-import { del, get, post } from '../../shared/api/request'
+import { del, get, patch, post } from '../../shared/api/request'
 import type {
   ChatCancelCommand,
   ChatConversationRecord,
@@ -54,6 +54,11 @@ export function fetchHistoryMessages(conversationId: number): Promise<ChatMessag
 /** 删除会话（逻辑删除，后端置 deleted） */
 export function deleteConversation(conversationId: number): Promise<void> {
   return del<void>(CHAT_PATHS.conversation(conversationId))
+}
+
+/** 重命名会话（归属校验在后端完成） */
+export function renameConversation(conversationId: number, title: string): Promise<void> {
+  return patch<void>(CHAT_PATHS.conversation(conversationId), { title })
 }
 
 /** 发送载荷统一构造，避免页面各自拼字段 */

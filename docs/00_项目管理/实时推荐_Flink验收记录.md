@@ -54,7 +54,7 @@ DeepSeek 只继续负责答疑；行为采集、画像和推荐排序均不调�
 | --- | --- |
 | 后端 `mvn test` | 431 项通过，3 项按环境跳过 |
 | Flink `mvn test` | 4 项通过 |
-| 前端 `npm test` | 14 个文件、195 项通过 |
+| 前端 `npm test` | 15 个文件、200 项通过（合并最新 `main` 后） |
 | 前端 `npm run build` | 通过 |
 | `git diff --check` | 通过 |
 | `docker compose config --quiet` | 通过 |

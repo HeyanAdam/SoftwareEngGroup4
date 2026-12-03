@@ -21,6 +21,7 @@ import {
   fetchConversations,
   fetchHistoryMessages,
   fetchWsTicket,
+  renameConversation,
 } from './chat.api'
 import { createIndexedDbOfflineQueue, type OfflineQueue } from './offlineQueue'
 import { isChatEvent } from './types'
@@ -452,6 +453,10 @@ export function createRealtimeChatClient(options: RealtimeClientOptions = {}): C
 
     deleteConversation(conversationId: number) {
       return deleteConversation(conversationId)
+    },
+
+    renameConversation(conversationId: number, title: string) {
+      return renameConversation(conversationId, title)
     },
 
     sendQuestion(

@@ -7,8 +7,9 @@
       </el-tag>
     </div>
 
-    <div class="msg__body">
-      <span class="msg__content">{{ message.content }}</span>
+    <div class="msg__body" :class="{ 'msg__body--md': message.role === 'assistant' }">
+      <div v-if="message.role === 'assistant'" class="msg__content md" v-html="renderedHtml"></div>
+      <span v-else class="msg__content">{{ message.content }}</span>
       <span v-if="message.status === 'streaming'" class="msg__cursor">▌</span>
     </div>
 
@@ -51,6 +52,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import ChatReferenceList from './ChatReferenceList.vue'
+import { renderChatMarkdown } from '../lib/markdown'
+import 'katex/dist/katex.min.css'
 import type { ChatViewMessage } from '../types'
 
 interface Props {
@@ -69,6 +72,11 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{
   retry: [userLocalId: string]
 }>()
+
+/** 助手消息：Markdown + 公式渲染为 HTML；用户消息保持纯文本 */
+const renderedHtml = computed(() =>
+  props.message.role === 'assistant' ? renderChatMarkdown(props.message.content) : '',
+)
 
 /** 状态标签：completed 不展示标签，streaming 用动画光标代替 */
 const statusTag = computed<
@@ -148,6 +156,84 @@ const statusTag = computed<
 
 .msg__content {
   vertical-align: baseline;
+}
+
+/* 助手消息：Markdown 排版，关闭纯文本的 pre-wrap 换行 */
+.msg__body--md {
+  white-space: normal;
+}
+
+.md :deep(p) {
+  margin: 0 0 8px;
+}
+
+.md :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.md :deep(h1),
+.md :deep(h2),
+.md :deep(h3),
+.md :deep(h4) {
+  margin: 10px 0 6px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.md :deep(h1) { font-size: 17px; }
+.md :deep(h2) { font-size: 16px; }
+.md :deep(h3) { font-size: 15px; }
+.md :deep(h4) { font-size: 14px; }
+
+.md :deep(ul),
+.md :deep(ol) {
+  margin: 4px 0 8px;
+  padding-left: 22px;
+}
+
+.md :deep(li) {
+  margin: 4px 0;
+}
+
+.md :deep(code) {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--el-fill-color);
+  font-size: 13px;
+}
+
+.md :deep(pre) {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--el-fill-color);
+  overflow-x: auto;
+}
+
+.md :deep(pre code) {
+  padding: 0;
+  background: none;
+}
+
+.md :deep(blockquote) {
+  margin: 8px 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--el-border-color);
+  color: var(--el-text-color-secondary);
+}
+
+.md :deep(.katex-display) {
+  margin: 10px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.md :deep(a) {
+  color: var(--el-color-primary);
+}
+
+.md :deep(strong) {
+  font-weight: 600;
 }
 
 .msg__cursor {

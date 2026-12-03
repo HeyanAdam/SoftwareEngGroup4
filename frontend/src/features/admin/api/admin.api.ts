@@ -15,6 +15,8 @@ import type {
   PageData,
 } from './types'
 import type {
+  AdminAuditLog,
+  AdminAuditLogQuery,
   AdminLoginLog,
   AdminLoginLogQuery,
   AdminRoleSummary,
@@ -145,6 +147,18 @@ export function listLoginLogs(query: AdminLoginLogQuery = {}): Promise<AdminLogi
     params: {
       account: query.account || undefined,
       limit: query.limit,
+    },
+  })
+}
+
+/** GET /admin/audit-logs 操作审计（按模块与动作过滤，分页） */
+export function listAuditLogs(query: AdminAuditLogQuery = {}): Promise<PageData<AdminAuditLog>> {
+  return adminGet<PageData<AdminAuditLog>>('/audit-logs', {
+    params: {
+      module: query.module || undefined,
+      action: query.action || undefined,
+      page_num: query.page_num,
+      page_size: query.page_size,
     },
   })
 }
