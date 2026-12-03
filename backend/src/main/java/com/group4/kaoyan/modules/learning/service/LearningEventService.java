@@ -1,14 +1,17 @@
 package com.group4.kaoyan.modules.learning.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.common.ErrorCode;
 import com.group4.kaoyan.modules.learning.dto.LearningEventCommand;
+import com.group4.kaoyan.modules.learning.dto.LearningStreamContext;
 import com.group4.kaoyan.modules.learning.entity.LearningEvent;
 import com.group4.kaoyan.modules.learning.mapper.LearningEventMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -24,6 +27,8 @@ import java.time.LocalDateTime;
 public class LearningEventService {
 
     private final LearningEventMapper learningEventMapper;
+    private final LearningStreamEventPublisher streamEventPublisher;
+    private final ObjectMapper objectMapper;
     private final Clock studyClock;
 
     /** event 是最终落库（或已存在）的事件；created 表示本次是否真正插入。 */
@@ -31,10 +36,15 @@ public class LearningEventService {
     }
 
     /**
-     * 写入事件。刻意不加 {@code @Transactional}：重复键等失败在方法内消化，
-     * 避免把调用方（如下发推荐任务）的事务标记为 rollback-only。
+     * 写入事件及 Kafka Outbox。两者必须同一事务提交；唯一键冲突在方法内消化。
      */
+    @Transactional
     public RecordResult record(LearningEventCommand cmd) {
+        return record(cmd, LearningStreamContext.empty());
+    }
+
+    @Transactional
+    public RecordResult record(LearningEventCommand cmd, LearningStreamContext context) {
         validate(cmd);
 
         LearningEvent existing = learningEventMapper.selectByIdempotencyKey(cmd.idempotencyKey());
@@ -48,16 +58,21 @@ public class LearningEventService {
         event.setEventType(cmd.eventType());
         event.setSourceType(cmd.sourceType());
         event.setSourceId(cmd.sourceId());
+        event.setSessionId(context.sessionId());
         event.setMessageId(cmd.messageId());
+        event.setResourceType(context.resourceType());
+        event.setResourceId(context.resourceId());
         event.setKnowledgePointId(cmd.knowledgePointId());
         event.setIntent(cmd.intent());
         event.setConfidence(cmd.confidence());
         event.setValue(cmd.value());
+        event.setMetadataJson(toMetadataJson(context));
         event.setIdempotencyKey(cmd.idempotencyKey());
         event.setOccurredAt(cmd.occurredAt());
         event.setCreateTime(now);
         try {
             learningEventMapper.insert(event);
+            streamEventPublisher.publish(event, context);
             return new RecordResult(event, true);
         } catch (DataIntegrityViolationException e) {
             // 并发重复写入：唯一键兜底，回查胜出的那一条
@@ -92,5 +107,16 @@ public class LearningEventService {
 
     private static boolean blank(String value) {
         return value == null || value.isBlank();
+    }
+
+    private String toMetadataJson(LearningStreamContext context) {
+        if (context.metadata().isEmpty()) {
+            return null;
+        }
+        try {
+            return objectMapper.writeValueAsString(context.metadata());
+        } catch (Exception e) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "事件 metadata 无法序列化");
+        }
     }
 }
