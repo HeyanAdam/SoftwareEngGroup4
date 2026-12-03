@@ -1,0 +1,60 @@
+日期：2026-12-03
+分支：feat/realtime-flink-recommendation
+
+Flyway:
+  Current version: 23
+  Migrating schema to version 24 - flink realtime recommendation
+  Successfully applied 1 migration, now at version v24
+
+Flink:
+  Job ID: 98d26a5f30461b2e1c6bbd8ef6bc6ae4
+  Name: kaoyan-realtime-recommendation-profile
+  State: RUNNING
+  Tasks: 4 running / 4 total
+  Checkpoints: completed with size about 15 KB
+
+Redis profile after repeated questions:
+  learning:profile:7:MATH1:8
+  {
+    "userId": 7,
+    "subjectCode": "MATH1",
+    "knowledgePointId": 8,
+    "masteryScore": 0.0,
+    "confusionScore": 0.2,
+    "questionCount5m": 2,
+    "wrongCount30m": 0,
+    "correctRate7d": 0.0,
+    "recommendationClickRate": 0.0,
+    "profileVersion": 2,
+    "lastMessageId": 205
+  }
+
+Duplicate event:
+  Same eventId sent twice once:
+    confusionScore 0.2 -> 0.35
+    questionCount5m 2 -> 3
+    profileVersion 2 -> 3
+  The duplicate itself added no second score.
+
+Realtime recommendation:
+  Trigger: EXERCISE_WRONG, userId=7, knowledgePointId=8
+  user_recommendation:
+    72 | REALTIME_PROFILE | MESSAGE | 201 | question 10 | score 0.9700 | ACTIVE
+    73 | REALTIME_PROFILE | MESSAGE | 201 | question 11 | score 0.9100 | ACTIVE
+    74 | REALTIME_PROFILE | MESSAGE | 201 | question  7 | score 0.8700 | ACTIVE
+  recommendation.log:
+    profile_updated consumed eventId=profile-e194e347-2a86-38b5-9891-16bb04a8bbc4
+    userId=7 kpId=8 profileVersion=1 recommendationCount=3 latencyMs=849
+
+TaskManager recovery:
+  Event sent while TaskManager stopped remained in Kafka.
+  TaskManager restarted, Flink returned to RUNNING.
+  Redis profile after recovery:
+    confusionScore=0.5
+    questionCount5m=4
+    profileVersion=4
+    lastMessageId=207
+
+Health:
+  /api/v1/health/ready
+  status=UP, mysql=UP, redis=UP, rabbitmq=UP

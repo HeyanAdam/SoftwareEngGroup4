@@ -1,0 +1,18 @@
+{
+  "eventId": "push-realtime-rec-demo",
+  "scene": "REALTIME_PROFILE",
+  "contextType": "MESSAGE",
+  "contextId": 200,
+  "knowledgePointId": 18,
+  "reason": "最近 5 分钟提问 2 次，30 分钟内答错 2 次，建议先巩固极限基础题型",
+  "profile": {
+    "masteryScore": 0.2,
+    "confusionScore": 0.65,
+    "questionCount5m": 2,
+    "wrongCount30m": 2,
+    "correctRate7d": 0.45,
+    "profileVersion": 12,
+    "lastActiveAt": "2026-12-03T10:31:00+08:00"
+  },
+  "items": []
+}

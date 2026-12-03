@@ -1,12 +1,21 @@
 package com.group4.kaoyan.modules.learning.listener;
 
 import com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent;
+import com.group4.kaoyan.modules.learning.dto.KnowledgePointClassification;
+import com.group4.kaoyan.modules.learning.dto.LearningEventCommand;
+import com.group4.kaoyan.modules.learning.service.KnowledgePointResolver;
+import com.group4.kaoyan.modules.learning.service.LearningEventService;
 import com.group4.kaoyan.modules.recommendation.service.RecommendationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.Optional;
 
 /**
  * 答疑完成后异步生成并推送推荐。
@@ -20,6 +29,12 @@ import org.springframework.stereotype.Component;
 public class ChatAnswerCompletedListener {
 
     private final RecommendationService recommendationService;
+    private final LearningEventService learningEventService;
+    private final KnowledgePointResolver knowledgePointResolver;
+    private final Clock studyClock;
+
+    @Value("${kaoyan.realtime-recommendation.enabled:false}")
+    private boolean realtimeEnabled;
 
     @Async
     @EventListener
@@ -28,11 +43,40 @@ public class ChatAnswerCompletedListener {
             return;
         }
         try {
-            recommendationService.generateAndPushChat(
-                    event.userId(), event.assistantMessageId(), event.referencedKnowledgePointIds());
+            if (realtimeEnabled) {
+                recordRealtimeFacts(event);
+            } else {
+                // 兼容开关关闭时回退到原有答疑完成推荐。
+                recommendationService.generateAndPushChat(
+                        event.userId(), event.assistantMessageId(), event.referencedKnowledgePointIds());
+            }
         } catch (Exception e) {
             log.warn("答疑后推荐生成失败，忽略：assistantMessageId={} err={}",
                     event.assistantMessageId(), e.getMessage());
+        }
+    }
+
+    /**
+     * 新链路只写后端确认的学习事实；推荐统一由 profile.updated 消费者生成。
+     */
+    private void recordRealtimeFacts(ChatAnswerCompletedEvent event) {
+        Optional<KnowledgePointClassification> resolved = knowledgePointResolver.resolve(
+                event.question(), event.referencedKnowledgePointIds());
+        Long kpId = resolved.map(KnowledgePointClassification::knowledgePointId).orElse(null);
+        String intent = resolved.map(KnowledgePointClassification::intent).orElse(null);
+        var confidence = resolved.map(KnowledgePointClassification::confidence).orElse(null);
+        LocalDateTime now = LocalDateTime.now(studyClock);
+        learningEventService.record(new LearningEventCommand(
+                event.userId(), "CHAT_QUESTION_ASKED", "MESSAGE",
+                event.assistantMessageId(), event.assistantMessageId(), kpId,
+                intent, null, null,
+                event.assistantMessageId() + ":CHAT_QUESTION_ASKED", now));
+        if (kpId != null) {
+            learningEventService.record(new LearningEventCommand(
+                    event.userId(), "QUESTION_CLASSIFIED", "MESSAGE",
+                    event.assistantMessageId(), event.assistantMessageId(), kpId,
+                    intent, confidence, null,
+                    event.assistantMessageId() + ":QUESTION_CLASSIFIED", now));
         }
     }
 }

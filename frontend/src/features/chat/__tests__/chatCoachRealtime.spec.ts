@@ -95,6 +95,28 @@ describe('acceptRecommendationEvent', () => {
     expect(acceptRecommendationEvent(base as ServerMessage, null)).toBeNull()
   })
 
+  it('接受当前助手消息上的 REALTIME_PROFILE 画像推送', () => {
+    const event = {
+      ...base,
+      data: {
+        ...base.data,
+        scene: 'REALTIME_PROFILE',
+        knowledgePointId: 5,
+        profile: {
+          masteryScore: 0.2,
+          confusionScore: 0.65,
+          questionCount5m: 2,
+          wrongCount30m: 2,
+          correctRate7d: 0.4,
+          profileVersion: 3,
+          lastActiveAt: '2026-12-03T10:00:00+08:00',
+        },
+      },
+    } as unknown as ServerMessage
+    expect(acceptRecommendationEvent(event, 1001)?.map((item) => item.id)).toEqual([1])
+    expect(acceptRecommendationEvent(event, 9999)).toBeNull()
+  })
+
   it('非 MESSAGE / 非 CHAT 推送不污染当前页面', () => {
     expect(
       acceptRecommendationEvent(

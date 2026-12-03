@@ -12,6 +12,7 @@ import com.group4.kaoyan.modules.learning.constant.LearningEventType;
 import com.group4.kaoyan.modules.learning.constant.LearningSourceType;
 import com.group4.kaoyan.modules.learning.dto.KnowledgePointClassification;
 import com.group4.kaoyan.modules.learning.dto.KnowledgeStateView;
+import com.group4.kaoyan.modules.learning.dto.RealtimeProfileView;
 import com.group4.kaoyan.modules.learning.dto.LearningEventCommand;
 import com.group4.kaoyan.modules.learning.service.KnowledgePointResolver;
 import com.group4.kaoyan.modules.learning.service.KnowledgeStateService;
@@ -235,6 +236,56 @@ public class RecommendationEngine {
 
         // 4. 没有合格题：退化为知识点复习，绝不伪造题目
         result.add(buildKnowledgeRec(userId, assistantMessageId, kp, classification, state, now));
+        return result;
+    }
+
+    /**
+     * Flink 画像驱动推荐：只从已发布题库选题，沿用 7 天题目/24 小时知识点冷却。
+     */
+    public List<UserRecommendation> generateREALTIME(Long userId, KnowledgePoint kp,
+                                                     RealtimeProfileView profile,
+                                                     Long lastMessageId, int limit) {
+        if (userId == null || kp == null || kp.getId() == null) {
+            return List.of();
+        }
+        BigDecimal mastery = profile == null || profile.masteryScore() == null
+                ? BigDecimal.ZERO : profile.masteryScore();
+        BigDecimal confusion = profile == null || profile.confusionScore() == null
+                ? BigDecimal.ZERO : profile.confusionScore();
+        int evidence = profile == null ? 1 : Math.max(1,
+                nvl(profile.questionCount5m()) + nvl(profile.wrongCount30m()));
+        KnowledgeStateView state = new KnowledgeStateView(mastery, confusion, evidence, null);
+        List<QuestionRecommendationService.Candidate> candidates =
+                questionRecommendationService.findCandidates(
+                        userId, kp, ConfusionType.CONCEPT_MISSING, state, limit);
+        if (candidates.isEmpty()) {
+            return List.of();
+        }
+
+        LocalDateTime now = LocalDateTime.now(studyClock);
+        String ctxType = lastMessageId == null ? "KNOWLEDGE_POINT" : "MESSAGE";
+        Long ctxId = lastMessageId == null ? kp.getId() : lastMessageId;
+        String reason = "最近 5 分钟提问 " + (profile == null ? 0 : nvl(profile.questionCount5m()))
+                + " 次，30 分钟内答错 " + (profile == null ? 0 : nvl(profile.wrongCount30m()))
+                + " 次，建议先巩固「" + kp.getName() + "」";
+        List<UserRecommendation> result = new ArrayList<>();
+        for (QuestionRecommendationService.Candidate candidate : candidates) {
+            Question q = candidate.question();
+            int minutes = "EASY".equals(q.getDifficulty()) ? 5
+                    : "HARD".equals(q.getDifficulty()) ? 12 : 8;
+            String title = "完成 1 道" + kp.getName() + typeName(q.getType());
+            UserRecommendation rec = buildRec(userId, "REALTIME_PROFILE", ctxType, ctxId,
+                    "QUESTION", title, reason, "CREATE_TASK", "加入今日计划", null,
+                    candidate.score(), minutes, kp.getSubject(), kp.getName(),
+                    "RT:" + userId + ":" + kp.getId() + ":QUESTION:" + q.getId());
+            rec.setKnowledgePointId(kp.getId());
+            rec.setQuestionId(q.getId());
+            rec.setReasonCode(candidate.reasonCode());
+            rec.setDifficulty(q.getDifficulty());
+            rec.setSuggestedDueAt(suggestedDueAt(now, minutes));
+            rec.setReasonTagsJson(toJson(candidate.reasonTags()));
+            result.add(rec);
+        }
         return result;
     }
 
@@ -549,6 +600,10 @@ public class RecommendationEngine {
         } catch (IllegalArgumentException e) {
             return ConfusionType.UNKNOWN;
         }
+    }
+
+    private static int nvl(Integer value) {
+        return value == null ? 0 : value;
     }
 
     private static String typeName(String type) {

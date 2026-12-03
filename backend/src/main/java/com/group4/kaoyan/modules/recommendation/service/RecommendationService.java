@@ -14,6 +14,7 @@ import com.group4.kaoyan.modules.knowledge.mapper.QuestionMapper;
 import com.group4.kaoyan.modules.learning.constant.LearningEventType;
 import com.group4.kaoyan.modules.learning.constant.LearningSourceType;
 import com.group4.kaoyan.modules.learning.dto.LearningEventCommand;
+import com.group4.kaoyan.modules.learning.dto.RealtimeProfileView;
 import com.group4.kaoyan.modules.learning.service.KnowledgeStateService;
 import com.group4.kaoyan.modules.learning.service.LearningEventService;
 import com.group4.kaoyan.modules.recommendation.dto.*;
@@ -68,7 +69,8 @@ public class RecommendationService {
     private final ObjectMapper objectMapper;
     private final Clock studyClock;
 
-    private static final List<String> VALID_SCENES = List.of("TODAY", "CHAT", "TASK_COMPLETE");
+    private static final List<String> VALID_SCENES =
+            List.of("TODAY", "CHAT", "TASK_COMPLETE", "REALTIME_PROFILE");
     private static final List<String> VALID_CONTEXTS = List.of("NONE", "MESSAGE", "TASK", "CONVERSATION");
 
     /**
@@ -207,6 +209,66 @@ public class RecommendationService {
             log.warn("答疑推荐推送失败，忽略 userId={} messageId={} err={}",
                     userId, assistantMessageId, e.getMessage());
         }
+        return persisted;
+    }
+
+    /**
+     * 保存 Flink 画像驱动的推荐并推送。重复题目由 dedup_key 唯一键兜底。
+     */
+    @Transactional
+    public List<UserRecommendation> saveAndPushRealtime(Long userId, KnowledgePoint point,
+                                                         RealtimeProfileView profile,
+                                                         Long lastMessageId,
+                                                         List<UserRecommendation> generated) {
+        if (generated == null || generated.isEmpty()) {
+            return List.of();
+        }
+        List<UserRecommendation> persisted = new ArrayList<>();
+        for (UserRecommendation rec : generated) {
+            try {
+                recommendationMapper.insert(rec);
+                persisted.add(rec);
+            } catch (DataIntegrityViolationException e) {
+                log.debug("实时推荐已存在 userId={} dedupKey={}", userId, rec.getDedupKey());
+            }
+        }
+        if (persisted.isEmpty()) {
+            return List.of();
+        }
+
+        String eventId = UUID.randomUUID().toString().replace("-", "");
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("eventId", eventId);
+        payload.put("scene", "REALTIME_PROFILE");
+        payload.put("contextType", persisted.get(0).getContextType());
+        payload.put("contextId", persisted.get(0).getContextId());
+        payload.put("knowledgePointId", point.getId());
+        payload.put("reason", persisted.get(0).getReason());
+        payload.put("items", persisted.stream().map(this::toVO).toList());
+        Map<String, Object> profilePayload = new LinkedHashMap<>();
+        profilePayload.put("masteryScore", profile.masteryScore());
+        profilePayload.put("confusionScore", profile.confusionScore());
+        profilePayload.put("questionCount5m", profile.questionCount5m());
+        profilePayload.put("wrongCount30m", profile.wrongCount30m());
+        profilePayload.put("correctRate7d", profile.correctRate7d());
+        profilePayload.put("profileVersion", profile.profileVersion());
+        profilePayload.put("lastActiveAt", StudyTimeUtils.toOffset(profile.lastActiveAt()));
+        payload.put("profile", profilePayload);
+        if (lastMessageId != null) {
+            payload.put("lastMessageId", lastMessageId);
+        }
+
+        afterCommit(() -> {
+            try {
+                delivery.pushToUser(userId, new RealtimeOutboundMessage(
+                        RealtimeProtocol.TYPE_RECOMMENDATION_UPDATED,
+                        "push-realtime-rec-" + eventId,
+                        null, null, StudyTimeUtils.nowOffset().toString(), payload));
+            } catch (Exception e) {
+                log.warn("实时画像推荐推送失败 userId={} kpId={} err={}",
+                        userId, point.getId(), e.getMessage());
+            }
+        });
         return persisted;
     }
 

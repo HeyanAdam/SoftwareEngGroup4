@@ -1,12 +1,17 @@
 package com.group4.kaoyan.modules.learning.listener;
 
 import com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent;
+import com.group4.kaoyan.modules.learning.service.KnowledgePointResolver;
+import com.group4.kaoyan.modules.learning.service.LearningEventService;
 import com.group4.kaoyan.modules.recommendation.service.RecommendationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.*;
@@ -16,12 +21,21 @@ import static org.mockito.Mockito.*;
 class ChatAnswerCompletedListenerTest {
 
     private RecommendationService recommendationService;
+    private LearningEventService learningEventService;
+    private KnowledgePointResolver knowledgePointResolver;
     private ChatAnswerCompletedListener listener;
 
     @BeforeEach
     void setUp() {
         recommendationService = mock(RecommendationService.class);
-        listener = new ChatAnswerCompletedListener(recommendationService);
+        learningEventService = mock(LearningEventService.class);
+        knowledgePointResolver = mock(KnowledgePointResolver.class);
+        LocalDateTime now = LocalDateTime.of(2026, 12, 3, 10, 0);
+        listener = new ChatAnswerCompletedListener(
+                recommendationService,
+                learningEventService,
+                knowledgePointResolver,
+                Clock.fixed(now.toInstant(ZoneOffset.ofHours(8)), ZoneOffset.ofHours(8)));
     }
 
     @Test
