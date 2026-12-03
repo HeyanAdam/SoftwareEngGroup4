@@ -81,4 +81,9 @@ onUnmounted(() => {
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
+
+/* 高频操作点击区补到 44px */
+.refresh-bar :deep(.el-button) {
+  min-height: 44px;
+}
 </style>

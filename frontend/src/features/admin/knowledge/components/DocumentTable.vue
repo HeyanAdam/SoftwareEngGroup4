@@ -1,6 +1,8 @@
 <script setup lang="ts">
 /** 文档表格（成员 C 文档 §8.3 ~ §8.5）：长文件名不撑破、知识点标签可换行、批量选择需权限 */
 import { ref } from 'vue'
+import AppEmptyState from '../../../../shared/components/AppEmptyState.vue'
+import AppStatusTag from '../../../../shared/components/AppStatusTag.vue'
 import DocumentStatusTag from './DocumentStatusTag.vue'
 import { DOC_TYPE_LABEL, formatFileSize, formatTime } from '../lib/status'
 import type { KnowledgeDocument } from '../types'
@@ -86,15 +88,9 @@ function handleSingleRemove(doc: KnowledgeDocument): void {
       <el-table-column label="知识点" min-width="150">
         <template #default="{ row }">
           <div v-if="row.knowledgePoints.length" class="doc-table__points">
-            <el-tag
-              v-for="point in row.knowledgePoints"
-              :key="point.id"
-              size="small"
-              type="info"
-              disable-transitions
-            >
+            <AppStatusTag v-for="point in row.knowledgePoints" :key="point.id" type="info">
               {{ point.name }}
-            </el-tag>
+            </AppStatusTag>
           </div>
           <span v-else class="doc-table__muted">未绑定</span>
         </template>
@@ -142,10 +138,15 @@ function handleSingleRemove(doc: KnowledgeDocument): void {
         </template>
       </el-table-column>
       <template #empty>
-        <div class="doc-table__empty">
-          <p class="doc-table__empty-text">当前知识库还没有文档</p>
-          <slot name="empty-action" />
-        </div>
+        <AppEmptyState
+          compact
+          title="当前知识库还没有文档"
+          description="上传资料后，这里会显示解析与发布进度"
+        >
+          <template v-if="$slots['empty-action']" #actions>
+            <slot name="empty-action" />
+          </template>
+        </AppEmptyState>
       </template>
     </el-table>
 
@@ -170,17 +171,17 @@ function handleSingleRemove(doc: KnowledgeDocument): void {
 .doc-table__batch {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
+  gap: var(--app-space-2);
+  margin-bottom: var(--app-space-2);
 }
 
 .doc-table__batch-tip {
-  font-size: 12px;
-  color: #6d7d76;
+  font-size: var(--app-font-size-xs);
+  color: var(--app-color-text-secondary);
 }
 
 .doc-table__alert {
-  margin-bottom: 10px;
+  margin-bottom: var(--app-space-2);
 }
 
 .doc-table__table {
@@ -198,7 +199,7 @@ function handleSingleRemove(doc: KnowledgeDocument): void {
 .doc-table__points {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--app-space-1);
   width: 100%;
 }
 
@@ -207,37 +208,26 @@ function handleSingleRemove(doc: KnowledgeDocument): void {
 }
 
 .doc-table__muted {
-  color: #b07c72;
-  font-size: 12px;
+  color: var(--app-color-text-muted);
+  font-size: var(--app-font-size-xs);
 }
 
 .doc-table__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
-}
-
-.doc-table__empty {
-  padding: 12px 0;
-  text-align: center;
-}
-
-.doc-table__empty-text {
-  margin: 0 0 8px;
-  font-size: 13px;
-  color: #8a9a93;
+  gap: var(--app-space-1);
 }
 
 .doc-table__pager {
   display: flex;
   justify-content: flex-end;
-  margin-top: 14px;
+  margin-top: var(--app-space-3);
   overflow-x: auto;
 }
 
 .doc-table__hint {
-  margin: 8px 0 0;
-  font-size: 12px;
-  color: #a5b1ab;
+  margin: var(--app-space-2) 0 0;
+  font-size: var(--app-font-size-xs);
+  color: var(--app-color-text-muted);
 }
 </style>

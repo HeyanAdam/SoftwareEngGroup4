@@ -32,9 +32,22 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  color: '#409eff',
+  color: '',
   height: 280,
 })
+
+/** 图表颜色取自全局 token */
+function cssVar(name: string, fallback: string): string {
+  if (typeof document === 'undefined') return fallback
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+  return value || fallback
+}
+
+const palette = {
+  primary: cssVar('--app-color-primary', '#2f7659'),
+  text: cssVar('--app-color-text-secondary', '#64736c'),
+  border: cssVar('--app-color-border', '#dfe8e2'),
+}
 
 const containerRef = ref<HTMLDivElement | null>(null)
 let chart: ReturnType<typeof echarts.init> | null = null
@@ -43,6 +56,7 @@ let observer: ResizeObserver | null = null
 const isEmpty = computed(() => props.values.length === 0)
 
 function buildOption(): EChartsOption {
+  const seriesColor = props.color || palette.primary
   return {
     grid: { left: 48, right: 20, top: 24, bottom: 28 },
     tooltip: {
@@ -58,13 +72,13 @@ function buildOption(): EChartsOption {
       type: 'category',
       boundaryGap: false,
       data: props.dates,
-      axisLabel: { color: '#606266', fontSize: 12 },
+      axisLabel: { color: palette.text, fontSize: 12 },
     },
     yAxis: {
       type: 'value',
       min: 0,
-      axisLabel: { color: '#606266', fontSize: 12 },
-      splitLine: { lineStyle: { color: '#ebeef5' } },
+      axisLabel: { color: palette.text, fontSize: 12 },
+      splitLine: { lineStyle: { color: palette.border } },
     },
     series: [
       {
@@ -73,9 +87,9 @@ function buildOption(): EChartsOption {
         smooth: true,
         showSymbol: props.values.length <= 14,
         data: props.values,
-        itemStyle: { color: props.color },
-        lineStyle: { width: 2, color: props.color },
-        areaStyle: { opacity: 0.08, color: props.color },
+        itemStyle: { color: seriesColor },
+        lineStyle: { width: 2, color: seriesColor },
+        areaStyle: { opacity: 0.08, color: seriesColor },
       },
     ],
   }
@@ -113,17 +127,17 @@ onUnmounted(() => {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 8px;
+  margin-bottom: var(--app-space-2);
 }
 
 .chart-card__title {
-  font-size: 15px;
+  font-size: var(--app-font-size-md);
   font-weight: 600;
 }
 
 .chart-card__unit {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
+  font-size: var(--app-font-size-xs);
+  color: var(--app-color-text-muted);
 }
 
 .chart-card__body {
@@ -142,8 +156,8 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-  background: var(--el-bg-color);
+  font-size: var(--app-font-size-sm);
+  color: var(--app-color-text-muted);
+  background: var(--app-color-surface);
 }
 </style>

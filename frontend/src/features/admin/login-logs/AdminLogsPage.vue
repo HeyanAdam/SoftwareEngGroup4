@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import AdminPageHeader from '../layout/components/AdminPageHeader.vue'
+import AppPageHeader from '../../../shared/components/AppPageHeader.vue'
+import AppSearchInput from '../../../shared/components/AppSearchInput.vue'
+import AppStatusTag from '../../../shared/components/AppStatusTag.vue'
+import AppEmptyState from '../../../shared/components/AppEmptyState.vue'
 import { listAuditLogs, listLoginLogs } from '../api/admin.api'
 import type { AdminAuditLog, AdminLoginLog } from '../api/admin.types'
 import { ApiError } from '../../../shared/api/request'
@@ -153,27 +156,25 @@ onMounted(() => {
 
 <template>
   <div class="admin-logs">
-    <AdminPageHeader
+    <AppPageHeader
       title="日志审计"
       description="登录日志与操作审计集中查询；运行日志由后端按模块写入日志文件，不在本页展示。"
     >
       <template #actions>
         <el-button :loading="activeLoading" @click="refreshActiveTab">刷新</el-button>
       </template>
-    </AdminPageHeader>
+    </AppPageHeader>
 
     <el-tabs v-model="activeTab" class="admin-logs__tabs">
       <!-- ==================== 登录日志 ==================== -->
       <el-tab-pane label="登录日志" :name="TAB_LOGIN">
         <div class="admin-logs__filters">
-          <el-input
+          <AppSearchInput
             v-model="account"
             class="admin-logs__account"
             :maxlength="ACCOUNT_MAX"
             placeholder="账号（留空查询全部）"
-            clearable
-            @keyup.enter="loadLogs"
-            @clear="loadLogs"
+            @search="loadLogs"
           />
           <el-select v-model="limit" class="admin-logs__limit" placeholder="条数">
             <el-option
@@ -221,13 +222,9 @@ onMounted(() => {
           </el-table-column>
           <el-table-column label="结果" width="92" align="center">
             <template #default="{ row }">
-              <el-tag
-                size="small"
-                :type="isLoginSuccess(row.success) ? 'success' : 'danger'"
-                disable-transitions
-              >
+              <AppStatusTag :type="isLoginSuccess(row.success) ? 'success' : 'danger'">
                 {{ isLoginSuccess(row.success) ? '成功' : '失败' }}
-              </el-tag>
+              </AppStatusTag>
             </template>
           </el-table-column>
           <el-table-column label="失败原因" min-width="170" show-overflow-tooltip>
@@ -238,9 +235,10 @@ onMounted(() => {
             </template>
           </el-table-column>
           <template #empty>
-            <el-empty
-              :description="queriedAccount ? '该账号暂无登录记录' : '暂无登录日志'"
-              :image-size="80"
+            <AppEmptyState
+              compact
+              :title="queriedAccount ? '该账号暂无登录记录' : '暂无登录日志'"
+              description="调整账号或条数后重新查询"
             />
           </template>
         </el-table>
@@ -254,23 +252,19 @@ onMounted(() => {
       <!-- ==================== 操作审计 ==================== -->
       <el-tab-pane label="操作审计" :name="TAB_AUDIT">
         <div class="admin-logs__filters">
-          <el-input
+          <AppSearchInput
             v-model="auditModule"
             class="admin-logs__module"
             :maxlength="ACCOUNT_MAX"
             placeholder="模块（如 admin，留空查询全部）"
-            clearable
-            @keyup.enter="handleAuditSearch"
-            @clear="handleAuditSearch"
+            @search="handleAuditSearch"
           />
-          <el-input
+          <AppSearchInput
             v-model="auditAction"
             class="admin-logs__action"
             :maxlength="ACCOUNT_MAX"
             placeholder="动作（如 ASSIGN_PERMISSIONS）"
-            clearable
-            @keyup.enter="handleAuditSearch"
-            @clear="handleAuditSearch"
+            @search="handleAuditSearch"
           />
           <el-button type="primary" :loading="auditLoading" @click="handleAuditSearch">
             查询
@@ -294,9 +288,7 @@ onMounted(() => {
           </el-table-column>
           <el-table-column label="模块" width="130">
             <template #default="{ row }">
-              <el-tag size="small" type="info" disable-transitions>
-                {{ row.module || '—' }}
-              </el-tag>
+              <AppStatusTag type="info">{{ row.module || '—' }}</AppStatusTag>
             </template>
           </el-table-column>
           <el-table-column label="动作" min-width="180" show-overflow-tooltip>
@@ -329,9 +321,10 @@ onMounted(() => {
             </template>
           </el-table-column>
           <template #empty>
-            <el-empty
-              :description="auditLoaded ? '暂无符合条件的审计记录' : '暂无操作审计记录'"
-              :image-size="80"
+            <AppEmptyState
+              compact
+              :title="auditLoaded ? '暂无符合条件的审计记录' : '暂无操作审计记录'"
+              description="可调整模块或动作后重新查询"
             />
           </template>
         </el-table>
@@ -359,14 +352,14 @@ onMounted(() => {
 
 <style scoped>
 .admin-logs__tabs {
-  margin-top: 4px;
+  margin-top: var(--app-space-1);
 }
 
 .admin-logs__filters {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: var(--app-space-2);
+  margin-bottom: var(--app-space-3);
   flex-wrap: wrap;
 }
 
@@ -388,42 +381,42 @@ onMounted(() => {
 
 .admin-logs__summary {
   margin-left: auto;
-  font-size: 12px;
-  color: #8a9a93;
+  font-size: var(--app-font-size-xs);
+  color: var(--app-color-text-muted);
 }
 
 .admin-logs__table {
   width: 100%;
-  background: #fff;
+  background: var(--app-color-surface);
 }
 
 .admin-logs__time,
 .admin-logs__account-cell,
 .admin-logs__mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
 }
 
 .admin-logs__payload {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-  color: #6b7a73;
+  font-size: var(--app-font-size-xs);
+  color: var(--app-color-text-secondary);
 }
 
 .admin-logs__reason {
-  color: #b07c72;
+  color: var(--app-color-danger);
 }
 
 .admin-logs__pager {
   display: flex;
   justify-content: flex-end;
-  margin-top: 14px;
+  margin-top: var(--app-space-3);
 }
 
 .admin-logs__foot {
-  margin: 12px 0 0;
-  font-size: 12px;
-  color: #93a09a;
+  margin: var(--app-space-3) 0 0;
+  font-size: var(--app-font-size-xs);
+  color: var(--app-color-text-muted);
 }
 
 @media (max-width: 1024px) {

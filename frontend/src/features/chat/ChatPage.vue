@@ -14,16 +14,12 @@
     </aside>
 
     <section class="chat-page__main">
-      <header class="chat-page__head">
-        <div class="chat-page__title-wrap">
-          <h2 class="chat-page__title">AI 答疑</h2>
-          <p class="chat-page__sub">当前会话：{{ activeTitle }}</p>
-        </div>
-        <div class="chat-page__status">
-          <el-tag v-if="chat.dataMode === 'mock'" size="small" type="warning" effect="plain">
+      <AppPageHeader title="AI 答疑" :description="`当前会话：${activeTitle}`">
+        <template #actions>
+          <AppStatusTag v-if="chat.dataMode === 'mock'" type="warning" effect="plain">
             演示数据（C-1）
-          </el-tag>
-          <el-tag :type="statusTag.type" size="small">{{ statusTag.text }}</el-tag>
+          </AppStatusTag>
+          <AppStatusTag :type="statusTag.type">{{ statusTag.text }}</AppStatusTag>
           <!-- 窄屏：推荐栏收进抽屉，用这个按钮打开（>=900 显示右栏，<900 用抽屉） -->
           <el-button
             v-if="!isWide && canRecommendation"
@@ -36,8 +32,8 @@
           >
             AI 建议
           </el-button>
-        </div>
-      </header>
+        </template>
+      </AppPageHeader>
 
       <el-alert
         v-if="chat.errorMessage"
@@ -49,10 +45,10 @@
       />
 
       <div ref="scrollRef" v-loading="chat.loadingMessages" class="chat-page__messages">
-        <el-empty
+        <AppEmptyState
           v-if="!chat.messages.length && !chat.loadingMessages"
+          title="开始提问"
           :description="emptyText"
-          :image-size="80"
         />
         <ChatMessageItem
           v-for="message in chat.messages"
@@ -98,6 +94,9 @@ import { getChatPort, setChatPort, useChatStore } from '../../app/stores/chat'
 import { TOKEN_STORAGE_KEY } from '../../shared/api/request'
 import { usePermission } from '../../shared/utils/permission'
 import { PERMISSIONS } from '../../shared/constants/permissions'
+import AppPageHeader from '../../shared/components/AppPageHeader.vue'
+import AppStatusTag from '../../shared/components/AppStatusTag.vue'
+import AppEmptyState from '../../shared/components/AppEmptyState.vue'
 import ChatComposer from './components/ChatComposer.vue'
 import ChatConversationList from './components/ChatConversationList.vue'
 import ChatMessageItem from './components/ChatMessageItem.vue'
@@ -320,7 +319,7 @@ function handleSend(): void {
 <style scoped>
 .chat-page {
   display: flex;
-  gap: 16px;
+  gap: var(--app-space-4);
   height: calc(100vh - 100px);
   min-height: 460px;
 }
@@ -336,37 +335,13 @@ function handleSend(): void {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--app-space-3);
   min-height: 0;
 }
 
-.chat-page__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.chat-page__title {
-  margin: 0;
-  font-size: 18px;
-}
-
-.chat-page__sub {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chat-page__status {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 8px;
+/* 纵向间距由父容器统一承担 */
+.chat-page__main :deep(.app-page-header) {
+  margin-bottom: 0;
 }
 
 /* 右栏实时推荐：和消息区等高、独立滚动，避免长建议把输入框顶下去 */
@@ -375,14 +350,18 @@ function handleSend(): void {
   width: 320px;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 16px;
-  background: linear-gradient(180deg, #fbfdff 0%, #ffffff 60%);
+  padding: var(--app-space-3);
+  border: var(--app-border-width) solid var(--app-color-border);
+  border-radius: var(--app-radius-lg);
+  background: linear-gradient(
+    180deg,
+    var(--app-color-surface-soft) 0%,
+    var(--app-color-surface) 60%
+  );
 }
 
 .chat-page__coach-drawer :deep(.el-drawer__body) {
-  padding: 12px;
+  padding: var(--app-space-3);
 }
 
 .chat-page__coach-btn {
@@ -393,10 +372,10 @@ function handleSend(): void {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
-  background: var(--el-bg-color);
+  padding: var(--app-space-3);
+  border: var(--app-border-width) solid var(--app-color-border);
+  border-radius: var(--app-radius-sm);
+  background: var(--app-color-surface);
 }
 
 /* 900～1180：右栏收窄到 280，主区仍保持可读 */
@@ -404,7 +383,7 @@ function handleSend(): void {
   .chat-page__coach {
     flex-basis: 280px;
     width: 280px;
-    padding: 10px;
+    padding: var(--app-space-2);
   }
 }
 

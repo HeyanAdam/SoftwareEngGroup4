@@ -433,11 +433,11 @@ async function handleImport(): Promise<void> {
 .kp-tree__code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
-  color: #8a9a93;
+  color: var(--app-color-text-muted);
 }
 
 .kp-tree__aliases {
-  color: #a5b1ab;
+  color: var(--app-color-text-muted);
 }
 
 .kp-tree__actions {
@@ -456,7 +456,7 @@ async function handleImport(): Promise<void> {
   margin: 0 0 8px;
   font-size: 12px;
   line-height: 1.7;
-  color: #6d7d76;
+  color: var(--app-color-text-secondary);
 }
 
 .kp-tree__import-result {
@@ -468,6 +468,6 @@ async function handleImport(): Promise<void> {
 .kp-tree__import-result ul {
   margin: 6px 0 0;
   padding-left: 18px;
-  color: #b07c72;
+  color: var(--app-color-danger);
 }
 </style>
