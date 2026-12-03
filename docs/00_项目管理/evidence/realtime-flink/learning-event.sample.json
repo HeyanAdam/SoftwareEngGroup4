@@ -1,0 +1,16 @@
+{
+  "eventId": "evt-20261203-demo-001",
+  "userId": 7,
+  "sessionId": "session-demo-001",
+  "eventType": "CHAT_QUESTION_ASKED",
+  "occurredAt": "2026-12-03T10:30:00+08:00",
+  "subjectCode": "MATH1",
+  "knowledgePointId": 18,
+  "messageId": 200,
+  "resourceType": "MESSAGE",
+  "resourceId": 200,
+  "durationMs": 0,
+  "metadata": {
+    "intent": "CONDITION_CONFUSED"
+  }
+}
