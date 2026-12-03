@@ -36,6 +36,15 @@ public class RabbitTopologyConfig {
     /** 重试队列消息 TTL：30 秒 */
     public static final int CHAT_RETRY_TTL_MILLIS = 30_000;
 
+    // 全文搜索索引同步队列（A）：失败走延迟重试/死信
+    public static final String SEARCH_INDEX_QUEUE = "kaoyan.search.index.queue";
+    public static final String SEARCH_INDEX_ROUTING_KEY = "search.index.task";
+    public static final String SEARCH_RETRY_QUEUE = "kaoyan.search.index.retry.queue";
+    public static final String SEARCH_RETRY_ROUTING_KEY = "search.index.retry";
+    public static final String SEARCH_DLQ = "kaoyan.search.index.dlq";
+    public static final String SEARCH_DLQ_ROUTING_KEY = "search.index.dead";
+    public static final int SEARCH_RETRY_TTL_MILLIS = 30_000;
+
     // 死信
     public static final String DLX_EXCHANGE = "kaoyan.dlx";
     public static final String DLQ_QUEUE = "kaoyan.doc.parse.dlq";
@@ -134,5 +143,45 @@ public class RabbitTopologyConfig {
     @Bean
     public Binding chatAnswerDeadLetterBinding(Queue chatAnswerDeadLetterQueue, DirectExchange kaoyanDlxExchange) {
         return BindingBuilder.bind(chatAnswerDeadLetterQueue).to(kaoyanDlxExchange).with(CHAT_DLQ_ROUTING_KEY);
+    }
+
+    // ---------- 搜索索引同步 ----------
+
+    @Bean
+    public Queue searchIndexQueue() {
+        return QueueBuilder.durable(SEARCH_INDEX_QUEUE)
+                .withArgument("x-dead-letter-exchange", DLX_EXCHANGE)
+                .withArgument("x-dead-letter-routing-key", SEARCH_DLQ_ROUTING_KEY)
+                .build();
+    }
+
+    @Bean
+    public Queue searchIndexDeadLetterQueue() {
+        return new Queue(SEARCH_DLQ);
+    }
+
+    /** 失败 → 在此停留 30 秒 → 回到 kaoyan.direct/search.index.task。 */
+    @Bean
+    public Queue searchIndexRetryQueue() {
+        return QueueBuilder.durable(SEARCH_RETRY_QUEUE)
+                .withArgument("x-message-ttl", SEARCH_RETRY_TTL_MILLIS)
+                .withArgument("x-dead-letter-exchange", EXCHANGE)
+                .withArgument("x-dead-letter-routing-key", SEARCH_INDEX_ROUTING_KEY)
+                .build();
+    }
+
+    @Bean
+    public Binding searchIndexBinding(Queue searchIndexQueue, DirectExchange kaoyanExchange) {
+        return BindingBuilder.bind(searchIndexQueue).to(kaoyanExchange).with(SEARCH_INDEX_ROUTING_KEY);
+    }
+
+    @Bean
+    public Binding searchIndexRetryBinding(Queue searchIndexRetryQueue, DirectExchange kaoyanDlxExchange) {
+        return BindingBuilder.bind(searchIndexRetryQueue).to(kaoyanDlxExchange).with(SEARCH_RETRY_ROUTING_KEY);
+    }
+
+    @Bean
+    public Binding searchIndexDeadLetterBinding(Queue searchIndexDeadLetterQueue, DirectExchange kaoyanDlxExchange) {
+        return BindingBuilder.bind(searchIndexDeadLetterQueue).to(kaoyanDlxExchange).with(SEARCH_DLQ_ROUTING_KEY);
     }
 }

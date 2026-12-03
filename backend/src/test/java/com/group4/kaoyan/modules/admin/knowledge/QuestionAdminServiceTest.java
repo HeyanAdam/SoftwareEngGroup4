@@ -7,8 +7,9 @@ import com.group4.kaoyan.modules.knowledge.entity.Question;
 import com.group4.kaoyan.modules.knowledge.entity.QuestionKnowledgePoint;
 import com.group4.kaoyan.modules.knowledge.entity.KnowledgePoint;
 import com.group4.kaoyan.modules.knowledge.mapper.KnowledgePointMapper;
-import com.group4.kaoyan.modules.knowledge.mapper.QuestionKnowledgePointMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.QuestionMapper;
+import com.group4.kaoyan.modules.knowledge.mapper.QuestionKnowledgePointMapper;
+import com.group4.kaoyan.modules.search.sync.SearchIndexSyncProducer;
 import com.group4.kaoyan.testsupport.MybatisPlusLambdaSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -44,7 +45,7 @@ class QuestionAdminServiceTest {
         questionKpMapper = mock(QuestionKnowledgePointMapper.class);
         knowledgePointMapper = mock(KnowledgePointMapper.class);
         service = new QuestionAdminService(questionMapper, questionKpMapper,
-                knowledgePointMapper, new ObjectMapper());
+                knowledgePointMapper, new ObjectMapper(), mock(SearchIndexSyncProducer.class));
     }
 
     private Question question(Long id, String review, String publish) {

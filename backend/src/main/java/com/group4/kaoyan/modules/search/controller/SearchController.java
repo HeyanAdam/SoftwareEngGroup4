@@ -1,0 +1,36 @@
+package com.group4.kaoyan.modules.search.controller;
+
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.stp.StpUtil;
+import com.group4.kaoyan.common.R;
+import com.group4.kaoyan.modules.search.dto.SearchResponse;
+import com.group4.kaoyan.modules.search.service.SearchService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/** 学生全文搜索（契约：GET /api/v1/search）。 */
+@RestController
+@RequestMapping("/api/v1/search")
+@RequiredArgsConstructor
+public class SearchController {
+
+    private final SearchService searchService;
+
+    @SaCheckPermission("search:read")
+    @GetMapping
+    public R<SearchResponse> search(
+            @RequestParam String q,
+            @RequestParam(defaultValue = "ALL") String type,
+            @RequestParam(defaultValue = "ALL") String subjectCode,
+            @RequestParam(required = false) Long knowledgePointId,
+            @RequestParam(defaultValue = "relevance") String sort,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(required = false) Integer size) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        return R.ok(searchService.search(userId, q, type, subjectCode, knowledgePointId,
+                sort, cursor, size));
+    }
+}
