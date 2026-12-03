@@ -19,6 +19,7 @@ import com.group4.kaoyan.modules.knowledge.mapper.DocumentMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.KbMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.KnowledgePointMapper;
 import com.group4.kaoyan.modules.knowledge.service.KnowledgeService;
+import com.group4.kaoyan.modules.search.sync.SearchIndexSyncProducer;
 import com.group4.kaoyan.platform.ai.embedding.EmbeddingClient;
 import com.group4.kaoyan.platform.ai.vectorstore.VectorStore;
 import lombok.RequiredArgsConstructor;
@@ -57,6 +58,7 @@ public class DocumentAdminService {
     private final VectorStore vectorStore;
     private final EmbeddingClient embeddingClient;
     private final AiProperties props;
+    private final SearchIndexSyncProducer searchIndexSyncProducer;
 
     // ---------- DTO ----------
 
@@ -146,6 +148,8 @@ public class DocumentAdminService {
                     docId, doc.getSubject(), finalSubject);
             reparseAfterCommit(docId);
         }
+        // 元数据变化（标题/科目/来源）会改变搜索结果，写 outbox 让消费者按当前发布状态重写索引
+        searchIndexSyncProducer.materialUpsert(docId);
         return get(docId);
     }
 
@@ -200,6 +204,7 @@ public class DocumentAdminService {
         if (KnowledgeConstants.DOC_READY.equals(doc.getStatus())) {
             reparseAfterCommit(docId);
         }
+        searchIndexSyncProducer.materialUpsert(docId);
         return get(docId);
     }
 
@@ -254,6 +259,7 @@ public class DocumentAdminService {
                 .set(KbDocument::getChunkCount, (int) chunkCount)
                 .set(KbDocument::getUpdateTime, LocalDateTime.now()));
         cleanupObsoleteChunks(docId, processingVersion);
+        searchIndexSyncProducer.materialUpsert(docId);
         log.info("文档已发布 docId={}，切片={}，知识点={}", docId, chunkCount, primaries);
         return get(docId);
     }
@@ -267,6 +273,7 @@ public class DocumentAdminService {
                 .eq(KbDocument::getId, docId)
                 .set(KbDocument::getPublishStatus, KnowledgeConstants.PUBLISH_ARCHIVED)
                 .set(KbDocument::getUpdateTime, LocalDateTime.now()));
+        searchIndexSyncProducer.materialDelete(docId);
         log.info("文档已撤回 docId={}", docId);
         return get(docId);
     }
@@ -338,6 +345,10 @@ public class DocumentAdminService {
                 .set(changesServingVersion, KbDocument::getPublishStatus,
                         KnowledgeConstants.PUBLISH_ARCHIVED)
                 .set(KbDocument::getUpdateTime, LocalDateTime.now()));
+        if (changesServingVersion) {
+            // 正在服务的切片被改后文档自动撤回，必须同步移出搜索索引
+            searchIndexSyncProducer.materialDelete(docId);
+        }
 
         KbDocumentChunk updated = chunkMapper.selectById(chunkId);
         // 切片内容或元数据变更后必须重建这条向量，否则 Milvus 里还是旧内容
