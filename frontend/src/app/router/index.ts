@@ -140,6 +140,11 @@ const routes: RouteRecordRaw[] = [
         meta: { permission: 'file:view' },
       },
       {
+        path: 'search',
+        name: 'Search',
+        component: () => import('../../features/search/SearchPage.vue'),
+      },
+      {
         path: 'chat',
         name: 'Chat',
         component: () => import('../../features/chat/ChatPage.vue'),
