@@ -29,8 +29,8 @@ export interface RecommendationQuestion {
 
 export interface ChatRecommendation {
   id: number
-  scene: 'CHAT'
-  contextType: 'MESSAGE'
+  scene: 'CHAT' | 'REALTIME_PROFILE'
+  contextType: 'MESSAGE' | 'KNOWLEDGE_POINT'
   contextId: number
   type: ChatRecommendationType
   title: string
@@ -102,10 +102,21 @@ export interface SubmitAttemptResult {
 
 export interface RecommendationUpdatedPayload {
   eventId: string
-  scene: 'CHAT'
-  contextType: 'MESSAGE'
+  scene: 'CHAT' | 'REALTIME_PROFILE'
+  contextType: 'MESSAGE' | 'KNOWLEDGE_POINT'
   contextId: number
+  knowledgePointId?: number
+  reason?: string
   items: ChatRecommendation[]
+  profile?: {
+    masteryScore: number
+    confusionScore: number
+    questionCount5m: number
+    wrongCount30m: number
+    correctRate7d: number
+    profileVersion: number
+    lastActiveAt: string
+  }
 }
 
 export interface StudyPlanUpdatedPayload {
