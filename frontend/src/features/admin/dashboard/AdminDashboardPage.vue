@@ -41,19 +41,16 @@
         title="登录趋势"
         :dates="trend.dates"
         :values="trend.logins"
-        color="#409eff"
       />
       <DashboardTrendChart
         title="文件上传趋势"
         :dates="trend.dates"
         :values="trend.uploads"
-        color="#67c23a"
       />
       <DashboardTrendChart
         title="聊天消息趋势"
         :dates="trend.dates"
         :values="trend.chatMessages"
-        color="#e6a23c"
       />
     </section>
 

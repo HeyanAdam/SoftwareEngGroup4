@@ -456,7 +456,7 @@ function pointNames(question: Question): string[] {
 .question-table__empty {
   padding: 14px 0;
   text-align: center;
-  color: #8a9a93;
+  color: var(--app-color-text-muted);
 }
 
 .question-table__empty-actions {

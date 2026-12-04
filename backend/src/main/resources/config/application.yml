@@ -94,6 +94,28 @@ spring:
       simple:
         acknowledge-mode: manual
 
+  # ========== Kafka 实时学习事件 / 画像更新 ==========
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      retries: 10
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+    consumer:
+      group-id: ${KAFKA_CONSUMER_GROUP:kaoyan-realtime-recommendation}
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      properties:
+        isolation.level: read_committed
+    listener:
+      ack-mode: record
+
 mybatis-plus:
   # MP 的 mybatis-plus.* 就是 MyBatis 的配置入口，不要再加 mybatis.* 前缀（两者只生效一个）
   mapper-locations: classpath*:mapper/**/*.xml
@@ -212,6 +234,20 @@ kaoyan:
     max-concurrent-generations-per-connection: ${REALTIME_MAX_CONCURRENT_PER_CONNECTION:1}
     max-field-length: ${REALTIME_MAX_FIELD_LENGTH:64}
     allowed-origins: ${REALTIME_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  realtime-recommendation:
+    enabled: ${REALTIME_RECOMMENDATION_ENABLED:true}
+    learning-topic: ${KAFKA_LEARNING_TOPIC:kaoyan.learning-events.v1}
+    profile-topic: ${KAFKA_PROFILE_TOPIC:kaoyan.profile-updated.v1}
+    consumer-group: ${KAFKA_CONSUMER_GROUP:kaoyan-realtime-recommendation}
+    throttle-seconds: ${RECOMMENDATION_THROTTLE_SECONDS:30}
+    max-items: ${RECOMMENDATION_MAX_ITEMS:3}
+    profile-key-prefix: ${PROFILE_REDIS_PREFIX:learning:profile:}
+    profile-ttl-seconds: ${PROFILE_REDIS_TTL_SECONDS:2592000}
+    outbox:
+      poll-delay-ms: ${STREAM_OUTBOX_POLL_MS:500}
+      batch-size: ${STREAM_OUTBOX_BATCH_SIZE:50}
+      send-timeout-seconds: ${STREAM_OUTBOX_SEND_TIMEOUT_SECONDS:5}
+      max-retries: ${STREAM_OUTBOX_MAX_RETRIES:20}
   mq:
     # false：文档解析回退为本地 @Async，不走 Outbox/MQ（离线开发兜底）
     doc-parse-enabled: ${MQ_DOC_PARSE_ENABLED:true}

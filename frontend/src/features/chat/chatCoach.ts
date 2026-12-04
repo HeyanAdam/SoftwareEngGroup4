@@ -34,6 +34,8 @@ import type {
   SubmitAttemptResult,
 } from './recommendation.types'
 import type { StudyTask } from '../studyplan/types'
+import { learningTracker } from '../learning-events/tracker'
+import type { ClientLearningEventType } from '../learning-events/event.types'
 
 export const COACH_POOL_LIMIT = 5
 export const COACH_MAX_VISIBLE = 3
@@ -87,7 +89,8 @@ export function acceptRecommendationEvent(
 ): ChatRecommendation[] | null {
   if (message.type !== 'recommendation.updated') return null
   const payload = (message as RecommendationUpdatedMessage).data
-  if (!payload || payload.scene !== 'CHAT' || payload.contextType !== 'MESSAGE') return null
+  if (!payload || (payload.scene !== 'CHAT' && payload.scene !== 'REALTIME_PROFILE')) return null
+  if (payload.contextType !== 'MESSAGE') return null
   if (!currentContextId || payload.contextId !== currentContextId) return null
   if (!Array.isArray(payload.items)) return null
   return payload.items
@@ -271,10 +274,11 @@ function trackCoachEvent(
     | 'RECOMMENDATION_DISMISSED'
     | 'RECOMMENDATION_ACCEPTED'
     | 'EXERCISE_STARTED',
-  recommendationId: number,
+  item: ChatRecommendation,
   extra: Record<string, unknown> = {},
 ): void {
   try {
+    const recommendationId = item.id
     const key = `kaoyan.coach.event.${type}.${recommendationId}`
     if (type === 'RECOMMENDATION_IMPRESSION') {
       if (impressionIds.has(recommendationId)) return
@@ -291,7 +295,21 @@ function trackCoachEvent(
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('kaoyan:coach-event', { detail: payload }))
     }
-    // 埋点只做分析，不落业务失败；后端尚无公开事件接口时不伪造请求
+    if (type !== 'EXERCISE_STARTED') {
+      learningTracker.track(type as ClientLearningEventType, {
+        subjectCode: item.subject === '数学一' ? 'MATH1' : item.subject,
+        knowledgePointId: item.knowledgePoint?.id ?? null,
+        resourceType: 'RECOMMENDATION',
+        resourceId: item.id,
+        metadata: {
+          recommendationId: item.id,
+          questionId: item.question?.id ?? null,
+          scene: item.scene,
+          contextId: item.contextId,
+          ...extra,
+        },
+      })
+    }
   } catch {
     // 隐私模式 / sessionStorage 不可用不影响主流程
   }
@@ -299,12 +317,12 @@ function trackCoachEvent(
 
 /** 推荐真正上屏后上报一次曝光（横幅已渲染时调用） */
 export function reportCoachImpressions(): void {
-  for (const item of coachVisibleItems.value) trackCoachEvent('RECOMMENDATION_IMPRESSION', item.id)
+  for (const item of coachVisibleItems.value) trackCoachEvent('RECOMMENDATION_IMPRESSION', item)
 }
 
 /** 上报点击（打开练习 / 采纳前） */
 export function reportCoachClick(item: ChatRecommendation): void {
-  trackCoachEvent('RECOMMENDATION_CLICKED', item.id)
+  trackCoachEvent('RECOMMENDATION_CLICKED', item)
 }
 
 function clearDismissTimers(): void {
@@ -409,7 +427,7 @@ export async function acceptCoachRecommendation(item: ChatRecommendation): Promi
   idempotencyKeys.set(item.id, key)
   coachAcceptingIds.value = [...coachAcceptingIds.value, item.id]
   setItemPhase(item.id, 'ACCEPTING')
-  trackCoachEvent('RECOMMENDATION_ACCEPTED', item.id, { targetDate })
+  trackCoachEvent('RECOMMENDATION_ACCEPTED', item, { targetDate })
 
   try {
     const result = await acceptChatRecommendation(item.id, targetDate, key)
@@ -457,7 +475,7 @@ export async function dismissCoachRecommendation(item: ChatRecommendation): Prom
   setItemPhase(item.id, 'DISMISSING')
   try {
     await dismissChatRecommendation(item.id)
-    trackCoachEvent('RECOMMENDATION_DISMISSED', item.id)
+    trackCoachEvent('RECOMMENDATION_DISMISSED', item)
     const itemId = item.id
     const timer = setTimeout(() => {
       coachItems.value = coachItems.value.filter((candidate) => candidate.id !== itemId)
@@ -479,7 +497,7 @@ export function openCoachPreview(item: ChatRecommendation): void {
   if (!item.question) return
   coachPreviewItem.value = item
   coachPreviewVisible.value = true
-  trackCoachEvent('RECOMMENDATION_CLICKED', item.id, { questionId: item.question.id, action: 'PREVIEW' })
+  trackCoachEvent('RECOMMENDATION_CLICKED', item, { questionId: item.question.id, action: 'PREVIEW' })
 }
 
 export function closeCoachPreview(): void {
@@ -494,7 +512,7 @@ export function openCoachPractice(item: ChatRecommendation): void {
   coachPracticeResult.value = null
   coachPracticeVisible.value = true
   setItemPhase(item.id, 'PRACTICING')
-  trackCoachEvent('EXERCISE_STARTED', item.id, { questionId: item.question.id })
+  trackCoachEvent('EXERCISE_STARTED', item, { questionId: item.question.id })
 }
 
 export function closeCoachPractice(): void {

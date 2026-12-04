@@ -1,7 +1,8 @@
 <template>
   <el-container class="layout">
     <el-aside width="220px">
-      <el-menu router>
+      <!-- 当前菜单按路由高亮：默认值随 route.path 变化，刷新后也能保持 -->
+      <el-menu router :default-active="activeMenu">
         <!-- 学习计划：没有 study-plan:* 权限时不渲染（v-if 响应式，权限变化后自动恢复） -->
         <el-menu-item
           v-if="hasAnyPermission(STUDY_PLAN_PERMISSIONS)"
@@ -12,6 +13,7 @@
         <el-menu-item index="/settings">学习设置</el-menu-item>
         <!-- 文件：需要 file:view；用 v-if 而不是 v-permission，避免权限恢复后菜单不回来 -->
         <el-menu-item v-if="hasPermission('file:view')" index="/files">文件</el-menu-item>
+        <el-menu-item index="/search">资料搜索</el-menu-item>
         <el-menu-item index="/chat">AI 答疑</el-menu-item>
         <!-- 管理后台入口：按权限码显隐，学生无 admin:user:list / admin:role:list 时不渲染 -->
         <el-menu-item v-if="hasAnyPermission(ADMIN_MENU_PERMISSIONS)" index="/admin/dashboard">
@@ -41,7 +43,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
 import { usePermission } from '../../shared/utils/permission'
@@ -60,6 +62,9 @@ import {
 } from '../../features/notification/realtime/notificationRealtime.mock'
 
 const router = useRouter()
+const route = useRoute()
+/** 侧边栏当前项：/search 等一级路由直接用 path 匹配菜单 index */
+const activeMenu = computed(() => route.path)
 const authStore = useAuthStore()
 const notificationStore = useNotificationStore()
 const { hasAnyPermission, hasPermission } = usePermission()

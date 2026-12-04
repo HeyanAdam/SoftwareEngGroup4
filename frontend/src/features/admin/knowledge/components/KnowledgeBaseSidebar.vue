@@ -123,12 +123,12 @@ function handleClear(): void {
 .kb-sidebar__state {
   padding: 8px 2px;
   font-size: 12px;
-  color: #8a9a93;
+  color: var(--app-color-text-muted);
 }
 
 .kb-sidebar__error {
   margin: 0 0 8px;
-  color: #b07c72;
+  color: var(--app-color-danger);
   line-height: 1.6;
   word-break: break-all;
 }
@@ -186,10 +186,10 @@ function handleClear(): void {
   gap: 8px;
   margin-top: 4px;
   font-size: 11px;
-  color: #8a9a93;
+  color: var(--app-color-text-muted);
 }
 
 .kb-sidebar__meta--sub {
-  color: #a5b1ab;
+  color: var(--app-color-text-muted);
 }
 </style>

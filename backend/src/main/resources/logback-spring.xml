@@ -317,4 +317,9 @@
         <appender-ref ref="ERROR_ASYNC"/>
     </root>
 
+    <logger name="recommendation" level="INFO" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="RECOMMENDATION_ASYNC"/>
+    </logger>
+
 </configuration>

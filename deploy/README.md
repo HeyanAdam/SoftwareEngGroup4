@@ -13,7 +13,7 @@ Copy-Item .env.example .env
 ## 启动
 
 ```powershell
-# 中间件：MySQL / Redis / RabbitMQ / Mailpit（MinIO / Milvus 默认未启用，见下文）
+# 中间件：MySQL / Redis / RabbitMQ / Kafka / Flink / Mailpit
 docker compose up -d
 docker compose ps
 
@@ -30,9 +30,30 @@ docker compose --profile app up -d --build
 | MinIO | API `http://localhost:9000`，控制台 `http://localhost:9001` |
 | Milvus | `localhost:19530`，健康检查 `http://localhost:9091/healthz` |
 | Mailpit | SMTP `localhost:1025`，页面 `http://localhost:8025` |
+| Kafka | `localhost:9092`，Topic `kaoyan.learning-events.v1` / `kaoyan.profile-updated.v1` |
+| Flink Web UI | `http://localhost:8081` |
 | 后端（`--profile app`） | `http://localhost:8080` |
 
 ## 说明
+
+- Kafka 使用 KRaft，容器间监听 `kafka:29092`，宿主机/后端监听
+  `localhost:9092`。Flink Checkpoint 与 Savepoint 分别保存在 `flink_checkpoints`、
+  `flink_savepoints` Docker Volume。
+- 实时推荐作业源码在 `stream-jobs/realtime-recommendation`，Spring Boot 不引入
+  Flink 运行时。首次启动后构建并提交：
+
+  ```powershell
+  Set-Location stream-jobs/realtime-recommendation
+  mvn clean package
+  docker cp target/realtime-recommendation.jar kaoyan-flink-jobmanager:/tmp/
+  docker exec kaoyan-flink-jobmanager flink run -d /tmp/realtime-recommendation.jar
+  ```
+
+  Flink 容器内默认连接 `kafka:29092`、`redis:6379`、`mysql:3306`；
+  从宿主机直接运行作业时可通过环境变量覆盖为 `localhost`。
+- 推荐开关默认开启：旧 `ChatAnswerCompletedListener` 只写学习事实，画像更新后
+  才由 Kafka 消费者生成新推荐。设置 `REALTIME_RECOMMENDATION_ENABLED=false`
+  可回退旧推荐链路。
 
 - `etcd` 是 Milvus 的元数据存储，不对外暴露端口，只在 compose 内网用。
 - Milvus 的向量数据落在 `minio` 的 bucket 里，卷是 `milvus_data`。

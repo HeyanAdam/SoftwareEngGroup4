@@ -1,0 +1,10 @@
+{
+  "eventId": "profile-5d7868b0-demo",
+  "userId": 7,
+  "subjectCode": "MATH1",
+  "knowledgePointId": 18,
+  "profileVersion": 12,
+  "updatedAt": "2026-12-03T10:31:00+08:00",
+  "lastMessageId": 200,
+  "recommendationTrigger": true
+}

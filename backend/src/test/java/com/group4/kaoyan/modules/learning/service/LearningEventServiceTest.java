@@ -2,6 +2,7 @@ package com.group4.kaoyan.modules.learning.service;
 
 import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.common.ErrorCode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.group4.kaoyan.modules.learning.constant.LearningEventType;
 import com.group4.kaoyan.modules.learning.constant.LearningSourceType;
 import com.group4.kaoyan.modules.learning.dto.LearningEventCommand;
@@ -28,13 +29,15 @@ class LearningEventServiceTest {
     private static final Long KP_ID = 5L;
 
     private LearningEventMapper mapper;
+    private LearningStreamEventPublisher publisher;
     private LearningEventService service;
 
     @BeforeEach
     void setUp() {
         mapper = mock(LearningEventMapper.class);
+        publisher = mock(LearningStreamEventPublisher.class);
         Clock clock = Clock.fixed(NOW.toInstant(ZoneOffset.ofHours(8)), ZoneOffset.ofHours(8));
-        service = new LearningEventService(mapper, clock);
+        service = new LearningEventService(mapper, publisher, new ObjectMapper(), clock);
     }
 
     @Test
@@ -70,6 +73,7 @@ class LearningEventServiceTest {
         assertEquals("k1", result.event().getIdempotencyKey());
         assertEquals(NOW, result.event().getOccurredAt());
         verify(mapper).insert(any(LearningEvent.class));
+        verify(publisher).publish(any(LearningEvent.class), any());
     }
 
     @Test

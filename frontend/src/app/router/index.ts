@@ -140,6 +140,12 @@ const routes: RouteRecordRaw[] = [
         meta: { permission: 'file:view' },
       },
       {
+        // 全文搜索（合作契约 §5.1）：无 q 为搜索首页，带 q 为结果页，同一路由切换
+        path: 'search',
+        name: 'Search',
+        component: () => import('../../features/search/SearchPage.vue'),
+      },
+      {
         path: 'chat',
         name: 'Chat',
         component: () => import('../../features/chat/ChatPage.vue'),
