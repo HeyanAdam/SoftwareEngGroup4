@@ -41,6 +41,17 @@
             {{ items.length }} 条
           </p>
 
+          <p v-if="spellSuggestion && !loading" class="search-page__spell">
+            您是不是要找：
+            <button
+              type="button"
+              class="search-page__spell-link"
+              @click="submitSearch(spellSuggestion)"
+            >
+              {{ spellSuggestion }}
+            </button>
+          </p>
+
           <AppEmptyState
             v-if="failure?.kind === 'forbidden'"
             title="没有搜索权限"
@@ -69,17 +80,6 @@
             </template>
 
             <div class="search-page__body">
-              <p v-if="spellSuggestion" class="search-page__spell">
-                您是不是要找：
-                <button
-                  type="button"
-                  class="search-page__spell-link"
-                  @click="submitSearch(spellSuggestion)"
-                >
-                  {{ spellSuggestion }}
-                </button>
-              </p>
-
               <SearchResultList
                 :items="items"
                 :page-index="pageIndex"
