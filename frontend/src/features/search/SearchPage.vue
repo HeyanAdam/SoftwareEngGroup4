@@ -58,7 +58,7 @@
             description="当前账号无权使用资料搜索，请联系管理员开通搜索权限。"
           >
             <template #actions>
-              <el-button @click="goForbidden">查看权限说明</el-button>
+              <el-button class="search-page__action" @click="goForbidden">查看权限说明</el-button>
             </template>
           </AppEmptyState>
 
@@ -74,9 +74,9 @@
             @retry="retry"
           >
             <template #empty-actions>
-              <el-button @click="clearFilters">清空筛选</el-button>
-              <el-button @click="submitSearch(keyword)">重新搜索</el-button>
-              <el-button type="primary" @click="askAiWithKeyword">问 AI</el-button>
+              <el-button class="search-page__action" @click="clearFilters">清空筛选</el-button>
+              <el-button class="search-page__action" @click="submitSearch(keyword)">重新搜索</el-button>
+              <el-button class="search-page__action" type="primary" @click="askAiWithKeyword">问 AI</el-button>
             </template>
 
             <div class="search-page__body">
@@ -538,8 +538,7 @@ if (hasSearched.value) {
 .search-page__summary {
   margin: 0;
   font-size: var(--app-font-size-sm);
-  color: var(--app-color-text-secondary);
-}
+  color: var(--app-color-text-secondary);}
 
 .search-page__body {
   display: flex;
@@ -585,5 +584,11 @@ if (hasSearched.value) {
     align-items: flex-start;
     gap: 0;
   }
+}
+
+/* 契约 §5.10：可点击区域不小于 44px */
+.search-page__action {
+  min-height: 44px;
+  padding: 0 var(--app-space-5);
 }
 </style>

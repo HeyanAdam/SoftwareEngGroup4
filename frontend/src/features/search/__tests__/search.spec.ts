@@ -424,4 +424,28 @@ describe('筛选与操作', () => {
     expect(box.emitted('selectSuggestion')?.[0]?.[0]).toEqual(suggestion)
     box.unmount()
   })
+
+  it('搜索框失焦后收起联想面板，Esc 也能收起', async () => {
+    const box = mount(SearchBox, {
+      props: { modelValue: '拉格朗日', suggestions: [{ text: '拉格朗日中值定理', kind: 'HOT_SEARCH' }] },
+      global: { plugins: [ElementPlus] },
+    })
+
+    await box.trigger('keydown', { key: 'ArrowDown' })
+    await flushPromises()
+    expect(box.find('#search-suggestion-list').exists()).toBe(true)
+
+    await box.find('input').trigger('blur')
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    await flushPromises()
+    expect(box.find('#search-suggestion-list').exists()).toBe(false)
+
+    await box.trigger('keydown', { key: 'ArrowDown' })
+    await flushPromises()
+    expect(box.find('#search-suggestion-list').exists()).toBe(true)
+    await box.trigger('keydown', { key: 'Escape' })
+    expect(box.find('#search-suggestion-list').exists()).toBe(false)
+
+    box.unmount()
+  })
 })

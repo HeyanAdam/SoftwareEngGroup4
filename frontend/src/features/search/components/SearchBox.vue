@@ -22,6 +22,7 @@
         @update:model-value="handleInput"
         @clear="handleClear"
         @focus="handleFocus"
+        @blur="handleBlur"
       />
       <el-button
         class="search-box__submit"
@@ -104,6 +105,15 @@ function handleInput(value: string): void {
 
 function handleFocus(): void {
   focused.value = true
+}
+
+/**
+ * 失焦后稍作延迟再收起联想面板：先给联想项的 mousedown/click 留出触发时间（契约 §5.2）。
+ */
+function handleBlur(): void {
+  window.setTimeout(() => {
+    closePanel()
+  }, 120)
 }
 
 function closePanel(): void {
