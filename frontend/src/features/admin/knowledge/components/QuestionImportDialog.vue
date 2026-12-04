@@ -101,7 +101,7 @@ function fillTemplate(): void {
   margin: 0 0 8px;
   font-size: 12px;
   line-height: 1.7;
-  color: #6d7d76;
+  color: var(--app-color-text-secondary);
 }
 
 .question-import__result {
@@ -113,6 +113,6 @@ function fillTemplate(): void {
 .question-import__result ul {
   margin: 6px 0 0;
   padding-left: 18px;
-  color: #b07c72;
+  color: var(--app-color-danger);
 }
 </style>

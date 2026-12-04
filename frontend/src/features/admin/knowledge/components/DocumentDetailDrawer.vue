@@ -446,13 +446,13 @@ async function handleReparse(): Promise<void> {
 .doc-detail__timeline-msg {
   margin-left: 8px;
   font-size: 12px;
-  color: #6d7d76;
+  color: var(--app-color-text-secondary);
 }
 
 .doc-detail__muted {
   margin: 0;
   font-size: 12px;
-  color: #a5b1ab;
+  color: var(--app-color-text-muted);
 }
 
 .doc-detail__fulltext {

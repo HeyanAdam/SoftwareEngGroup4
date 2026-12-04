@@ -362,7 +362,7 @@ function statusText(row: UploadRow): string {
 .upload-dialog__hint {
   margin-left: 10px;
   font-size: 12px;
-  color: #8a9a93;
+  color: var(--app-color-text-muted);
 }
 
 .upload-dialog__list {
@@ -399,14 +399,14 @@ function statusText(row: UploadRow): string {
 
 .upload-dialog__item-size {
   font-size: 12px;
-  color: #8a9a93;
+  color: var(--app-color-text-muted);
 }
 
 .upload-dialog__error {
   margin: 6px 0 0;
   font-size: 12px;
   line-height: 1.6;
-  color: #b07c72;
+  color: var(--app-color-danger);
   white-space: pre-wrap;
 }
 
@@ -420,13 +420,13 @@ function statusText(row: UploadRow): string {
 
 .upload-dialog__static {
   font-size: 13px;
-  color: #6d7d76;
+  color: var(--app-color-text-secondary);
 }
 
 .upload-dialog__tip {
   margin: 4px 0 0;
   font-size: 12px;
   line-height: 1.7;
-  color: #a5b1ab;
+  color: var(--app-color-text-muted);
 }
 </style>

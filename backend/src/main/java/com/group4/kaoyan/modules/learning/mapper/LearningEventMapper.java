@@ -16,10 +16,12 @@ public interface LearningEventMapper {
     LearningEvent selectByIdempotencyKey(@Param("key") String key);
 
     @Insert("INSERT INTO learning_event "
-            + "(user_id, event_type, source_type, source_id, message_id, knowledge_point_id, intent, "
-            + " confidence, value, idempotency_key, occurred_at, create_time) "
-            + "VALUES (#{userId}, #{eventType}, #{sourceType}, #{sourceId}, #{messageId}, #{knowledgePointId}, "
-            + " #{intent}, #{confidence}, #{value}, #{idempotencyKey}, #{occurredAt}, #{createTime})")
+            + "(user_id, event_type, source_type, source_id, session_id, message_id, resource_type, "
+            + " resource_id, knowledge_point_id, intent, confidence, value, metadata_json, "
+            + " idempotency_key, occurred_at, create_time) "
+            + "VALUES (#{userId}, #{eventType}, #{sourceType}, #{sourceId}, #{sessionId}, #{messageId}, "
+            + " #{resourceType}, #{resourceId}, #{knowledgePointId}, #{intent}, #{confidence}, #{value}, "
+            + " #{metadataJson}, #{idempotencyKey}, #{occurredAt}, #{createTime})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(LearningEvent event);
 

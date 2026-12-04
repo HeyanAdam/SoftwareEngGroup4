@@ -158,7 +158,7 @@ function scorePercent(score: number): number {
 .retrieval__tip {
   margin: 0;
   font-size: 12px;
-  color: #a5b1ab;
+  color: var(--app-color-text-muted);
 }
 
 .retrieval__alert {
@@ -176,13 +176,13 @@ function scorePercent(score: number): number {
 .retrieval__zero p {
   margin: 0;
   font-size: 13px;
-  color: #6d7d76;
+  color: var(--app-color-text-secondary);
 }
 
 .retrieval__zero-tip {
   margin-top: 6px !important;
   font-size: 12px !important;
-  color: #a5b1ab !important;
+  color: var(--app-color-text-muted) !important;
 }
 
 .retrieval__list {
@@ -220,13 +220,13 @@ function scorePercent(score: number): number {
 
 .retrieval__kp-id {
   font-size: 11px;
-  color: #8a9a93;
+  color: var(--app-color-text-muted);
 }
 
 .retrieval__doc {
   margin: 6px 0 0;
   font-size: 12px;
-  color: #6d7d76;
+  color: var(--app-color-text-secondary);
   word-break: break-all;
 }
 

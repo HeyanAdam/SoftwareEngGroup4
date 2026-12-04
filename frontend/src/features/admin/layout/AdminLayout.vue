@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAdminAuthStore } from '../../../app/stores/adminAuth'
@@ -14,6 +14,24 @@ const COLLAPSE_STORAGE_KEY = 'admin_sidebar_collapsed'
 const collapsed = ref(localStorage.getItem(COLLAPSE_STORAGE_KEY) === '1')
 watch(collapsed, (value) => {
   localStorage.setItem(COLLAPSE_STORAGE_KEY, value ? '1' : '0')
+})
+
+/** 1024 以下自动折叠侧栏，仅在跨断点时触发 */
+const NARROW_BREAKPOINT = 1024
+let wasNarrow = window.innerWidth < NARROW_BREAKPOINT
+function handleResize(): void {
+  const narrow = window.innerWidth < NARROW_BREAKPOINT
+  if (narrow === wasNarrow) return
+  wasNarrow = narrow
+  collapsed.value = narrow
+}
+
+onMounted(() => {
+  collapsed.value = wasNarrow
+  window.addEventListener('resize', handleResize)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize)
 })
 
 interface AdminMenuItem {
@@ -164,13 +182,14 @@ async function handleLogout(): Promise<void> {
   gap: 16px;
   height: 100%;
   padding: 0 16px;
+  min-width: 0;
 }
 
 .admin-layout__toggle {
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.24);
-  border-radius: 4px;
+  border-radius: 8px;
   background: transparent;
   color: rgba(255, 255, 255, 0.85);
   cursor: pointer;
@@ -212,6 +231,16 @@ async function handleLogout(): Promise<void> {
 .admin-layout__crumb {
   flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
+}
+
+/* 面包屑单行，空间不足时省略 */
+.admin-layout__crumb :deep(.el-breadcrumb) {
+  white-space: nowrap;
+}
+
+.admin-layout__crumb :deep(.el-breadcrumb__item) {
+  white-space: nowrap;
 }
 
 .admin-layout__crumb :deep(.el-breadcrumb__inner),
@@ -240,6 +269,8 @@ async function handleLogout(): Promise<void> {
 
 .admin-layout__user :deep(.el-button.is-link) {
   color: rgba(255, 255, 255, 0.78);
+  min-height: 44px;
+  padding: 0 8px;
 }
 
 .admin-layout__user :deep(.el-button.is-link.el-button--danger) {
@@ -295,6 +326,20 @@ async function handleLogout(): Promise<void> {
 
 .admin-layout__main {
   padding: 20px 16px 32px;
+}
+
+/* 640 以下顶栏只留必要项 */
+@media (max-width: 640px) {
+  .admin-layout__bar {
+    gap: 10px;
+    padding: 0 10px;
+  }
+
+  .admin-layout__brand-tag,
+  .admin-layout__crumb,
+  .admin-layout__user-name {
+    display: none;
+  }
 }
 </style>
 

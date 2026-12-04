@@ -1,0 +1,4 @@
+/* 全站样式入口：顺序固定为 token → 基础样式 → Element Plus 主题映射 */
+@import './tokens.css';
+@import './base.css';
+@import './element-overrides.css';

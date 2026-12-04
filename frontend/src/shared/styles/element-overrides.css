@@ -1,0 +1,101 @@
+/* Element Plus 主题映射：组件变量指向项目 token，不在此处新增颜色值 */
+:root {
+  --el-color-primary: var(--app-color-primary);
+  --el-color-primary-light-3: color-mix(in srgb, var(--app-color-primary) 70%, #fff);
+  --el-color-primary-light-5: color-mix(in srgb, var(--app-color-primary) 50%, #fff);
+  --el-color-primary-light-7: color-mix(in srgb, var(--app-color-primary) 30%, #fff);
+  --el-color-primary-light-8: color-mix(in srgb, var(--app-color-primary) 20%, #fff);
+  --el-color-primary-light-9: color-mix(in srgb, var(--app-color-primary) 10%, #fff);
+  --el-color-primary-dark-2: var(--app-color-primary-strong);
+
+  --el-color-info: var(--app-color-info);
+  --el-color-success: var(--app-color-success);
+  --el-color-warning: var(--app-color-warning);
+  --el-color-danger: var(--app-color-danger);
+  --el-color-error: var(--app-color-danger);
+
+  --el-text-color-primary: var(--app-color-text);
+  --el-text-color-regular: var(--app-color-text-secondary);
+  --el-text-color-secondary: var(--app-color-text-muted);
+  --el-text-color-placeholder: var(--app-color-text-muted);
+
+  --el-border-color: var(--app-color-border);
+  --el-border-color-light: var(--app-color-border);
+  --el-border-color-lighter: var(--app-color-border);
+  --el-fill-color-blank: var(--app-color-surface);
+  --el-bg-color: var(--app-color-surface);
+  --el-bg-color-page: var(--app-color-bg);
+
+  --el-border-radius-base: var(--app-radius-md);
+  --el-border-radius-small: var(--app-radius-sm);
+  --el-font-size-base: var(--app-font-size-sm);
+
+  --el-box-shadow-light: var(--app-shadow-card);
+  --el-box-shadow: var(--app-shadow-popover);
+  --el-box-shadow-dark: var(--app-shadow-popover);
+  --el-transition-duration: var(--app-motion-fast);
+}
+
+/* 内容卡片：细边框 + 无阴影，层级由间距和字号建立 */
+.el-card,
+.el-card.is-always-shadow,
+.el-card.is-hover-shadow:hover {
+  border: var(--app-border-width) solid var(--app-color-border);
+  border-radius: var(--app-radius-lg);
+  box-shadow: none;
+  transition: border-color var(--app-motion-fast) var(--app-ease-standard);
+}
+
+.el-card.is-hover-shadow:hover {
+  border-color: var(--el-color-primary-light-7);
+}
+
+/* 按钮：统一圆角与过渡时长 */
+.el-button {
+  border-radius: var(--app-radius-sm);
+  transition:
+    background-color var(--app-motion-fast) var(--app-ease-standard),
+    border-color var(--app-motion-fast) var(--app-ease-standard),
+    color var(--app-motion-fast) var(--app-ease-standard);
+}
+
+.el-button--primary {
+  --el-button-bg-color: var(--app-color-primary);
+  --el-button-border-color: var(--app-color-primary);
+  --el-button-hover-bg-color: var(--app-color-primary-strong);
+  --el-button-hover-border-color: var(--app-color-primary-strong);
+  --el-button-active-bg-color: var(--app-color-primary-strong);
+  --el-button-active-border-color: var(--app-color-primary-strong);
+}
+
+/* 表格：行高 44 至 52，筛选与表格间距由页面控制 */
+.el-table {
+  font-size: var(--app-font-size-sm);
+  --el-table-border-color: var(--app-color-border);
+  --el-table-header-bg-color: var(--app-color-surface-soft);
+  --el-table-row-hover-bg-color: var(--app-color-surface-soft);
+}
+
+.el-table th.el-table__cell {
+  font-weight: 600;
+  color: var(--app-color-text-secondary);
+}
+
+.el-table td.el-table__cell {
+  padding: 12px 0;
+}
+
+/* 弹窗与浮层：统一使用 popover 阴影 */
+.el-dialog,
+.el-drawer {
+  border-radius: var(--app-radius-lg);
+}
+
+.el-popper.is-light {
+  border: var(--app-border-width) solid var(--app-color-border);
+  box-shadow: var(--app-shadow-popover);
+}
+
+.el-message {
+  border-radius: var(--app-radius-md);
+}

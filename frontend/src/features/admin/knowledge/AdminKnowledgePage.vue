@@ -7,7 +7,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import AdminPageHeader from '../layout/components/AdminPageHeader.vue'
+import AppPageHeader from '../../../shared/components/AppPageHeader.vue'
 import KnowledgeBaseSidebar from './components/KnowledgeBaseSidebar.vue'
 import KnowledgeBaseHeader from './components/KnowledgeBaseHeader.vue'
 import CreateKnowledgeBaseDialog from './components/CreateKnowledgeBaseDialog.vue'
@@ -452,7 +452,7 @@ const docPublishOptions = (Object.keys(PUBLISH_STATUS_LABEL) as PublishStatus[])
 
 <template>
   <div class="admin-knowledge">
-    <AdminPageHeader
+    <AppPageHeader
       title="知识库管理"
       description="管理知识库、文档入库与发布、知识点覆盖、题库与检索测试；字段口径以团队共同契约为准。"
     />
@@ -640,9 +640,9 @@ const docPublishOptions = (Object.keys(PUBLISH_STATUS_LABEL) as PublishStatus[])
 .admin-knowledge__workspace {
   display: flex;
   align-items: stretch;
-  background: #fff;
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 8px;
+  background: var(--app-color-surface);
+  border: var(--app-border-width) solid var(--app-color-border);
+  border-radius: var(--app-radius-lg);
   overflow: hidden;
   min-height: 560px;
 }
@@ -656,7 +656,7 @@ const docPublishOptions = (Object.keys(PUBLISH_STATUS_LABEL) as PublishStatus[])
 
 .admin-knowledge__content {
   flex: 1 1 auto;
-  padding: 14px 16px 18px;
+  padding: var(--app-space-3) var(--app-space-4) var(--app-space-4);
   min-width: 0;
   overflow-x: hidden;
 }
@@ -664,9 +664,9 @@ const docPublishOptions = (Object.keys(PUBLISH_STATUS_LABEL) as PublishStatus[])
 .admin-knowledge__toolbar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--app-space-2);
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  margin-bottom: var(--app-space-3);
 }
 
 .admin-knowledge__keyword {
@@ -678,7 +678,7 @@ const docPublishOptions = (Object.keys(PUBLISH_STATUS_LABEL) as PublishStatus[])
 }
 
 .admin-knowledge__alert {
-  margin-bottom: 10px;
+  margin-bottom: var(--app-space-2);
 }
 
 /* 移动端：左侧列表收成顶部条，避免横向溢出 */
@@ -692,7 +692,7 @@ const docPublishOptions = (Object.keys(PUBLISH_STATUS_LABEL) as PublishStatus[])
     flex: 0 0 auto;
     max-height: 240px;
     border-right: none;
-    border-bottom: 1px solid var(--el-border-color-light);
+    border-bottom: var(--app-border-width) solid var(--app-color-border);
   }
 
   .admin-knowledge__keyword,
