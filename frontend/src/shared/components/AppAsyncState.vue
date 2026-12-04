@@ -4,7 +4,7 @@
       <el-skeleton :rows="loadingRows" animated />
     </div>
 
-    <AppErrorState v-else-if="error" :message="error" @retry="emit('retry')" />
+    <AppErrorState v-else-if="error" :title="errorTitle" :message="error" @retry="emit('retry')" />
 
     <AppEmptyState
       v-else-if="empty"
@@ -35,6 +35,8 @@ withDefaults(
     emptyTitle?: string
     emptyDescription?: string
     compact?: boolean
+    /** 错误态标题，默认「加载失败」；搜索等场景可传「搜索暂时不可用」 */
+    errorTitle?: string
   }>(),
   {
     loading: false,
@@ -44,6 +46,7 @@ withDefaults(
     emptyTitle: '暂无数据',
     emptyDescription: '',
     compact: false,
+    errorTitle: '加载失败',
   },
 )
 

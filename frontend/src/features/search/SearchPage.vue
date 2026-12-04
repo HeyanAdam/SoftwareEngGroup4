@@ -1,253 +1,457 @@
 <template>
-  <div class="search-page">
-    <section class="search-page__hero" :class="{ 'search-page__hero--compact': hasSearched }">
-      <h1 class="search-page__title">全文搜索</h1>
-      <p class="search-page__sub">在知识库、题库与学习计划中查找内容</p>
+  <div class="search-page" :class="{ 'search-page--results': hasSearched }">
+    <header class="search-page__hero" :class="{ 'search-page__hero--compact': hasSearched }">
+      <div class="search-page__hero-text">
+        <h1 class="search-page__title">资料搜索</h1>
+        <p v-if="!hasSearched" class="search-page__sub">搜索已发布的讲义、知识卡和练习题</p>
+      </div>
 
-      <AppSearchInput
+      <SearchBox
         v-model="keyword"
-        class="search-page__input"
-        placeholder="搜索知识点、题目或学习计划"
-        :maxlength="60"
-        :debounce="0"
-        @search="handleSearch"
+        class="search-page__box"
+        :suggestions="suggestions"
+        :suggestion-loading="suggestionLoading"
+        :submitting="loading"
+        @submit="submitSearch"
+        @select-suggestion="handleSuggestionSelect"
       />
+    </header>
 
-      <p class="search-page__notice">演示数据：后端搜索接口就绪前，结果来自本地样例</p>
+    <SearchLandingState
+      v-if="!hasSearched"
+      :recent="recent"
+      :hot="HOT_SEARCH_KEYWORDS"
+      @select="submitSearch"
+      @clear-recent="handleClearRecent"
+    />
 
-      <div v-if="!hasSearched" class="search-page__suggest">
-        <div v-if="history.length" class="search-page__group">
-          <div class="search-page__group-head">
-            <span class="search-page__group-title">最近搜索</span>
-            <button class="search-page__clear" type="button" @click="clearHistory">清空</button>
-          </div>
-          <div class="search-page__tags">
-            <button
-              v-for="item in history"
-              :key="item"
-              class="search-page__tag"
-              type="button"
-              @click="runSearch(item)"
-            >
-              {{ item }}
-            </button>
-          </div>
-        </div>
+    <section v-else class="search-page__results" aria-label="搜索结果">
+      <div class="search-page__layout">
+        <aside class="search-page__aside">
+          <SearchFilters
+            :model-value="filters"
+            :knowledge-point-name="knowledgePointName"
+            @update:model-value="handleFiltersChange"
+          />
+        </aside>
 
-        <div class="search-page__group">
-          <span class="search-page__group-title">热门搜索</span>
-          <div class="search-page__tags">
-            <button
-              v-for="item in HOT_KEYWORDS"
-              :key="item"
-              class="search-page__tag"
-              type="button"
-              @click="runSearch(item)"
-            >
-              {{ item }}
-            </button>
-          </div>
-        </div>
-      </div>
-    </section>
+        <div class="search-page__main">
+          <p class="search-page__summary" role="status" aria-live="polite">
+            关键词「{{ activeQuery.q }}」· {{ describeFilters(activeQuery) }} · 本页
+            {{ items.length }} 条
+          </p>
 
-    <section v-if="hasSearched" class="search-page__results">
-      <div class="search-page__toolbar">
-        <p class="search-page__summary">
-          共 {{ filtered.length }} 条结果
-          <span v-if="keyword.trim()">，关键词「{{ keyword.trim() }}」</span>
-        </p>
-        <div class="search-page__filters">
-          <button
-            v-for="item in FILTERS"
-            :key="item.value"
-            class="search-page__filter"
-            :class="{ 'search-page__filter--active': activeType === item.value }"
-            type="button"
-            :aria-pressed="activeType === item.value"
-            @click="activeType = item.value"
+          <AppEmptyState
+            v-if="failure?.kind === 'forbidden'"
+            title="没有搜索权限"
+            description="当前账号无权使用资料搜索，请联系管理员开通搜索权限。"
           >
-            {{ item.label }}
-          </button>
-        </div>
-      </div>
+            <template #actions>
+              <el-button @click="goForbidden">查看权限说明</el-button>
+            </template>
+          </AppEmptyState>
 
-      <AppAsyncState
-        :loading="loading"
-        :loading-rows="4"
-        :error="errorMessage"
-        :empty="!filtered.length"
-        empty-title="没有找到相关内容"
-        empty-description="换一个关键词，或减少筛选条件再试一次"
-        @retry="rerun"
-      >
-        <template #empty-actions>
-          <el-button size="small" @click="handleReset">重新搜索</el-button>
-        </template>
-
-        <div class="search-page__list">
-          <AppSectionCard
-            v-for="hit in filtered"
-            :key="hit.id"
-            class="search-page__card"
+          <AppAsyncState
+            v-else
+            :loading="loading"
+            :loading-rows="4"
+            :error="errorText"
+            :error-title="errorTitle"
+            :empty="isEmpty"
+            :empty-title="emptyTitle"
+            :empty-description="emptyDescription"
+            @retry="retry"
           >
-            <div class="search-page__card-head">
-              <h2 class="search-page__card-title">
-                <template v-for="(segment, index) in segments(hit.title, keyword)" :key="index">
-                  <mark v-if="segment.hit" class="search-page__hl">{{ segment.text }}</mark>
-                  <template v-else>{{ segment.text }}</template>
-                </template>
-              </h2>
-              <AppStatusTag :type="TYPE_TAG[hit.type]">{{ TYPE_LABEL[hit.type] }}</AppStatusTag>
+            <template #empty-actions>
+              <el-button @click="clearFilters">清空筛选</el-button>
+              <el-button @click="submitSearch(keyword)">重新搜索</el-button>
+              <el-button type="primary" @click="askAiWithKeyword">问 AI</el-button>
+            </template>
+
+            <div class="search-page__body">
+              <p v-if="spellSuggestion" class="search-page__spell">
+                您是不是要找：
+                <button
+                  type="button"
+                  class="search-page__spell-link"
+                  @click="submitSearch(spellSuggestion)"
+                >
+                  {{ spellSuggestion }}
+                </button>
+              </p>
+
+              <SearchResultList
+                :items="items"
+                :page-index="pageIndex"
+                :has-more="hasMore"
+                :busy="loading"
+                @open="openDetail"
+                @ask-ai="askAi"
+                @prev="goPrev"
+                @next="goNext"
+              />
             </div>
-
-            <p class="search-page__card-summary">
-              <template v-for="(segment, index) in segments(hit.summary, keyword)" :key="index">
-                <mark v-if="segment.hit" class="search-page__hl">{{ segment.text }}</mark>
-                <template v-else>{{ segment.text }}</template>
-              </template>
-            </p>
-
-            <p class="search-page__card-meta">{{ hit.source }} · 更新于 {{ hit.updatedAt }}</p>
-          </AppSectionCard>
+          </AppAsyncState>
         </div>
-      </AppAsyncState>
+      </div>
     </section>
+
+    <SearchResultDrawer v-model="drawerOpen" :item="activeItem" @ask-ai="askAi" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AppAsyncState from '../../shared/components/AppAsyncState.vue'
-import AppSectionCard from '../../shared/components/AppSectionCard.vue'
-import AppStatusTag from '../../shared/components/AppStatusTag.vue'
-import AppSearchInput from '../../shared/components/AppSearchInput.vue'
-import { HOT_KEYWORDS, searchLocal } from './search.mock'
-import type { SearchFilterOption, SearchHit, SearchHitType } from './types'
+import AppEmptyState from '../../shared/components/AppEmptyState.vue'
+import SearchBox from './components/SearchBox.vue'
+import SearchResultDrawer from './components/SearchResultDrawer.vue'
+import SearchFilters from './SearchFilters.vue'
+import SearchLandingState from './SearchLandingState.vue'
+import SearchResultList from './SearchResultList.vue'
+import { fetchSearch, fetchSuggestions, toSearchFailure } from './search.api'
+import {
+  HOT_SEARCH_KEYWORDS,
+  SEARCH_KEYWORD_MAX,
+  SEARCH_SUBJECT_LABELS,
+  SEARCH_SUGGESTION_DEBOUNCE,
+  SEARCH_SUGGESTION_MIN_LENGTH,
+  type SearchFailure,
+  type SearchFilterValue,
+  type SearchItem,
+  type SearchQuery,
+  type SuggestionItem,
+} from './search.types'
+import {
+  buildSearchLocation,
+  clearRecentSearches,
+  describeFilters,
+  hasKeyword,
+  parseSearchQuery,
+  pushRecentSearch,
+  readRecentSearches,
+  type RawQuery,
+} from './search.url'
 
-const HISTORY_KEY = 'sa_search_history'
-const HISTORY_MAX = 8
+/**
+ * /search 页面（合作契约 §5）
+ *
+ * - 同一路由切换「搜索首页 / 结果页」，不跳独立结果路由；
+ * - URL 是关键词与筛选的唯一来源，刷新和前进后退都能恢复；
+ * - 联想 300 ms 防抖 + 至少 2 字符；搜索与联想都用请求序号 + AbortController 丢弃过期响应；
+ * - 翻页使用 search_after 游标，本地维护游标栈支持「上一页」。
+ */
+const route = useRoute()
+const router = useRouter()
 
-const FILTERS: SearchFilterOption[] = [
-  { value: 'all', label: '全部' },
-  { value: 'kb', label: '知识库' },
-  { value: 'question', label: '题库' },
-  { value: 'plan', label: '学习计划' },
-]
+const activeQuery = ref<SearchQuery>(parseSearchQuery(route.query as RawQuery))
+const keyword = ref(activeQuery.value.q)
+const recent = ref(readRecentSearches())
 
-const TYPE_LABEL: Record<SearchHitType, string> = {
-  kb: '知识库',
-  question: '题库',
-  plan: '学习计划',
-}
-
-const TYPE_TAG: Record<SearchHitType, 'info' | 'success' | 'warning'> = {
-  kb: 'info',
-  question: 'success',
-  plan: 'warning',
-}
-
-const keyword = ref('')
-const activeType = ref<SearchFilterOption['value']>('all')
-const results = ref<SearchHit[]>([])
+const items = ref<SearchItem[]>([])
 const loading = ref(false)
-const errorMessage = ref('')
-const hasSearched = ref(false)
-const history = ref<string[]>(readHistory())
+const failure = ref<SearchFailure | null>(null)
+const spellSuggestion = ref<string | null>(null)
+const nextCursor = ref<string | null>(null)
+const hasMore = ref(false)
+const cursorUsed = ref<string | null>(null)
+const cursorStack = ref<(string | null)[]>([])
+const pageIndex = ref(0)
 
-const filtered = computed(() =>
-  activeType.value === 'all'
-    ? results.value
-    : results.value.filter((hit) => hit.type === activeType.value),
+const suggestions = ref<SuggestionItem[]>([])
+const suggestionLoading = ref(false)
+const knowledgePointName = ref('')
+
+const drawerOpen = ref(false)
+const activeItem = ref<SearchItem | null>(null)
+
+const hasSearched = computed(() => hasKeyword(activeQuery.value))
+
+const filters = computed<SearchFilterValue>(() => ({
+  type: activeQuery.value.type,
+  subjectCode: activeQuery.value.subjectCode,
+  sort: activeQuery.value.sort,
+  knowledgePointId: activeQuery.value.knowledgePointId,
+}))
+
+const isEmpty = computed(() => !loading.value && !failure.value && items.value.length === 0)
+
+const emptyTitle = computed(() => `没有找到“${activeQuery.value.q}”的相关资料`)
+
+const emptyDescription = computed(() => {
+  const subject = activeQuery.value.subjectCode
+  if (subject !== 'ALL') {
+    return `当前知识库只收录${SEARCH_SUBJECT_LABELS[subject]}资料，换科目或清空筛选后再试。`
+  }
+  return '当前知识库收录的是数学一资料，暂未收录 408 内容。'
+})
+
+const errorText = computed(() =>
+  failure.value && failure.value.kind !== 'forbidden' ? failure.value.message : '',
 )
 
-function readHistory(): string[] {
-  try {
-    const raw = localStorage.getItem(HISTORY_KEY)
-    const list: unknown = raw ? JSON.parse(raw) : []
-    if (!Array.isArray(list)) return []
-    return list.filter((item): item is string => typeof item === 'string').slice(0, HISTORY_MAX)
-  } catch {
-    return []
-  }
+const errorTitle = computed(() => {
+  const kind = failure.value?.kind
+  if (kind === 'unavailable' || kind === 'indexNotReady') return '搜索暂时不可用'
+  if (kind === 'network') return '网络异常'
+  if (kind === 'param' || kind === 'cursor') return '搜索条件有误'
+  return '搜索失败'
+})
+
+let searchSeq = 0
+let searchController: AbortController | null = null
+let suggestSeq = 0
+let suggestController: AbortController | null = null
+let suggestTimer: ReturnType<typeof setTimeout> | null = null
+
+function resetPagination(): void {
+  cursorStack.value = []
+  cursorUsed.value = null
+  pageIndex.value = 0
 }
 
-function pushHistory(word: string): void {
-  history.value = [word, ...history.value.filter((item) => item !== word)].slice(0, HISTORY_MAX)
-  localStorage.setItem(HISTORY_KEY, JSON.stringify(history.value))
+function resetResults(): void {
+  searchSeq += 1
+  searchController?.abort()
+  searchController = null
+  items.value = []
+  failure.value = null
+  spellSuggestion.value = null
+  nextCursor.value = null
+  hasMore.value = false
+  loading.value = false
+  resetPagination()
 }
 
-function clearHistory(): void {
-  history.value = []
-  localStorage.removeItem(HISTORY_KEY)
-}
-
-async function performSearch(raw: string): Promise<void> {
-  const word = raw.trim()
-  if (!word) return
-
-  keyword.value = word
-  pushHistory(word)
-  hasSearched.value = true
-  activeType.value = 'all'
+/** 请求一页结果；cursor 为空即首屏 */
+async function runSearch(cursor: string | null, retried = false): Promise<void> {
+  const token = (searchSeq += 1)
+  searchController?.abort()
+  searchController = new AbortController()
   loading.value = true
-  errorMessage.value = ''
+  failure.value = null
 
   try {
-    results.value = await searchLocal(word)
+    const response = await fetchSearch(
+      { ...activeQuery.value, cursor },
+      { signal: searchController.signal },
+    )
+    if (token !== searchSeq) return
+    items.value = response.items ?? []
+    nextCursor.value = response.nextCursor ?? null
+    hasMore.value = Boolean(response.hasMore)
+    spellSuggestion.value = response.suggestion ?? null
   } catch (error) {
-    results.value = []
-    errorMessage.value = error instanceof Error ? error.message : '搜索失败，请稍后重试'
+    if (token !== searchSeq) return
+    const nextFailure = toSearchFailure(error)
+    items.value = []
+    nextCursor.value = null
+    hasMore.value = false
+    spellSuggestion.value = null
+    failure.value = nextFailure
+
+    // 契约 §3.4：游标非法时清游标，从第一页重查一次
+    if (nextFailure.kind === 'cursor' && cursor !== null && !retried) {
+      resetPagination()
+      void runSearch(null, true)
+      return
+    }
   } finally {
-    loading.value = false
+    if (token === searchSeq) loading.value = false
   }
 }
 
-function handleSearch(value: string): void {
-  void performSearch(value)
+/** 把 URL 的 query 落到页面状态并触发请求 */
+function applyQuery(next: SearchQuery): void {
+  activeQuery.value = next
+  keyword.value = next.q
+  if (!hasKeyword(next)) {
+    resetResults()
+    return
+  }
+  resetPagination()
+  void runSearch(null)
 }
 
-function runSearch(word: string): void {
-  void performSearch(word)
+/** 写 URL；目标地址与当前一致时直接本地执行，避免 watch 不触发 */
+function navigateQuery(next: SearchQuery): void {
+  const location = { path: '/search', query: buildSearchLocation(next) }
+  if (router.resolve(location).fullPath === route.fullPath) {
+    applyQuery(next)
+    return
+  }
+  void router.push(location)
 }
 
-function rerun(): void {
-  void performSearch(keyword.value)
+function submitSearch(value: string): void {
+  const word = (value || '').trim().slice(0, SEARCH_KEYWORD_MAX)
+  if (!word) {
+    goLanding()
+    return
+  }
+  recent.value = pushRecentSearch(word)
+  navigateQuery({ ...activeQuery.value, q: word, cursor: null })
 }
 
-function handleReset(): void {
+function goLanding(): void {
   keyword.value = ''
-  results.value = []
-  errorMessage.value = ''
-  activeType.value = 'all'
-  hasSearched.value = false
+  navigateQuery({ ...activeQuery.value, q: '', cursor: null })
 }
 
-interface TextSegment {
-  text: string
-  hit: boolean
+function handleFiltersChange(next: SearchFilterValue): void {
+  if (!hasSearched.value) return
+  navigateQuery({ ...activeQuery.value, ...next, cursor: null })
 }
 
-/** 把命中关键词的片段切出来，交给模板渲染，避免 v-html */
-function segments(text: string, word: string): TextSegment[] {
-  const query = word.trim()
-  if (!query) return [{ text, hit: false }]
+function clearFilters(): void {
+  knowledgePointName.value = ''
+  navigateQuery({
+    ...activeQuery.value,
+    type: 'ALL',
+    subjectCode: 'ALL',
+    sort: 'relevance',
+    knowledgePointId: null,
+    cursor: null,
+  })
+}
 
-  const lowerText = text.toLowerCase()
-  const lowerQuery = query.toLowerCase()
-  const parts: TextSegment[] = []
-  let cursor = 0
-  let index = lowerText.indexOf(lowerQuery)
+function handleClearRecent(): void {
+  recent.value = clearRecentSearches()
+}
 
-  while (index !== -1) {
-    if (index > cursor) parts.push({ text: text.slice(cursor, index), hit: false })
-    parts.push({ text: text.slice(index, index + query.length), hit: true })
-    cursor = index + query.length
-    index = lowerText.indexOf(lowerQuery, cursor)
+function goNext(): void {
+  if (!hasMore.value || !nextCursor.value || loading.value) return
+  cursorStack.value.push(cursorUsed.value)
+  cursorUsed.value = nextCursor.value
+  pageIndex.value += 1
+  void runSearch(cursorUsed.value)
+}
+
+function goPrev(): void {
+  if (!cursorStack.value.length || loading.value) return
+  cursorUsed.value = cursorStack.value.pop() ?? null
+  pageIndex.value = Math.max(0, pageIndex.value - 1)
+  void runSearch(cursorUsed.value)
+}
+
+function retry(): void {
+  void runSearch(cursorUsed.value)
+}
+
+function openDetail(item: SearchItem): void {
+  activeItem.value = item
+  drawerOpen.value = true
+}
+
+function askAi(item: SearchItem): void {
+  void router.push({
+    name: 'Chat',
+    query: { q: activeQuery.value.q || item.title, source: 'search' },
+  })
+}
+
+function askAiWithKeyword(): void {
+  void router.push({
+    name: 'Chat',
+    query: { q: activeQuery.value.q, source: 'search' },
+  })
+}
+
+function goForbidden(): void {
+  void router.push({ name: 'Forbidden' })
+}
+
+/** 联想：300 ms 防抖 + 至少 2 个字符（契约 §5.2） */
+function scheduleSuggestions(value: string): void {
+  if (suggestTimer) {
+    clearTimeout(suggestTimer)
+    suggestTimer = null
+  }
+  const word = value.trim()
+  if (word.length < SEARCH_SUGGESTION_MIN_LENGTH) {
+    suggestSeq += 1
+    suggestController?.abort()
+    suggestions.value = []
+    suggestionLoading.value = false
+    return
   }
 
-  if (cursor < text.length) parts.push({ text: text.slice(cursor), hit: false })
-  return parts
+  suggestionLoading.value = true
+  suggestTimer = setTimeout(() => {
+    suggestTimer = null
+    void requestSuggestions(word)
+  }, SEARCH_SUGGESTION_DEBOUNCE)
+}
+
+async function requestSuggestions(word: string): Promise<void> {
+  const token = (suggestSeq += 1)
+  suggestController?.abort()
+  suggestController = new AbortController()
+  try {
+    const response = await fetchSuggestions(word, activeQuery.value.subjectCode, {
+      signal: suggestController.signal,
+    })
+    if (token !== suggestSeq) return
+    const list = response.items ?? []
+    const correction = response.suggestion
+    suggestions.value = correction
+      ? [
+          ...list.filter((item) => item.text !== correction),
+          { text: correction, kind: 'CORRECTION' as const },
+        ]
+      : list
+  } catch {
+    if (token === suggestSeq) suggestions.value = []
+  } finally {
+    if (token === suggestSeq) suggestionLoading.value = false
+  }
+}
+
+function handleSuggestionSelect(item: SuggestionItem): void {
+  const pointId =
+    item.kind === 'KNOWLEDGE_POINT' && item.knowledgePointId ? item.knowledgePointId : null
+  if (pointId) knowledgePointName.value = item.text
+  recent.value = pushRecentSearch(item.text)
+  navigateQuery({
+    ...activeQuery.value,
+    q: item.text.trim(),
+    knowledgePointId: pointId ?? activeQuery.value.knowledgePointId,
+    cursor: null,
+  })
+}
+
+watch(keyword, (value) => {
+  if (value.trim() === activeQuery.value.q.trim()) return
+  scheduleSuggestions(value)
+})
+
+watch(
+  () => route.query,
+  (raw) => {
+    const next = parseSearchQuery(raw as RawQuery)
+    const same =
+      next.q === activeQuery.value.q &&
+      next.type === activeQuery.value.type &&
+      next.subjectCode === activeQuery.value.subjectCode &&
+      next.sort === activeQuery.value.sort &&
+      next.knowledgePointId === activeQuery.value.knowledgePointId
+    if (same) return
+    applyQuery(next)
+  },
+)
+
+onBeforeUnmount(() => {
+  searchSeq += 1
+  suggestSeq += 1
+  searchController?.abort()
+  suggestController?.abort()
+  if (suggestTimer) clearTimeout(suggestTimer)
+})
+
+// 刷新进入 /search?q=... 时立即拉一次结果
+if (hasSearched.value) {
+  void runSearch(null)
 }
 </script>
 
@@ -255,24 +459,34 @@ function segments(text: string, word: string): TextSegment[] {
 .search-page {
   max-width: var(--app-content-max);
   margin: 0 auto;
+  padding: var(--app-space-4) 0 var(--app-space-8);
 }
 
 .search-page__hero {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: var(--app-space-3);
-  min-height: 56vh;
-  padding: var(--app-space-12) var(--app-space-4) var(--app-space-8);
+  padding: var(--app-space-12) var(--app-space-4) var(--app-space-4);
   text-align: center;
 }
 
 .search-page__hero--compact {
-  min-height: 0;
-  padding: var(--app-space-6) 0 var(--app-space-4);
-  align-items: flex-start;
+  align-items: stretch;
+  padding: 0 0 var(--app-space-4);
   text-align: left;
+}
+
+.search-page__hero-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-space-1);
+}
+
+.search-page--results .search-page__hero-text {
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--app-space-2);
 }
 
 .search-page__title {
@@ -282,198 +496,94 @@ function segments(text: string, word: string): TextSegment[] {
   color: var(--app-color-text);
 }
 
-.search-page__hero--compact .search-page__title {
+.search-page--results .search-page__title {
   font-size: var(--app-font-size-lg);
 }
 
 .search-page__sub {
+  margin: 0;
   font-size: var(--app-font-size-sm);
   color: var(--app-color-text-muted);
 }
 
-.search-page__hero .search-page__input {
+.search-page__box {
   width: 100%;
   max-width: 640px;
-  margin-top: var(--app-space-2);
 }
 
-.search-page__input :deep(.el-input__inner) {
-  height: 40px;
-  font-size: var(--app-font-size-md);
+.search-page--results .search-page__box {
+  max-width: none;
 }
 
-.search-page__notice {
-  font-size: var(--app-font-size-xs);
-  color: var(--app-color-text-muted);
+.search-page__results {
+  padding: 0 var(--app-space-4);
 }
 
-.search-page__suggest {
-  display: flex;
-  flex-direction: column;
+.search-page__layout {
+  display: grid;
   gap: var(--app-space-4);
-  width: 100%;
-  max-width: 640px;
-  margin-top: var(--app-space-4);
-  text-align: left;
 }
 
-.search-page__group {
+.search-page__aside {
+  min-width: 0;
+}
+
+.search-page__main {
   display: flex;
   flex-direction: column;
-  gap: var(--app-space-2);
-}
-
-.search-page__group-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.search-page__group-title {
-  font-size: var(--app-font-size-sm);
-  font-weight: 600;
-  color: var(--app-color-text-secondary);
-}
-
-.search-page__clear {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--app-color-text-muted);
-  font-size: var(--app-font-size-xs);
-  cursor: pointer;
-}
-
-.search-page__clear:hover {
-  color: var(--app-color-primary);
-}
-
-.search-page__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--app-space-2);
-}
-
-.search-page__tag {
-  padding: var(--app-space-1) var(--app-space-3);
-  border: var(--app-border-width) solid var(--app-color-border);
-  border-radius: var(--app-radius-lg);
-  background: var(--app-color-surface);
-  color: var(--app-color-text-secondary);
-  font-size: var(--app-font-size-sm);
-  cursor: pointer;
-  transition:
-    border-color var(--app-motion-fast) var(--app-ease-standard),
-    color var(--app-motion-fast) var(--app-ease-standard);
-}
-
-.search-page__tag:hover {
-  border-color: var(--el-color-primary-light-5);
-  color: var(--app-color-primary);
-}
-
-.search-page__toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: var(--app-space-3);
-  flex-wrap: wrap;
-  margin-bottom: var(--app-space-4);
-  padding: var(--app-space-2) var(--app-space-3);
-  border: var(--app-border-width) solid var(--app-color-border);
-  border-radius: var(--app-radius-md);
-  background: var(--app-color-surface-soft);
+  min-width: 0;
 }
 
 .search-page__summary {
+  margin: 0;
   font-size: var(--app-font-size-sm);
   color: var(--app-color-text-secondary);
 }
 
-.search-page__filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--app-space-1);
-}
-
-.search-page__filter {
-  padding: var(--app-space-1) var(--app-space-3);
-  border: var(--app-border-width) solid transparent;
-  border-radius: var(--app-radius-sm);
-  background: transparent;
-  color: var(--app-color-text-secondary);
-  font-size: var(--app-font-size-sm);
-  cursor: pointer;
-  transition:
-    background-color var(--app-motion-fast) var(--app-ease-standard),
-    border-color var(--app-motion-fast) var(--app-ease-standard),
-    color var(--app-motion-fast) var(--app-ease-standard);
-}
-
-.search-page__filter:hover {
-  background: var(--app-color-surface);
-}
-
-.search-page__filter--active {
-  border-color: var(--app-color-border);
-  background: var(--app-color-surface);
-  color: var(--app-color-primary);
-  font-weight: 600;
-}
-
-.search-page__list {
+.search-page__body {
   display: flex;
   flex-direction: column;
   gap: var(--app-space-3);
 }
 
-.search-page__card:hover {
-  border-color: var(--el-color-primary-light-7);
-}
-
-.search-page__card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--app-space-3);
-}
-
-.search-page__card-title {
+.search-page__spell {
   margin: 0;
-  font-size: var(--app-font-size-md);
-  font-weight: 600;
-  color: var(--app-color-text);
-}
-
-.search-page__card-summary {
-  margin-top: var(--app-space-2);
   font-size: var(--app-font-size-sm);
-  line-height: var(--app-line-height-base);
   color: var(--app-color-text-secondary);
 }
 
-.search-page__card-meta {
-  margin-top: var(--app-space-2);
-  font-size: var(--app-font-size-xs);
-  color: var(--app-color-text-muted);
+.search-page__spell-link {
+  padding: 0 var(--app-space-1);
+  border: none;
+  background: none;
+  color: var(--app-color-primary);
+  font-size: var(--app-font-size-sm);
+  text-decoration: underline;
+  cursor: pointer;
 }
 
-.search-page__hl {
-  padding: 0 2px;
-  border-radius: var(--app-radius-sm);
-  background: var(--app-color-accent);
-  color: inherit;
+@media (min-width: 1025px) {
+  .search-page__layout {
+    grid-template-columns: 264px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .search-page__aside {
+    position: sticky;
+    top: var(--app-space-4);
+  }
 }
 
 @media (max-width: 640px) {
   .search-page__hero {
-    min-height: 44vh;
-    padding: var(--app-space-8) 0 var(--app-space-6);
+    padding: var(--app-space-6) 0 var(--app-space-2);
   }
 
-  .search-page__toolbar {
-    align-items: flex-start;
+  .search-page--results .search-page__hero-text {
     flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
   }
 }
 </style>
