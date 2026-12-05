@@ -90,7 +90,7 @@ function handlePrimary(): void {
 <style scoped>
 .rec-card {
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: 18px;
 }
 
 .rec-card__head {

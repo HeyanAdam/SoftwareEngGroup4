@@ -92,14 +92,14 @@ const typeName = computed(() => TYPE_NAMES[props.item.question?.type ?? ''] ?? '
 .rec-sec {
   padding: 11px 12px 12px;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 2px 8px rgb(31 45 61 / 4%);
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 6px 16px rgb(79 110 74 / 8%);
 }
 
 .rec-sec--accepted {
-  border-color: #c8ead9;
-  background: #f6fdf9;
+  border-color: #cfe3c1;
+  background: linear-gradient(135deg, #edf7e5, #f9fdf5);
 }
 
 .rec-sec__head {
@@ -114,8 +114,8 @@ const typeName = computed(() => TYPE_NAMES[props.item.question?.type ?? ''] ?? '
   border-radius: 999px;
   font-size: 11px;
   line-height: 17px;
-  color: #2b5f97;
-  background: #eef5ff;
+  color: #4e704f;
+  background: #edf7e5;
 }
 
 .rec-sec__time {
@@ -143,7 +143,7 @@ const typeName = computed(() => TYPE_NAMES[props.item.question?.type ?? ''] ?? '
   font-size: 10px;
   line-height: 16px;
   color: var(--el-text-color-regular);
-  background: #f2f5f9;
+  background: #f2f7ee;
 }
 
 .rec-sec__preview {
@@ -152,7 +152,7 @@ const typeName = computed(() => TYPE_NAMES[props.item.question?.type ?? ''] ?? '
   border: 0;
   font: inherit;
   font-size: 11px;
-  color: #2f7cf6;
+  color: var(--app-color-primary);
   cursor: pointer;
   background: transparent;
 }

@@ -3,12 +3,15 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAdminAuthStore } from '../../../app/stores/adminAuth'
+import { useAuthStore } from '../../../app/stores/auth'
 
 const router = useRouter()
 const route = useRoute()
 const adminAuthStore = useAdminAuthStore()
+const authStore = useAuthStore()
 
 const COLLAPSE_STORAGE_KEY = 'admin_sidebar_collapsed'
+const STUDENT_RETURN_PATH_KEY = 'student_return_path'
 
 /** 侧栏折叠：刷新后从 localStorage 恢复 */
 const collapsed = ref(localStorage.getItem(COLLAPSE_STORAGE_KEY) === '1')
@@ -65,6 +68,21 @@ const displayName = computed(
 )
 
 const loggingOut = ref(false)
+const hasStudentSession = computed(() => Boolean(authStore.token))
+
+/** 只接受学生端站内路径，防止 query/storage 被篡改成后台循环跳转 */
+function studentReturnTarget(): string {
+  const saved = sessionStorage.getItem(STUDENT_RETURN_PATH_KEY)
+  if (saved && saved.startsWith('/') && !saved.startsWith('/admin')) return saved
+  return '/chat'
+}
+
+async function handleReturnStudent(): Promise<void> {
+  if (!hasStudentSession.value) {
+    ElMessage.info('当前浏览器没有学生登录态，请登录学生账号后继续')
+  }
+  await router.push(studentReturnTarget())
+}
 
 /** 退出后台：只清 sa_admin_token，回后台登录页，不影响学生端会话 */
 async function handleLogout(): Promise<void> {
@@ -116,7 +134,7 @@ async function handleLogout(): Promise<void> {
 
         <div class="admin-layout__user">
           <span class="admin-layout__user-name" :title="displayName">{{ displayName }}</span>
-          <el-button link @click="router.push({ name: 'Dashboard' })">返回学生端</el-button>
+          <el-button link @click="handleReturnStudent">返回学生端</el-button>
           <el-button link type="danger" :loading="loggingOut" @click="handleLogout">
             退出后台
           </el-button>
@@ -162,17 +180,19 @@ async function handleLogout(): Promise<void> {
 
 <style scoped>
 .admin-layout {
-  --admin-deep: #1f4d3d;
-  --admin-mid: #2c6a52;
+  --admin-deep: #31573b;
+  --admin-mid: #507f55;
   min-height: 100vh;
-  background: #f4f6f5;
+  background: #ffffff;
 }
 
 .admin-layout__header {
   padding: 0;
-  background: var(--admin-deep);
+  background:
+    radial-gradient(circle at 8% 50%, rgb(183 221 139 / 20%) 0%, transparent 24%),
+    linear-gradient(100deg, var(--admin-deep) 0%, #3f6946 54%, #567f58 100%);
   color: #fff;
-  box-shadow: 0 1px 4px rgba(15, 40, 30, 0.16);
+  box-shadow: 0 8px 24px rgb(53 83 55 / 18%);
   z-index: 10;
 }
 
@@ -211,7 +231,7 @@ async function handleLogout(): Promise<void> {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #7fb69c;
+  background: var(--app-color-accent);
 }
 
 .admin-layout__brand-name {
@@ -286,7 +306,7 @@ async function handleLogout(): Promise<void> {
   flex-direction: column;
   justify-content: space-between;
   border-right: 1px solid var(--el-border-color-light);
-  background: #fff;
+  background: #ffffff;
   transition: width 0.2s ease;
   overflow: hidden;
 }
@@ -301,12 +321,13 @@ async function handleLogout(): Promise<void> {
   height: 6px;
   margin-right: 10px;
   border-radius: 2px;
-  background: #b7c6bf;
+  background: #b9c9d0;
 }
 
 .admin-layout__menu :deep(.el-menu-item.is-active) {
-  background: #eef4f1;
+  background: linear-gradient(90deg, #e4f1d7, #f8fcf3);
   color: var(--admin-mid);
+  box-shadow: inset 3px 0 0 var(--admin-mid);
 }
 
 .admin-layout__menu :deep(.el-menu-item.is-active) .admin-layout__menu-dot {
@@ -321,11 +342,12 @@ async function handleLogout(): Promise<void> {
   padding: 12px 16px 20px;
   font-size: 11px;
   line-height: 1.7;
-  color: #a5b1ab;
+  color: var(--app-color-text-muted);
 }
 
 .admin-layout__main {
   padding: 20px 16px 32px;
+  background: #ffffff;
 }
 
 /* 640 以下顶栏只留必要项 */

@@ -69,7 +69,7 @@ const sortedTasks = computed(() => sortTasks(props.tasks))
 
 <style scoped>
 .task-list {
-  border-radius: 8px;
+  border-radius: 20px;
 }
 
 .task-list__head {

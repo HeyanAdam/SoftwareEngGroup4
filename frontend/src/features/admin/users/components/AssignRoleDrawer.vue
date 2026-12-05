@@ -145,13 +145,13 @@ async function handleSave(): Promise<void> {
   padding: 10px 12px;
   border: 1px solid var(--el-border-color-light);
   border-radius: 6px;
-  background: #fafcfb;
+  background: #fbfef7;
   cursor: pointer;
 }
 
 .role-drawer__item.is-selected {
   border-color: var(--el-color-primary-light-3);
-  background: #f2f8f5;
+  background: #edf7e5;
 }
 
 .role-drawer__code {

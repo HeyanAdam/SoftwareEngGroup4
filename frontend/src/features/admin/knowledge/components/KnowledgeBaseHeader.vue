@@ -87,7 +87,7 @@ const TABS: Array<{ value: KnowledgeTab; label: string }> = [
 
 <style scoped>
 .kb-header {
-  background: #fff;
+  background: var(--app-gradient-surface);
   border-bottom: 1px solid var(--el-border-color-light);
   padding: 14px 16px 0;
 }

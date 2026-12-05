@@ -2,9 +2,8 @@
  * 答疑侧实时推荐纯函数单测（成员 E）
  *
  * 覆盖指南第 17 章：
- * - done 前 / serverId=0 / 非最后一条 assistant 不触发；
- * - 同一 localId:serverId 只触发一次；
- * - WS 上下文不匹配必须忽略；
+ * - 实时推荐读取 REALTIME_PROFILE 推荐池；
+ * - 用户级画像推送不依赖当前助手消息；
  * - REST + WS 同 id 去重，已 ACCEPTED 不被 ACTIVE 回滚；
  * - 展示文案不裸露 EASY/MEDIUM/HARD。
  */
@@ -13,9 +12,10 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../recommendation.api', () => ({
   fetchChatRecommendations: vi.fn(),
+  fetchRealtimeRecommendations: vi.fn(),
 }))
 
-import { fetchChatRecommendations } from '../recommendation.api'
+import { fetchRealtimeRecommendations } from '../recommendation.api'
 import {
   __resetCoachForTest,
   acceptRecommendationEvent,
@@ -28,11 +28,11 @@ import {
   difficultyLabel,
   extractStudyPlanTask,
   formatDueText,
+  loadRealtimeCoach,
   mergeChatRecommendations,
   questionTypeLabel,
   recommendationTypeLabel,
   rotateCoachBatch,
-  shouldTriggerRecommendation,
 } from '../chatCoach'
 import type { ChatRecommendation, RecommendationUpdatedMessage, StudyPlanUpdatedMessage } from '../recommendation.types'
 import type { ChatPort, ServerMessage } from '../types'
@@ -40,9 +40,9 @@ import type { ChatPort, ServerMessage } from '../types'
 function recommendation(id: number, overrides: Partial<ChatRecommendation> = {}): ChatRecommendation {
   return {
     id,
-    scene: 'CHAT',
-    contextType: 'MESSAGE',
-    contextId: 1001,
+    scene: 'REALTIME_PROFILE',
+    contextType: 'KNOWLEDGE_POINT',
+    contextId: 5,
     type: 'QUESTION',
     title: `推荐 ${id}`,
     reason: '你刚问了全概率公式的分类条件',
@@ -70,19 +70,6 @@ function recommendation(id: number, overrides: Partial<ChatRecommendation> = {})
   }
 }
 
-describe('shouldTriggerRecommendation', () => {
-  it('只允许最后一条 completed assistant 且 serverId > 0', () => {
-    expect(shouldTriggerRecommendation({ role: 'assistant', status: 'completed', serverId: 22, localId: 'a' }, '')).toBe('a:22')
-    expect(shouldTriggerRecommendation({ role: 'assistant', status: 'streaming', serverId: 22, localId: 'a' }, '')).toBe('')
-    expect(shouldTriggerRecommendation({ role: 'assistant', status: 'completed', serverId: 0, localId: 'a' }, '')).toBe('')
-    expect(shouldTriggerRecommendation({ role: 'user', status: 'completed', serverId: 22, localId: 'u' }, '')).toBe('')
-  })
-
-  it('同一个签名只触发一次，delta 抖动不重复请求', () => {
-    expect(shouldTriggerRecommendation({ role: 'assistant', status: 'completed', serverId: 22, localId: 'a' }, 'a:22')).toBe('')
-  })
-})
-
 describe('acceptRecommendationEvent', () => {
   const base: RecommendationUpdatedMessage = {
     type: 'recommendation.updated',
@@ -95,12 +82,14 @@ describe('acceptRecommendationEvent', () => {
     expect(acceptRecommendationEvent(base as ServerMessage, null)).toBeNull()
   })
 
-  it('接受当前助手消息上的 REALTIME_PROFILE 画像推送', () => {
+  it('接受与当前消息无关的 REALTIME_PROFILE 用户画像推送', () => {
     const event = {
       ...base,
       data: {
         ...base.data,
         scene: 'REALTIME_PROFILE',
+        contextType: 'KNOWLEDGE_POINT',
+        contextId: 5,
         knowledgePointId: 5,
         profile: {
           masteryScore: 0.2,
@@ -114,7 +103,8 @@ describe('acceptRecommendationEvent', () => {
       },
     } as unknown as ServerMessage
     expect(acceptRecommendationEvent(event, 1001)?.map((item) => item.id)).toEqual([1])
-    expect(acceptRecommendationEvent(event, 9999)).toBeNull()
+    expect(acceptRecommendationEvent(event, 9999)?.map((item) => item.id)).toEqual([1])
+    expect(acceptRecommendationEvent(event, null)?.map((item) => item.id)).toEqual([1])
   })
 
   it('非 MESSAGE / 非 CHAT 推送不污染当前页面', () => {
@@ -240,32 +230,69 @@ describe('study-plan.updated 任务归一化', () => {
 })
 
 describe('换一批', () => {
-  it('点换一批重新请求后端，并用返回的 3 道新题替换', async () => {
+  it('推荐池超过一屏时只在本地轮换，不请求后端生成新题', async () => {
     __resetCoachForTest()
-    coachContextId.value = 1001
-    coachItems.value = [recommendation(1), recommendation(2), recommendation(3)]
+    coachItems.value = [
+      recommendation(1),
+      recommendation(2),
+      recommendation(3),
+      recommendation(4),
+    ]
     expect(coachSpotlight.value?.id).toBe(1)
     expect(coachCanRotate.value).toBe(true)
 
-    const fresh = [recommendation(4), recommendation(5), recommendation(6)]
-    vi.mocked(fetchChatRecommendations).mockResolvedValue({
-      items: fresh,
-      generatedAt: '2026-11-29T23:00:00+08:00',
-    })
-
+    vi.mocked(fetchRealtimeRecommendations).mockClear()
     await rotateCoachBatch()
-    expect(fetchChatRecommendations).toHaveBeenLastCalledWith(1001, 5, true)
-    expect(new Set(coachItems.value.map((item) => item.id))).toEqual(new Set([4, 5, 6]))
-    expect([4, 5, 6]).toContain(coachSpotlight.value?.id)
-    expect(coachRotation.value).toBe(0)
+    expect(fetchRealtimeRecommendations).not.toHaveBeenCalled()
+    expect(coachRotation.value).toBe(3)
   })
 
-  it('没有当前提问上下文时，换一批不发请求', async () => {
+  it('正好一屏推荐时不显示换一批', async () => {
     __resetCoachForTest()
-    coachItems.value = [recommendation(1), recommendation(2)]
-    vi.mocked(fetchChatRecommendations).mockClear()
+    coachItems.value = [recommendation(1), recommendation(2), recommendation(3)]
 
-    await rotateCoachBatch()
-    expect(fetchChatRecommendations).not.toHaveBeenCalled()
+    expect(coachCanRotate.value).toBe(false)
+  })
+})
+
+describe('实时推荐池', () => {
+  it('读取 REALTIME_PROFILE，而不是按助手消息生成 CHAT 推荐', async () => {
+    __resetCoachForTest()
+    vi.mocked(fetchRealtimeRecommendations).mockResolvedValue({
+      items: [recommendation(7)],
+      generatedAt: '2026-12-05T14:30:00+08:00',
+    })
+
+    await loadRealtimeCoach()
+
+    expect(fetchRealtimeRecommendations).toHaveBeenCalledWith(5)
+    expect(coachItems.value.map((item) => item.id)).toEqual([7])
+  })
+
+  it('收到实时画像推送后重新读取服务端推荐池，移除已过期旧卡片', async () => {
+    __resetCoachForTest()
+    coachItems.value = [recommendation(1)]
+    vi.mocked(fetchRealtimeRecommendations).mockResolvedValue({
+      items: [recommendation(8)],
+      generatedAt: '2026-12-05T15:30:00+08:00',
+    })
+    const handlers: Array<(message: ServerMessage) => void> = []
+    const port = {
+      connect: (handler: (message: ServerMessage) => void) => handlers.push(handler),
+    } as unknown as ChatPort
+
+    attachCoachRealtime(port)
+    handlers[0]({
+      type: 'recommendation.updated',
+      data: {
+        eventId: 'rt-1',
+        scene: 'REALTIME_PROFILE',
+        contextType: 'KNOWLEDGE_POINT',
+        contextId: 5,
+        knowledgePointId: 5,
+        items: [recommendation(8)],
+      },
+    } as ServerMessage)
+    await vi.waitFor(() => expect(coachItems.value.map((item) => item.id)).toEqual([8]))
   })
 })

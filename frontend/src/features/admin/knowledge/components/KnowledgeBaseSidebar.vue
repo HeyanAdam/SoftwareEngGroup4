@@ -100,7 +100,7 @@ function handleClear(): void {
   flex: 0 0 260px;
   padding: 14px 12px;
   border-right: 1px solid var(--el-border-color-light);
-  background: #fff;
+  background: linear-gradient(180deg, #fffdf8, #f3f9ed);
   overflow: hidden;
 }
 
@@ -155,11 +155,11 @@ function handleClear(): void {
 }
 
 .kb-sidebar__item:hover {
-  background: #f5f8f6;
+  background: #f5faef;
 }
 
 .kb-sidebar__item.is-active {
-  background: #eef4f1;
+  background: #e7f3db;
   border-color: #cfe0d7;
 }
 

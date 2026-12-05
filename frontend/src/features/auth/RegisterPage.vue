@@ -183,7 +183,7 @@ async function submit(): Promise<void> {
     authStore.setToken(result.token)
     await authStore.loadCurrentUser()
     ElMessage.success('注册成功，已自动登录')
-    void router.replace('/dashboard')
+    void router.replace('/chat')
   } catch (error) {
     handleError(error)
   } finally {

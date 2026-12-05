@@ -97,9 +97,9 @@ function toggleModule(permissions: SysPermission[]): void {
 .permission-matrix__card {
   padding: 12px 14px 10px;
   border: 1px solid var(--el-border-color-light);
-  border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(31, 43, 38, 0.04);
+  border-radius: 16px;
+  background: linear-gradient(145deg, #fffdf8, #fbfef7);
+  box-shadow: 0 5px 14px rgb(78 108 73 / 7%);
 }
 
 .permission-matrix__head {
@@ -131,7 +131,7 @@ function toggleModule(permissions: SysPermission[]): void {
   flex: 0 0 auto;
   padding: 0 6px;
   border-radius: 8px;
-  background: #f0f4f2;
+  background: #edf6e5;
   font-size: 11px;
   line-height: 18px;
   color: #64756d;
