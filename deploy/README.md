@@ -49,6 +49,12 @@ docker compose --profile app up -d --build
   docker exec kaoyan-flink-jobmanager flink run -d /tmp/realtime-recommendation.jar
   ```
 
+  也可以直接执行仓库封装脚本，它会构建 JAR、提交作业并确认进入 `RUNNING`：
+
+  ```powershell
+  .\deploy\start-realtime.ps1
+  ```
+
   Flink 容器内默认连接 `kafka:29092`、`redis:6379`、`mysql:3306`；
   从宿主机直接运行作业时可通过环境变量覆盖为 `localhost`。
 - 推荐开关默认开启：旧 `ChatAnswerCompletedListener` 只写学习事实，画像更新后
