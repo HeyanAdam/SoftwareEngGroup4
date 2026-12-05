@@ -14,6 +14,11 @@ export default defineConfig({
     }),
   ],
   server: {
+    // 同时监听 IPv4/IPv6：默认 host=localhost 在 Windows 上只绑 ::1，
+    // 导致 127.0.0.1:5173 无法访问。
+    host: true,
+    port: 5173,
+    strictPort: true,
     proxy: {
       '/api': {
         target: 'http://localhost:8080',

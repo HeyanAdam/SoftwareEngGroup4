@@ -1,39 +1,82 @@
 <template>
   <el-container class="layout">
-    <el-aside width="220px">
-      <!-- 当前菜单按路由高亮：默认值随 route.path 变化，刷新后也能保持 -->
-      <el-menu router :default-active="activeMenu">
-        <!-- 学习计划：没有 study-plan:* 权限时不渲染（v-if 响应式，权限变化后自动恢复） -->
-        <el-menu-item
-          v-if="hasAnyPermission(STUDY_PLAN_PERMISSIONS)"
-          index="/study-plans"
-        >
-          学习计划
-        </el-menu-item>
-        <el-menu-item index="/settings">学习设置</el-menu-item>
-        <!-- 文件：需要 file:view；用 v-if 而不是 v-permission，避免权限恢复后菜单不回来 -->
-        <el-menu-item v-if="hasPermission('file:view')" index="/files">文件</el-menu-item>
-        <el-menu-item index="/search">资料搜索</el-menu-item>
-        <el-menu-item index="/chat">AI 答疑</el-menu-item>
-        <!-- 管理后台入口：按权限码显隐，学生无 admin:user:list / admin:role:list 时不渲染 -->
-        <el-menu-item v-if="hasAnyPermission(ADMIN_MENU_PERMISSIONS)" index="/admin/dashboard">
-          管理后台
-        </el-menu-item>
-      </el-menu>
-    </el-aside>
-    <el-container>
-      <el-header class="layout__header">
-        <span class="layout__title">考研 AI 导学系统</span>
-        <div class="layout__user">
-          <!-- 通知入口：进入主布局只拉一次未读数，列表等打开抽屉再拉（契约 7.1） -->
-          <NotificationBell @open="drawerVisible = true" />
+    <el-header class="layout__header" height="64px">
+      <div class="layout__brand">
+        <span class="layout__brand-mark" aria-hidden="true">研</span>
+        <span class="layout__brand-text">
+          <span class="layout__title">考研 AI 导学系统</span>
+          <span class="layout__role-tag">学生学习台</span>
+        </span>
+      </div>
+
+      <div class="layout__user">
+        <!-- 通知入口：进入主布局只拉一次未读数，列表等打开抽屉再拉（契约 7.1） -->
+        <NotificationBell @open="drawerVisible = true" />
+        <span class="layout__account">
+          <span class="layout__avatar" aria-hidden="true">{{ accountInitial }}</span>
           <span class="layout__user-name" :title="displayName">{{ displayName }}</span>
-          <el-button link type="primary" :loading="loggingOut" @click="handleLogout">
-            退出登录
-          </el-button>
+        </span>
+        <el-button
+          class="layout__logout"
+          link
+          type="primary"
+          :loading="loggingOut"
+          @click="handleLogout"
+        >
+          退出登录
+        </el-button>
+      </div>
+    </el-header>
+
+    <el-container class="layout__body">
+      <el-aside class="layout__aside" :width="`${APP_SIDEBAR_WIDTH}px`">
+        <p class="layout__nav-caption">学习空间</p>
+        <!-- 当前菜单按路由高亮：默认值随 route.path 变化，刷新后也能保持 -->
+        <el-menu router :default-active="activeMenu" class="layout__menu">
+          <!-- 学习计划：没有 study-plan:* 权限时不渲染（v-if 响应式，权限变化后自动恢复） -->
+          <el-menu-item
+            v-if="hasAnyPermission(STUDY_PLAN_PERMISSIONS)"
+            index="/study-plans"
+          >
+            <span class="layout__nav-dot" aria-hidden="true"></span>
+            <span>学习计划</span>
+          </el-menu-item>
+          <el-menu-item index="/settings">
+            <span class="layout__nav-dot" aria-hidden="true"></span>
+            <span>学习设置</span>
+          </el-menu-item>
+          <!-- 文件：需要 file:view；用 v-if 而不是 v-permission，避免权限恢复后菜单不回来 -->
+          <el-menu-item v-if="hasPermission('file:view')" index="/files">
+            <span class="layout__nav-dot" aria-hidden="true"></span>
+            <span>文件</span>
+          </el-menu-item>
+          <el-menu-item index="/search">
+            <span class="layout__nav-dot" aria-hidden="true"></span>
+            <span>资料搜索</span>
+          </el-menu-item>
+          <el-menu-item index="/chat">
+            <span class="layout__nav-dot" aria-hidden="true"></span>
+            <span>AI 答疑</span>
+          </el-menu-item>
+          <!-- 管理后台入口：按权限码显隐，学生无 admin:user:list / admin:role:list 时不渲染 -->
+          <el-menu-item
+            v-if="hasAnyPermission(ADMIN_MENU_PERMISSIONS)"
+            index="/admin/dashboard"
+            class="layout__admin-entry"
+            @click="rememberStudentPath"
+          >
+            <span class="layout__nav-dot" aria-hidden="true"></span>
+            <span>管理后台</span>
+          </el-menu-item>
+        </el-menu>
+
+        <div class="layout__aside-foot">
+          <span class="layout__aside-foot-dot" aria-hidden="true"></span>
+          学习数据仅对当前账号可见
         </div>
-      </el-header>
-      <el-main>
+      </el-aside>
+
+      <el-main class="layout__main">
         <router-view />
       </el-main>
     </el-container>
@@ -68,6 +111,8 @@ const activeMenu = computed(() => route.path)
 const authStore = useAuthStore()
 const notificationStore = useNotificationStore()
 const { hasAnyPermission, hasPermission } = usePermission()
+const APP_SIDEBAR_WIDTH = 232
+const STUDENT_RETURN_PATH_KEY = 'student_return_path'
 
 /**
  * 管理后台入口所需权限码（数组为「或」逻辑）。
@@ -78,12 +123,20 @@ const ADMIN_MENU_PERMISSIONS: string[] = ['admin:user:list', 'admin:role:list']
 
 /** 右上角展示名：优先昵称，其次用户名 */
 const displayName = computed(() => authStore.nickname || authStore.username || '未登录')
+const accountInitial = computed(() => displayName.value.trim().charAt(0).toUpperCase() || '学')
 
 /** 退出请求进行中标记，防止重复点击 */
 const loggingOut = ref(false)
 
 /** 通知抽屉显隐：由铃铛打开，抽屉自己负责拉列表 */
 const drawerVisible = ref(false)
+
+/** 进入后台前记录学生端位置，回来时恢复原页面，避免掉回默认页丢失当前上下文 */
+function rememberStudentPath(): void {
+  if (!route.path.startsWith('/admin')) {
+    sessionStorage.setItem(STUDENT_RETURN_PATH_KEY, route.fullPath)
+  }
+}
 
 /** Mock 实时推送实例：只在开发环境 + 开关打开时创建，卸载时必须 stop */
 let mockRealtime: NotificationMockRealtime | null = null
@@ -138,25 +191,96 @@ async function handleLogout(): Promise<void> {
 
 <style scoped>
 .layout {
-  height: 100vh;
+  min-height: 100vh;
+  background: #ffffff;
 }
 
 .layout__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--el-border-color-light);
+  gap: var(--app-space-6);
+  flex: none;
+  padding: 0 var(--app-space-6);
+  border-bottom: 1px solid var(--app-color-border);
+  background: rgb(255 255 255 / 94%);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 4px 20px rgb(37 57 44 / 5%);
+}
+
+.layout__brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.layout__brand-mark {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border-radius: 11px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: var(--app-gradient-brand);
+  box-shadow: 0 9px 22px rgb(65 112 72 / 24%);
+}
+
+.layout__brand-text {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .layout__title {
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--app-color-text);
+}
+
+.layout__role-tag {
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--app-color-primary) 20%, #fff);
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--app-color-primary);
+  background: #ffffff;
+  box-shadow: 0 3px 10px rgb(37 57 44 / 6%);
 }
 
 .layout__user {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
+  min-width: 0;
+}
+
+.layout__account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.layout__avatar {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--app-color-primary-strong);
+  background: linear-gradient(145deg, #edf7e8 0%, #d9edc4 100%);
+  box-shadow: 0 4px 12px rgb(101 168 111 / 12%);
 }
 
 .layout__user-name {
@@ -167,33 +291,189 @@ async function handleLogout(): Promise<void> {
   color: var(--el-text-color-regular);
 }
 
-/**
- * 窄屏（≤768）：侧栏 220px 会把内容挤成一条，改成顶部横向菜单。
- * 只调整壳层布局，不动任何业务组件。
- */
+.layout__logout {
+  flex: none;
+}
+
+.layout__body {
+  min-height: 0;
+}
+
+.layout__aside {
+  display: flex;
+  flex: 0 0 var(--app-sidebar-width);
+  flex-direction: column;
+  padding: 20px 14px 18px;
+  border-right: 1px solid var(--app-color-border);
+  background: #ffffff;
+  box-shadow: 6px 0 24px rgb(37 57 44 / 4%);
+}
+
+.layout__nav-caption {
+  margin: 0 12px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--app-color-text-muted);
+}
+
+.layout__menu {
+  flex: 1;
+  border-right: 0;
+  background: transparent;
+}
+
+.layout__menu :deep(.el-menu-item) {
+  height: 46px;
+  margin: 4px 0;
+  padding: 0 14px !important;
+  border-radius: 14px;
+  color: var(--app-color-text-secondary);
+  line-height: 46px;
+  transition:
+    color var(--app-motion-fast) var(--app-ease-standard),
+    background-color var(--app-motion-fast) var(--app-ease-standard);
+}
+
+.layout__menu :deep(.el-menu-item:hover) {
+  color: var(--app-color-text);
+  background: #f5f8f6;
+}
+
+.layout__menu :deep(.el-menu-item.is-active) {
+  color: var(--app-color-primary-strong);
+  font-weight: 650;
+  background: linear-gradient(90deg, #edf7e8 0%, #f7fbf4 100%);
+  box-shadow:
+    inset 3px 0 0 var(--app-color-primary),
+    0 5px 14px rgb(58 91 63 / 6%);
+}
+
+.layout__nav-dot {
+  width: 7px;
+  height: 7px;
+  margin-right: 11px;
+  flex: none;
+  border-radius: 50%;
+  background: #b9c9d0;
+  transition:
+    background-color var(--app-motion-fast) var(--app-ease-standard),
+    box-shadow var(--app-motion-fast) var(--app-ease-standard);
+}
+
+.layout__menu :deep(.el-menu-item.is-active) .layout__nav-dot {
+  background: var(--app-color-primary);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--app-color-primary) 12%, transparent);
+}
+
+.layout__admin-entry {
+  margin-top: auto !important;
+}
+
+.layout__aside-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 10px 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--app-color-border);
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--app-color-text-muted);
+  background: #ffffff;
+  border-radius: 10px;
+}
+
+.layout__aside-foot-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--app-color-success);
+}
+
+.layout__main {
+  min-width: 0;
+  padding: var(--app-page-gutter);
+  background: #ffffff;
+}
+
+/* 窄屏：顶栏置顶，侧栏改为横向菜单，避免菜单背景截断和内容被 232px 固定挤压 */
 @media (max-width: 768px) {
-  .layout {
-    flex-direction: column !important;
+  .layout__header {
+    height: 60px !important;
+    padding: 0 14px;
   }
 
-  .layout > .el-aside {
+  .layout__brand {
+    gap: 9px;
+  }
+
+  .layout__brand-mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    font-size: 13px;
+  }
+
+  .layout__brand-text {
+    display: block;
+  }
+
+  .layout__role-tag {
+    display: none;
+  }
+
+  .layout__body {
+    flex-direction: column;
+  }
+
+  .layout__aside {
     width: 100% !important;
-    height: auto;
     flex: none;
-    border-bottom: 1px solid var(--el-border-color-light);
+    height: auto;
+    padding: 8px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--app-color-border);
+    background: #ffffff;
   }
 
-  .layout > .el-aside :deep(.el-menu) {
+  .layout__nav-caption,
+  .layout__aside-foot {
+    display: none;
+  }
+
+  .layout__menu {
     display: flex;
     flex-direction: row;
+    gap: 4px;
+    flex: none;
     overflow-x: auto;
     border-right: none;
+    scrollbar-width: none;
   }
 
-  .layout > .el-aside :deep(.el-menu-item) {
+  .layout__menu::-webkit-scrollbar {
+    display: none;
+  }
+
+  .layout__menu :deep(.el-menu-item) {
     flex: none;
-    height: 44px;
-    line-height: 44px;
+    height: 40px;
+    margin: 0;
+    padding: 0 13px !important;
+    line-height: 40px;
+    white-space: nowrap;
+  }
+
+  .layout__nav-dot {
+    width: 5px;
+    height: 5px;
+    margin-right: 8px;
+  }
+
+  .layout__main {
+    padding: 16px;
   }
 
   .layout__title {
@@ -201,17 +481,35 @@ async function handleLogout(): Promise<void> {
   }
 
   .layout__user {
-    gap: 8px;
+    gap: 9px;
   }
 }
 
 @media (max-width: 480px) {
+  .layout__avatar,
   .layout__user-name {
     display: none;
   }
 
-  .layout :deep(.el-header) {
-    padding: 0 12px;
+  .layout__logout {
+    margin-left: 0 !important;
+  }
+
+  .layout__aside {
+    padding-inline: 10px;
+  }
+
+  .layout__menu {
+    gap: 2px;
+  }
+
+  .layout__menu :deep(.el-menu-item) {
+    padding: 0 9px !important;
+    font-size: 13px;
+  }
+
+  .layout__nav-dot {
+    display: none;
   }
 }
 </style>

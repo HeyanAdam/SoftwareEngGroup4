@@ -49,9 +49,10 @@ import AdminPageHeader from '../layout/components/AdminPageHeader.vue'
   flex-direction: column;
   gap: 8px;
   padding: 20px 18px;
-  background: #fff;
+  background: var(--app-gradient-surface);
+  box-shadow: var(--app-shadow-card);
   border: 1px solid var(--el-border-color-light);
-  border-radius: 8px;
+  border-radius: 18px;
 }
 
 .admin-overview__label {
@@ -62,7 +63,7 @@ import AdminPageHeader from '../layout/components/AdminPageHeader.vue'
 .admin-overview__value {
   font-size: 30px;
   font-weight: 600;
-  color: #1f4d3d;
+  color: var(--app-color-primary-strong);
 }
 
 .admin-overview__note {
@@ -73,9 +74,9 @@ import AdminPageHeader from '../layout/components/AdminPageHeader.vue'
 .admin-overview__hint {
   margin-top: 20px;
   padding: 18px 20px;
-  background: #fff;
+  background: var(--app-gradient-surface);
   border: 1px dashed var(--el-border-color-light);
-  border-radius: 8px;
+  border-radius: 18px;
 }
 
 .admin-overview__hint h3 {
