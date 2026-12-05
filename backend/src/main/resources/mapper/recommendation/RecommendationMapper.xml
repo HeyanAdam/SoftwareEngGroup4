@@ -61,6 +61,25 @@
         ORDER BY score DESC, id DESC
     </select>
 
+    <select id="selectActiveByUserSceneAndKnowledgePoint" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM user_recommendation
+        WHERE user_id = #{userId}
+          AND scene = #{scene}
+          AND knowledge_point_id = #{knowledgePointId}
+          AND status = 'ACTIVE'
+          AND (expires_at IS NULL OR expires_at > #{now})
+        ORDER BY score DESC, id DESC
+    </select>
+
+    <select id="selectLatestRealtimeKnowledgePointId" resultType="java.lang.Long">
+        SELECT knowledge_point_id
+        FROM realtime_user_profile
+        WHERE user_id = #{userId}
+        ORDER BY last_active_at DESC, update_time DESC
+        LIMIT 1
+    </select>
+
     <select id="selectActiveByUserSceneAndContext" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/>
         FROM user_recommendation
@@ -87,6 +106,30 @@
           AND question_id IS NOT NULL
           AND create_time &gt;= #{since}
     </select>
+
+    <select id="selectRecentQuestionIdsByScene" resultType="java.lang.Long">
+        SELECT DISTINCT question_id FROM user_recommendation
+        WHERE user_id = #{userId}
+          AND scene = #{scene}
+          AND question_id IS NOT NULL
+          AND create_time &gt;= #{since}
+    </select>
+
+    <update id="expireActiveRealtimeExcept">
+        UPDATE user_recommendation
+        SET status = 'EXPIRED',
+            update_time = NOW()
+        WHERE user_id = #{userId}
+          AND scene = 'REALTIME_PROFILE'
+          AND knowledge_point_id = #{knowledgePointId}
+          AND status = 'ACTIVE'
+        <if test="keepIds != null and !keepIds.isEmpty()">
+          AND id NOT IN
+          <foreach collection="keepIds" item="id" open="(" separator="," close=")">
+            #{id}
+          </foreach>
+        </if>
+    </update>
 
     <insert id="insert" parameterType="com.group4.kaoyan.modules.recommendation.entity.UserRecommendation"
             useGeneratedKeys="true" keyProperty="id">

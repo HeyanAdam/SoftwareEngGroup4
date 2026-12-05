@@ -37,21 +37,6 @@ public class RealtimeRecommendationService {
         if (!valid(message) || !message.recommendationTrigger()) {
             return 0;
         }
-        String throttleKey = "learning:recommendation:throttle:"
-                + message.userId() + ":" + message.knowledgePointId();
-        Boolean acquired;
-        try {
-            acquired = redisTemplate.opsForValue().setIfAbsent(
-                    throttleKey, message.eventId(), Duration.ofSeconds(throttleSeconds));
-        } catch (Exception e) {
-            log.warn("推荐节流Redis不可用，按规则继续执行 userId={} kpId={} err={}",
-                    message.userId(), message.knowledgePointId(), e.getMessage());
-            acquired = Boolean.TRUE;
-        }
-        if (!Boolean.TRUE.equals(acquired)) {
-            return 0;
-        }
-
         RealtimeProfileView profile = profileRepository.load(message);
         if (profile == null || profile.userId() == null
                 || !message.userId().equals(profile.userId())
@@ -67,9 +52,23 @@ public class RealtimeRecommendationService {
         if (!highNeed(profile)) {
             return 0;
         }
+        String throttleKey = "learning:recommendation:throttle:"
+                + message.userId() + ":" + message.knowledgePointId();
+        Boolean acquired;
+        try {
+            acquired = redisTemplate.opsForValue().setIfAbsent(
+                    throttleKey, message.eventId(), Duration.ofSeconds(throttleSeconds));
+        } catch (Exception e) {
+            log.warn("推荐节流Redis不可用，按规则继续执行 userId={} kpId={} err={}",
+                    message.userId(), message.knowledgePointId(), e.getMessage());
+            acquired = Boolean.TRUE;
+        }
+        if (!Boolean.TRUE.equals(acquired)) {
+            return 0;
+        }
 
         List<UserRecommendation> items = recommendationEngine.generateREALTIME(
-                message.userId(), point, profile, message.lastMessageId(), maxItems);
+                message.userId(), point, profile, maxItems);
         if (items.isEmpty()) {
             return 0;
         }
@@ -86,11 +85,13 @@ public class RealtimeRecommendationService {
     }
 
     private static boolean highNeed(RealtimeProfileView profile) {
-        BigDecimal mastery = profile.masteryScore() == null
-                ? BigDecimal.ZERO : profile.masteryScore();
         BigDecimal confusion = profile.confusionScore() == null
                 ? BigDecimal.ZERO : profile.confusionScore();
-        return mastery.compareTo(new BigDecimal("0.60")) <= 0
+        int repeatedQuestions = profile.questionCount5m() == null ? 0 : profile.questionCount5m();
+        int recentWrong = profile.wrongCount30m() == null ? 0 : profile.wrongCount30m();
+        // 单次提问只更新画像，不立即推题；出现重复求助、错题或明显困惑后才触发。
+        return repeatedQuestions >= 2
+                || recentWrong >= 1
                 || confusion.compareTo(new BigDecimal("0.30")) >= 0;
     }
 }

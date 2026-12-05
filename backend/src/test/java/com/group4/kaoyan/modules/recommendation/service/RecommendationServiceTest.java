@@ -139,6 +139,24 @@ class RecommendationServiceTest {
         assertEquals(1, result.items().size());
     }
 
+    @Test
+    @DisplayName("list:REALTIME_PROFILE 只返回最近活跃画像知识点")
+    void realtimeListScopesToLatestKnowledgePoint() {
+        UserRecommendation current = rec(9L, "ACTIVE", new BigDecimal("0.88"));
+        current.setScene("REALTIME_PROFILE");
+        current.setKnowledgePointId(3L);
+        when(recommendationMapper.selectLatestRealtimeKnowledgePointId(USER_ID)).thenReturn(3L);
+        when(recommendationMapper.selectActiveByUserSceneAndKnowledgePoint(
+                USER_ID, "REALTIME_PROFILE", 3L, NOW)).thenReturn(List.of(current));
+
+        RecommendationListVO result =
+                service.list(USER_ID, "REALTIME_PROFILE", null, null, 3);
+
+        assertEquals(List.of(9L), result.items().stream().map(RecommendationVO::id).toList());
+        verify(recommendationMapper, never()).selectActiveByUserScene(
+                anyLong(), anyString(), any());
+    }
+
     // ===== list 缓存与排序 =====
 
     @Test

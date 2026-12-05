@@ -244,7 +244,7 @@ public class RecommendationEngine {
      */
     public List<UserRecommendation> generateREALTIME(Long userId, KnowledgePoint kp,
                                                      RealtimeProfileView profile,
-                                                     Long lastMessageId, int limit) {
+                                                     int limit) {
         if (userId == null || kp == null || kp.getId() == null) {
             return List.of();
         }
@@ -256,25 +256,28 @@ public class RecommendationEngine {
                 nvl(profile.questionCount5m()) + nvl(profile.wrongCount30m()));
         KnowledgeStateView state = new KnowledgeStateView(mastery, confusion, evidence, null);
         List<QuestionRecommendationService.Candidate> candidates =
-                questionRecommendationService.findCandidates(
+                questionRecommendationService.findRealtimeCandidates(
                         userId, kp, ConfusionType.CONCEPT_MISSING, state, limit);
         if (candidates.isEmpty()) {
             return List.of();
         }
 
         LocalDateTime now = LocalDateTime.now(studyClock);
-        String ctxType = lastMessageId == null ? "KNOWLEDGE_POINT" : "MESSAGE";
-        Long ctxId = lastMessageId == null ? kp.getId() : lastMessageId;
-        String reason = "最近 5 分钟提问 " + (profile == null ? 0 : nvl(profile.questionCount5m()))
-                + " 次，30 分钟内答错 " + (profile == null ? 0 : nvl(profile.wrongCount30m()))
-                + " 次，建议先巩固「" + kp.getName() + "」";
+        String reason = "近期学习画像显示：掌握度 "
+                + percent(profile == null ? BigDecimal.ZERO : profile.masteryScore())
+                + "，困惑度 " + percent(profile == null ? BigDecimal.ZERO : profile.confusionScore())
+                + "，7 天答题正确率 "
+                + percent(profile == null ? BigDecimal.ZERO : profile.correctRate7d())
+                + "；最近 5 分钟提问 " + (profile == null ? 0 : nvl(profile.questionCount5m()))
+                + " 次、30 分钟内答错 " + (profile == null ? 0 : nvl(profile.wrongCount30m()))
+                + " 次，建议巩固「" + kp.getName() + "」";
         List<UserRecommendation> result = new ArrayList<>();
         for (QuestionRecommendationService.Candidate candidate : candidates) {
             Question q = candidate.question();
             int minutes = "EASY".equals(q.getDifficulty()) ? 5
                     : "HARD".equals(q.getDifficulty()) ? 12 : 8;
             String title = "完成 1 道" + kp.getName() + typeName(q.getType());
-            UserRecommendation rec = buildRec(userId, "REALTIME_PROFILE", ctxType, ctxId,
+            UserRecommendation rec = buildRec(userId, "REALTIME_PROFILE", "KNOWLEDGE_POINT", kp.getId(),
                     "QUESTION", title, reason, "CREATE_TASK", "加入今日计划", null,
                     candidate.score(), minutes, kp.getSubject(), kp.getName(),
                     "RT:" + userId + ":" + kp.getId() + ":QUESTION:" + q.getId());
@@ -287,6 +290,16 @@ public class RecommendationEngine {
             result.add(rec);
         }
         return result;
+    }
+
+    private static String percent(BigDecimal value) {
+        if (value == null) {
+            return "0%";
+        }
+        return value.multiply(new BigDecimal("100"))
+                .setScale(0, java.math.RoundingMode.HALF_UP)
+                .stripTrailingZeros()
+                .toPlainString() + "%";
     }
 
     /**
