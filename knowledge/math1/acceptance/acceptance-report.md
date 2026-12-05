@@ -30,6 +30,9 @@ python knowledge/math1/tools/build_import.py
 
 ## 3. 后台真实导入记录（执行后回填）
 
+> 执行入口：`acceptance/RUN-A-执行手册.md`；导入与发布用 `python knowledge/math1/tools/acceptance_cli.py`。
+> 上传参数与发布门禁用例已生成：`import/documents-manifest.json`、`evaluation/document-smoke-queries.csv`。
+
 | 步骤 | 预期 | 实际 | 时间 | 操作人 |
 |---|---|---|---|---|
 | 新建知识库“考研数学一” | 科目=数学一，状态 PUBLISHED | `kbId=1`，`status=PUBLISHED` | 2026-11-30 | content_admin |
@@ -47,7 +50,7 @@ python knowledge/math1/tools/build_import.py
 ## 4. 检索评测
 
 - 数据集：`evaluation/retrieval-queries.csv`（25 条覆盖内 + 5 条范围外）
-- 记录表：`evaluation/retrieval-results.csv`
+- 记录表：`evaluation/retrieval-results.csv`（`acceptance_cli.py eval` 自动写入）+ `retrieval-summary.json`
 - 服务端条件：相似度阈值 0.3、TopK 默认 6（后台可选 3/5/10）
 - 判定：Top1 知识点正确率、Top5 文档命中率、切片完整性
 
