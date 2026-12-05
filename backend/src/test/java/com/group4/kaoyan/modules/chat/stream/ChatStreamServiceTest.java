@@ -35,6 +35,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -270,11 +271,16 @@ class ChatStreamServiceTest {
 
         org.mockito.ArgumentCaptor<Object> captor =
                 org.mockito.ArgumentCaptor.forClass(Object.class);
-        verify(eventPublisher).publishEvent(captor.capture());
-        assertTrue(captor.getValue()
-                instanceof com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent);
+        verify(eventPublisher, times(2)).publishEvent(captor.capture());
+        assertTrue(captor.getAllValues().stream().anyMatch(value ->
+                value instanceof com.group4.kaoyan.modules.learning.dto.ChatQuestionAskedEvent));
         com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent event =
-                (com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent) captor.getValue();
+                (com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent)
+                        captor.getAllValues().stream()
+                                .filter(value -> value instanceof
+                                        com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent)
+                                .findFirst()
+                                .orElseThrow();
         assertEquals(7L, event.userId());
         assertEquals(10L, event.conversationId());
         assertEquals(200L, event.assistantMessageId());
@@ -284,7 +290,7 @@ class ChatStreamServiceTest {
     }
 
     @Test
-    @DisplayName("模型失败：不发布完成事件")
+    @DisplayName("模型失败：保留提问行为，但不发布回答完成事件")
     void shouldNotPublishEventOnFailure() {
         when(retrievalService.retrieve(anyLong(), anyString(), anyBoolean())).thenReturn(List.of());
         when(llmClient.streamChat(any())).thenReturn(Flux.error(
@@ -292,7 +298,11 @@ class ChatStreamServiceTest {
 
         collect(context(false), "问题");
 
-        verify(eventPublisher, never()).publishEvent(any());
+        org.mockito.ArgumentCaptor<Object> captor =
+                org.mockito.ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher).publishEvent(captor.capture());
+        assertTrue(captor.getValue()
+                instanceof com.group4.kaoyan.modules.learning.dto.ChatQuestionAskedEvent);
     }
 
     @Test

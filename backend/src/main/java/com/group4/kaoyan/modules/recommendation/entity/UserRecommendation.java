@@ -13,7 +13,7 @@ public class UserRecommendation {
 
     private Long id;
     private Long userId;
-    /** TODAY / CHAT / TASK_COMPLETE */
+    /** TODAY / CHAT / TASK_COMPLETE / REALTIME_PROFILE */
     private String scene;
     private String contextType;
     private Long contextId;
