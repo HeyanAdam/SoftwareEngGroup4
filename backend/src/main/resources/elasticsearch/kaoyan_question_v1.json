@@ -1,0 +1,44 @@
+{
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 0,
+    "analysis": {
+      "analyzer": {
+        "default": {
+          "type": "ik_max_word"
+        }
+      }
+    }
+  },
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "id": {"type": "keyword"},
+      "questionId": {"type": "long"},
+      "questionCode": {"type": "keyword"},
+      "stem": {
+        "type": "text",
+        "analyzer": "ik_max_word",
+        "search_analyzer": "ik_smart"
+      },
+      "subjectCode": {"type": "keyword"},
+      "subjectName": {"type": "keyword"},
+      "type": {"type": "keyword"},
+      "resultType": {"type": "keyword"},
+      "difficulty": {"type": "keyword"},
+      "difficultyRank": {"type": "integer"},
+      "knowledgePointIds": {"type": "long"},
+      "knowledgePointNames": {
+        "type": "text",
+        "analyzer": "ik_max_word",
+        "search_analyzer": "ik_smart",
+        "fields": {
+          "keyword": {"type": "keyword", "ignore_above": 256}
+        }
+      },
+      "reviewStatus": {"type": "keyword"},
+      "publishStatus": {"type": "keyword"},
+      "updatedAt": {"type": "date", "format": "strict_date_optional_time||epoch_millis"}
+    }
+  }
+}

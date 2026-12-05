@@ -14,6 +14,7 @@ import com.group4.kaoyan.modules.knowledge.entity.QuestionKnowledgePoint;
 import com.group4.kaoyan.modules.knowledge.mapper.KnowledgePointMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.QuestionKnowledgePointMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.QuestionMapper;
+import com.group4.kaoyan.modules.search.sync.SearchIndexSyncProducer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -44,6 +45,7 @@ public class QuestionAdminService {
     private final QuestionKnowledgePointMapper questionKpMapper;
     private final KnowledgePointMapper knowledgePointMapper;
     private final ObjectMapper objectMapper;
+    private final SearchIndexSyncProducer searchIndexSyncProducer;
 
     public record KpLink(Long id, String relationType) {
     }
@@ -155,10 +157,12 @@ public class QuestionAdminService {
                 .setSql("version = version + 1")
                 .set(Question::getUpdateTime, LocalDateTime.now()));
         replaceLinks(id, req);
+        searchIndexSyncProducer.questionUpsert(id);
         return get(id);
     }
 
     /** 审核通过；已通过则幂等返回 */
+    @Transactional
     public QuestionVO approve(Long id) {
         Question q = require(id);
         if (KnowledgeConstants.REVIEW_APPROVED.equals(q.getReviewStatus())) {
@@ -169,11 +173,13 @@ public class QuestionAdminService {
                 .set(Question::getReviewStatus, KnowledgeConstants.REVIEW_APPROVED)
                 .setSql("version = version + 1")
                 .set(Question::getUpdateTime, LocalDateTime.now()));
+        searchIndexSyncProducer.questionUpsert(id);
         log.info("题目审核通过 questionId={}", id);
         return get(id);
     }
 
     /** 发布；必须已审核通过且至少一个 PRIMARY 知识点 */
+    @Transactional
     public QuestionVO publish(Long id) {
         Question q = require(id);
         if (KnowledgeConstants.PUBLISH_PUBLISHED.equals(q.getPublishStatus())) {
@@ -190,6 +196,7 @@ public class QuestionAdminService {
                 .set(Question::getPublishStatus, KnowledgeConstants.PUBLISH_PUBLISHED)
                 .setSql("version = version + 1")
                 .set(Question::getUpdateTime, LocalDateTime.now()));
+        searchIndexSyncProducer.questionUpsert(id);
         log.info("题目已发布 questionId={}", id);
         return get(id);
     }
@@ -199,6 +206,7 @@ public class QuestionAdminService {
         require(id);
         questionKpMapper.deleteByQuestionId(id);
         questionMapper.deleteById(id);
+        searchIndexSyncProducer.questionDelete(id);
     }
 
     // ---------- 导入 ----------
@@ -233,10 +241,12 @@ public class QuestionAdminService {
                     q.setUpdateTime(LocalDateTime.now());
                     questionMapper.insert(q);
                     replaceLinks(q.getId(), req);
+                    searchIndexSyncProducer.questionUpsert(q.getId());
                     created++;
                 } else {
                     boolean changed = applyImport(exist, req);
                     if (changed) {
+                        searchIndexSyncProducer.questionUpsert(exist.getId());
                         updated++;
                     } else {
                         skipped++;

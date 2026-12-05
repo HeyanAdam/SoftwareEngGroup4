@@ -15,6 +15,7 @@ import com.group4.kaoyan.modules.knowledge.mapper.DocumentKnowledgePointMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.DocumentMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.KbMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.KnowledgePointMapper;
+import com.group4.kaoyan.modules.search.sync.SearchIndexSyncProducer;
 import com.group4.kaoyan.platform.ai.vectorstore.VectorStore;
 import com.group4.kaoyan.platform.messaging.service.AsyncTaskService;
 import com.group4.kaoyan.platform.storage.StorageService;
@@ -59,6 +60,7 @@ public class KnowledgeService {
     private final KnowledgePointMapper knowledgePointMapper;
     private final StorageService storageService;
     private final VectorStore vectorStore;
+    private final SearchIndexSyncProducer searchIndexSyncProducer;
     private final DocumentProcessService documentProcessService;
     private final AsyncTaskService asyncTaskService;
 
@@ -150,6 +152,7 @@ public class KnowledgeService {
             }
             docKpMapper.deleteByDocumentId(doc.getId());
             chunkMapper.deleteByDocId(doc.getId());
+            searchIndexSyncProducer.materialDelete(doc.getId());
         }
         documentMapper.delete(Wrappers.<KbDocument>lambdaQuery().eq(KbDocument::getKbId, kb.getId()));
         vectorStore.deleteByKbId(kb.getId());
@@ -259,6 +262,7 @@ public class KnowledgeService {
         chunkMapper.deleteByDocId(docId);
         documentMapper.deleteById(docId);
         kbMapper.updateById(incDocCount(doc.getKbId(), -1));
+        searchIndexSyncProducer.materialDelete(docId);
     }
 
     /**
