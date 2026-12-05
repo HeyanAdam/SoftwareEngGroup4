@@ -394,8 +394,8 @@ onMounted(() => {
   min-height: 420px;
   padding: 14px;
   border: 1px solid var(--el-border-color-light);
-  border-radius: 8px;
-  background: #fff;
+  border-radius: 18px;
+  background: var(--app-gradient-surface);
 }
 
 .admin-roles__matrix.is-empty {
@@ -451,8 +451,8 @@ onMounted(() => {
 }
 
 .admin-roles__badge.is-lock {
-  background: #eef4f1;
-  color: #2c6a52;
+  background: #e7f3db;
+  color: var(--app-color-primary);
 }
 
 .admin-roles__notice {
@@ -460,7 +460,7 @@ onMounted(() => {
   padding: 8px 10px;
   border: 1px solid #dfece4;
   border-radius: 6px;
-  background: #f5faf7;
+  background: #f3f9ed;
   font-size: 12px;
   line-height: 1.7;
   color: #3f6b57;
@@ -471,8 +471,8 @@ onMounted(() => {
   top: 12px;
   padding: 14px;
   border: 1px solid var(--el-border-color-light);
-  border-radius: 8px;
-  background: #fff;
+  border-radius: 18px;
+  background: var(--app-gradient-surface);
 }
 
 .admin-roles__summary-title {
@@ -513,7 +513,7 @@ onMounted(() => {
 .admin-roles__selected {
   font-size: 18px;
   font-weight: 600;
-  color: #2c6a52;
+  color: var(--app-color-primary);
 }
 
 .admin-roles__total {
@@ -540,7 +540,7 @@ onMounted(() => {
   margin-top: 14px;
   padding: 8px 10px;
   border-radius: 6px;
-  background: #f7f9f8;
+  background: #f6faf2;
   font-size: 11px;
   line-height: 1.7;
   color: #8a9a93;

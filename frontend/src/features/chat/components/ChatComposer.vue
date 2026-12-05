@@ -76,9 +76,13 @@ function onKeydown(event: KeyboardEvent): void {
 .composer {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--el-border-color-light);
+  gap: 10px;
+  flex: none;
+  padding: 14px 18px 16px;
+  border: 0;
+  border-radius: 0;
+  background: #ffffff;
+  box-shadow: none;
 }
 
 .composer__toolbar {
@@ -97,8 +101,43 @@ function onKeydown(event: KeyboardEvent): void {
   color: var(--el-text-color-secondary);
 }
 
+.composer :deep(.el-textarea__inner) {
+  padding: 10px 12px;
+  border-radius: var(--app-radius-md);
+  background: #ffffff;
+  box-shadow: 0 0 0 1px var(--el-input-border-color) inset;
+}
+
+.composer :deep(.el-textarea__inner:hover) {
+  box-shadow: 0 0 0 1px var(--el-input-hover-border-color) inset;
+}
+
+.composer :deep(.el-textarea__inner:focus),
+.composer :deep(.el-textarea__inner.is-focus) {
+  box-shadow: 0 0 0 1px var(--el-input-focus-border-color) inset !important;
+}
+
 .composer__actions {
   display: flex;
   justify-content: flex-end;
+}
+
+.composer__actions :deep(.el-button) {
+  min-width: 82px;
+}
+
+@media (max-width: 600px) {
+  .composer {
+    padding: 12px;
+  }
+
+  .composer__toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .composer__kb {
+    width: 100%;
+  }
 }
 </style>

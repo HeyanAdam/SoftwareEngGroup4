@@ -1,24 +1,31 @@
 :root {
-  /* 品牌与语义色 */
-  --app-color-primary: #2f7659;
-  --app-color-primary-strong: #173f31;
-  --app-color-accent: #c9ee8b;
-  --app-color-accent-warm: #f2aa84;
-  --app-color-info: #3568bd;
-  --app-color-success: #2a7d4f;
-  --app-color-warning: #9a5f0f;
-  --app-color-danger: #bc4545;
+  /* 白色主画布 + 青提绿点缀：绿色只用于品牌、选中、主操作和轻提示 */
+  --app-color-primary: #65a86f;
+  --app-color-primary-strong: #3f6e47;
+  --app-color-accent: #b7dd8b;
+  --app-color-accent-warm: #e8bd78;
+  --app-color-info: #547e86;
+  --app-color-success: #4b9561;
+  --app-color-warning: #b98238;
+  --app-color-danger: #c15c5c;
 
   /* 文字与表面 */
-  --app-color-text: #1f2b26;
-  --app-color-text-secondary: #56645d;
-  --app-color-text-muted: #616e67;
-  --app-color-border: #dfe8e2;
-  --app-color-bg: #f4f1e9;
-  --app-color-surface: #fffdf7;
-  --app-color-surface-soft: #e2f1e8;
-  --app-color-user-bubble: #e8f6ee;
-  --app-color-user-bubble-text: #184a31;
+  --app-color-text: #25382b;
+  --app-color-text-secondary: #526459;
+  --app-color-text-muted: #617266;
+  --app-color-border: #e0e8e2;
+  --app-color-bg: #ffffff;
+  --app-color-surface: #ffffff;
+  --app-color-surface-soft: #f4f8f5;
+  --app-color-user-bubble: #edf7e8;
+  --app-color-user-bubble-text: #345a3a;
+
+  /* 设计渐变与投影 */
+  --app-gradient-page: #ffffff;
+  --app-gradient-brand: linear-gradient(135deg, #a9d58c 0%, #67ad73 46%, #3f7048 100%);
+  --app-gradient-primary: linear-gradient(135deg, #7dbb7e 0%, #65a86f 52%, #528e5b 100%);
+  --app-gradient-surface: #ffffff;
+  --app-gradient-soft: linear-gradient(145deg, #f4f8f5 0%, #ffffff 72%);
 
   /* 字号 */
   --app-font-size-xs: 12px;
@@ -41,14 +48,17 @@
   --app-space-12: 48px;
 
   /* 圆角 */
-  --app-radius-sm: 8px;
-  --app-radius-md: 12px;
-  --app-radius-lg: 16px;
+  --app-radius-sm: 10px;
+  --app-radius-md: 14px;
+  --app-radius-lg: 20px;
+  --app-radius-xl: 28px;
+  --app-radius-pill: 999px;
 
   /* 边框与阴影 */
   --app-border-width: 1px;
-  --app-shadow-card: 0 4px 16px rgb(31 43 38 / 6%);
-  --app-shadow-popover: 0 12px 32px rgb(31 43 38 / 12%);
+  --app-shadow-card: 0 8px 28px rgb(37 57 44 / 7%);
+  --app-shadow-card-hover: 0 14px 36px rgb(37 57 44 / 11%);
+  --app-shadow-popover: 0 18px 44px rgb(37 57 44 / 16%);
 
   /* 动效 */
   --app-motion-fast: 160ms;
@@ -61,7 +71,7 @@
 
   /* 布局 */
   --app-content-max: 1280px;
-  --app-sidebar-width: 224px;
+  --app-sidebar-width: 232px;
   --app-topbar-height: 64px;
   --app-page-gutter: 24px;
 

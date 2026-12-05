@@ -133,6 +133,10 @@ function formatTime(iso: string): string {
   padding: 8px;
 }
 
+.conv-list :deep(.el-empty) {
+  padding: 12px 0;
+}
+
 .conv-list__header {
   display: flex;
   align-items: center;
@@ -155,19 +159,23 @@ function formatTime(iso: string): string {
 
 .conv-list__item {
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: 14px;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: background-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .conv-list__item:hover {
-  background: var(--el-fill-color-light);
+  background: #f6f9f7;
 }
 
 .conv-list__item.is-active {
-  background: var(--el-color-primary-light-9);
-  border-color: var(--el-color-primary-light-7);
+  background: linear-gradient(90deg, #e1f1d3, #f7fcef);
+  border-color: #c9dfbb;
+  box-shadow: inset 3px 0 0 var(--app-color-primary);
 }
 
 .conv-list__item-title {
@@ -198,7 +206,8 @@ function formatTime(iso: string): string {
   transition: opacity 0.15s ease;
 }
 
-.conv-list__item:hover .conv-list__actions {
+.conv-list__item:hover .conv-list__actions,
+.conv-list__item:focus-within .conv-list__actions {
   opacity: 1;
 }
 
@@ -220,7 +229,7 @@ function formatTime(iso: string): string {
   padding: 4px 6px;
   font-size: 13px;
   border: 1px solid var(--el-color-primary-light-7);
-  border-radius: 4px;
+  border-radius: 7px;
   outline: none;
   box-sizing: border-box;
 }

@@ -38,8 +38,8 @@ withDefaults(
   place-items: center;
   border-radius: 50%;
   font-size: 15px;
-  color: #2f7cf6;
-  background: #eaf2ff;
+  color: var(--app-color-primary-strong);
+  background: linear-gradient(145deg, #e6f2d9, #f7fcef);
 }
 
 .coach-empty__title {

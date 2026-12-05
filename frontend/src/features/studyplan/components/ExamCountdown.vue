@@ -34,7 +34,7 @@ const daysText = computed(() => {
 
 <style scoped>
 .countdown {
-  border-radius: 8px;
+  border-radius: 20px;
   border-left: 4px solid var(--el-color-primary);
 }
 
