@@ -1,7 +1,7 @@
 <template>
   <el-drawer
     :model-value="modelValue"
-    title="命中详情"
+    title="命中摘要"
     size="480px"
     @update:model-value="emit('update:modelValue', $event)"
   >
@@ -21,8 +21,18 @@
           <dd>{{ item.subjectName }}</dd>
         </div>
         <div v-if="item.knowledgePointNames.length">
-          <dt>知识点</dt>
-          <dd>{{ item.knowledgePointNames.join('、') }}</dd>
+          <dt>知识点（点击可筛选）</dt>
+          <dd class="detail__points">
+            <button
+              v-for="(point, index) in item.knowledgePointNames"
+              :key="point"
+              type="button"
+              class="detail__point"
+              @click="emit('selectKnowledgePoint', item.knowledgePointIds?.[index] ?? null, point)"
+            >
+              {{ point }}
+            </button>
+          </dd>
         </div>
         <div v-if="item.pageNo">
           <dt>页码</dt>
@@ -37,6 +47,10 @@
           <dd>{{ item.updatedAt }}</dd>
         </div>
       </dl>
+
+      <p class="detail__notice">
+        这里展示的是命中片段与元数据；原资料正文请在知识库页面查看。
+      </p>
 
       <p v-if="item.resultType === 'QUESTION'" class="detail__notice">
         搜索结果只返回题干，不含答案与解析；开始练习后再作答。
@@ -62,14 +76,15 @@ import {
 } from '../search.types'
 
 /**
- * 命中详情抽屉：在使用搜索返回字段的前提下提供「查看资料 / 开始练习」的落点（契约 §5.4）。
- * 不请求正文，也不渲染答案与解析。
+ * 命中摘要抽屉：只展示搜索返回的片段与元数据，不请求正文（契约 §5.4）。
+ * 知识点可点，与结果卡共用同一个筛选闭环；题目不渲染答案与解析。
  */
 const props = defineProps<{ modelValue: boolean; item: SearchItem | null }>()
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
   askAi: [item: SearchItem]
+  selectKnowledgePoint: [id: number | null, name: string]
 }>()
 
 const label = computed(() => (props.item ? SEARCH_TYPE_LABELS[props.item.resultType] : ''))
@@ -130,6 +145,26 @@ const difficultyText = computed(() => {
   margin: 0;
   font-size: var(--app-font-size-sm);
   color: var(--app-color-text);
+}
+
+.detail__points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--app-space-2);
+}
+
+.detail__point {
+  padding: 2px var(--app-space-2);
+  border: none;
+  border-radius: var(--app-radius-sm);
+  background: var(--app-color-bg);
+  color: var(--app-color-primary);
+  font-size: var(--app-font-size-sm);
+  cursor: pointer;
+}
+
+.detail__point:hover {
+  background: var(--app-color-surface-soft);
 }
 
 .detail__notice {

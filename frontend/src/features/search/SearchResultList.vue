@@ -6,11 +6,12 @@
       :item="item"
       @open="emit('open', $event)"
       @ask-ai="emit('askAi', $event)"
+      @select-knowledge-point="(id, name) => emit('selectKnowledgePoint', id, name)"
     />
 
     <footer class="result-list__pager">
-      <el-button :disabled="pageIndex <= 0 || busy" @click="emit('prev')">上一页</el-button>
-      <span class="result-list__page" aria-live="polite">第 {{ pageIndex + 1 }} 页</span>
+      <el-button :disabled="page <= 1 || busy" @click="emit('prev')">上一页</el-button>
+      <span class="result-list__page" aria-live="polite">第 {{ page }} 页</span>
       <el-button :disabled="!hasMore || busy" @click="emit('next')">下一页</el-button>
     </footer>
   </div>
@@ -27,16 +28,18 @@ import type { SearchItem } from './search.types'
 withDefaults(
   defineProps<{
     items?: SearchItem[]
-    pageIndex?: number
+    /** 当前页码，从 1 开始；由 URL 恢复 */
+    page?: number
     hasMore?: boolean
     busy?: boolean
   }>(),
-  { items: () => [], pageIndex: 0, hasMore: false, busy: false },
+  { items: () => [], page: 1, hasMore: false, busy: false },
 )
 
 const emit = defineEmits<{
   open: [item: SearchItem]
   askAi: [item: SearchItem]
+  selectKnowledgePoint: [id: number | null, name: string]
   prev: []
   next: []
 }>()

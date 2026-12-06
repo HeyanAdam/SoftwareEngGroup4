@@ -7,17 +7,19 @@
  * - Mock 只在开发环境生效，真实路径与字段保持不变。
  */
 import { ApiError, get } from '../../shared/api/request'
-import { isSearchMockEnabled, mockSearch, mockSuggestions } from './search.mock'
+import { isSearchMockEnabled, mockSearch, mockSubjects, mockSuggestions } from './search.mock'
 import type {
   SearchFailure,
   SearchQuery,
   SearchResponse,
+  SearchSubjectsResponse,
   SuggestionsResponse,
 } from './search.types'
 
 export const SEARCH_PATHS = {
   search: '/search',
   suggestions: '/search/suggestions',
+  subjects: '/search/subjects',
 } as const
 
 /** 组装 GET /api/v1/search 的查询参数：空值不下发 */
@@ -59,6 +61,16 @@ export async function fetchSuggestions(
   if (isSearchMockEnabled()) return mockSuggestions(q, subjectCode)
   return get<SuggestionsResponse>(SEARCH_PATHS.suggestions, {
     params: { q: q.trim(), subjectCode },
+    ...(options.signal ? { signal: options.signal } : {}),
+  })
+}
+
+/** GET /api/v1/search/subjects：知识库实际收录了哪些科目，由后端说了算 */
+export async function fetchSubjects(
+  options: RequestOptions = {},
+): Promise<SearchSubjectsResponse> {
+  if (isSearchMockEnabled()) return mockSubjects()
+  return get<SearchSubjectsResponse>(SEARCH_PATHS.subjects, {
     ...(options.signal ? { signal: options.signal } : {}),
   })
 }

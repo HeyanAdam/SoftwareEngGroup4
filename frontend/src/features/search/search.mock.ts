@@ -10,9 +10,11 @@ import { ApiError } from '../../shared/api/request'
 import {
   SEARCH_DEFAULT_SIZE,
   type SearchItem,
+  type SearchSubjectOption,
   type SearchQuery,
   type SearchResponse,
   type SuggestionItem,
+  type SearchSubjectsResponse,
   type SuggestionsResponse,
 } from './search.types'
 
@@ -76,6 +78,7 @@ const MOCK_ITEMS: SearchItem[] = [
     chunkId: 3,
     pageNo: 12,
     knowledgePointNames: ['拉格朗日中值定理'],
+    knowledgePointIds: [6001],
     score: 8.61,
     updatedAt: '2026-11-30T10:30:00+08:00',
   },
@@ -91,6 +94,7 @@ const MOCK_ITEMS: SearchItem[] = [
     chunkId: 4,
     pageNo: 13,
     knowledgePointNames: ['拉格朗日中值定理', '罗尔定理'],
+    knowledgePointIds: [6001, 6002],
     score: 7.42,
     updatedAt: '2026-11-30T10:32:00+08:00',
   },
@@ -106,6 +110,7 @@ const MOCK_ITEMS: SearchItem[] = [
     chunkId: null,
     pageNo: null,
     knowledgePointNames: ['拉格朗日中值定理'],
+    knowledgePointIds: [6001],
     score: 6.98,
     updatedAt: '2026-11-28T09:00:00+08:00',
     questionId: 101,
@@ -123,6 +128,7 @@ const MOCK_ITEMS: SearchItem[] = [
     chunkId: 2,
     pageNo: 21,
     knowledgePointNames: ['二重积分的计算'],
+    knowledgePointIds: [6101],
     score: 5.12,
     updatedAt: '2026-11-26T15:20:00+08:00',
   },
@@ -138,6 +144,7 @@ const MOCK_ITEMS: SearchItem[] = [
     chunkId: 1,
     pageNo: 5,
     knowledgePointNames: ['全概率公式与贝叶斯公式'],
+    knowledgePointIds: [6201],
     score: 4.87,
     updatedAt: '2026-11-25T08:40:00+08:00',
   },
@@ -153,6 +160,7 @@ const MOCK_ITEMS: SearchItem[] = [
     chunkId: null,
     pageNo: null,
     knowledgePointNames: ['全概率公式与贝叶斯公式'],
+    knowledgePointIds: [6201],
     score: 4.31,
     updatedAt: '2026-11-24T19:10:00+08:00',
     questionId: 118,
@@ -170,6 +178,7 @@ const MOCK_ITEMS: SearchItem[] = [
     chunkId: 6,
     pageNo: 33,
     knowledgePointNames: ['线性方程组解的结构'],
+    knowledgePointIds: [6301],
     score: 3.95,
     updatedAt: '2026-11-22T11:05:00+08:00',
   },
@@ -185,6 +194,7 @@ const MOCK_ITEMS: SearchItem[] = [
     chunkId: 7,
     pageNo: 44,
     knowledgePointNames: ['二次型与正定性'],
+    knowledgePointIds: [6402],
     score: 3.44,
     updatedAt: '2026-11-20T16:30:00+08:00',
   },
@@ -200,6 +210,7 @@ const MOCK_ITEMS: SearchItem[] = [
     chunkId: 1,
     pageNo: 2,
     knowledgePointNames: ['极限的计算'],
+    knowledgePointIds: [6501],
     score: 2.88,
     updatedAt: '2026-11-18T09:15:00+08:00',
   },
@@ -291,11 +302,14 @@ export async function mockSearch(query: SearchQuery): Promise<SearchResponse> {
   const keyword = query.q.trim().toLowerCase()
   const scenario = getSearchMockScenario()
 
+  // 有关键词走关键词召回；没关键词但选了科目，等价于「按科目浏览」
+  const browsing = !keyword && query.subjectCode !== 'ALL'
   let matched: SearchItem[] = []
-  if (scenario !== 'empty' && keyword) {
+  if (scenario !== 'empty' && (keyword || browsing)) {
     matched = MOCK_ITEMS.filter((item) => {
       if (query.type !== 'ALL' && item.resultType !== query.type) return false
       if (query.subjectCode !== 'ALL' && item.subjectCode !== query.subjectCode) return false
+      if (!keyword) return true
       return (
         plainText(item.title).toLowerCase().includes(keyword) ||
         plainText(item.snippet).toLowerCase().includes(keyword)
@@ -317,6 +331,32 @@ export async function mockSearch(query: SearchQuery): Promise<SearchResponse> {
   }
 }
 
+/** 模拟服务端前缀高亮：只标第一次出现，等同于真实接口的 SuggestionItem.highlight */
+function emphasize(text: string, keyword: string): string {
+  if (!keyword) return text
+  const index = text.toLowerCase().indexOf(keyword.toLowerCase())
+  if (index < 0) return text
+  return (
+    text.slice(0, index) +
+    '<em>' +
+    text.slice(index, index + keyword.length) +
+    '</em>' +
+    text.slice(index + keyword.length)
+  )
+}
+
+/** 模拟 GET /api/v1/search/subjects：数学一已收录，408 未导入 */
+const MOCK_SUBJECTS: SearchSubjectOption[] = [
+  { code: 'MATH1', name: '数学一', documentCount: MOCK_ITEMS.length },
+  { code: 'CS408', name: '计算机 408', documentCount: 0 },
+]
+
+export async function mockSubjects(): Promise<SearchSubjectsResponse> {
+  await delay(MOCK_SUGGEST_DELAY)
+  throwScenario()
+  return { subjects: MOCK_SUBJECTS }
+}
+
 /** 模拟 GET /api/v1/search/suggestions（契约 §3.2） */
 export async function mockSuggestions(
   q: string,
@@ -331,7 +371,9 @@ export async function mockSuggestions(
   const items = MOCK_SUGGESTIONS.filter((item) => {
     if (subjectCode !== 'ALL' && item.subjectCode && item.subjectCode !== subjectCode) return false
     return item.text.toLowerCase().includes(keyword)
-  }).slice(0, 8)
+  })
+    .slice(0, 8)
+    .map((item) => ({ ...item, highlight: emphasize(item.text, q.trim()) }))
 
   return { items, suggestion: null }
 }

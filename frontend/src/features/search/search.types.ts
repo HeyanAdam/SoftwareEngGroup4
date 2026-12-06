@@ -43,6 +43,10 @@ export interface SearchItem {
   chunkId: number | null
   pageNo: number | null
   knowledgePointNames: string[]
+  /** 知识点 id，与 knowledgePointNames 一一对应，用于点击设筛选 */
+  knowledgePointIds?: number[]
+  /** 服务端高亮的知识点名，只允许 <em> 标签 */
+  knowledgePointHighlights?: string[]
   score: number
   updatedAt: string | null
   /** 仅题目结果携带 */
@@ -64,6 +68,8 @@ export interface SearchResponse {
 export interface SuggestionItem {
   text: string
   kind: SuggestionKind
+  /** 服务端补好 <em> 前缀的展示文本，缺失时回落到 text */
+  highlight?: string | null
   knowledgePointId?: number | null
   docId?: number | null
   subjectCode?: SearchSubjectCode | null
@@ -75,6 +81,17 @@ export interface SuggestionsResponse {
   suggestion?: string | null
 }
 
+/** 已收录科目（GET /api/v1/search/subjects）：前端不再写死 408 是否可用 */
+export interface SearchSubjectOption {
+  code: SearchSubjectCode
+  name: string
+  documentCount: number
+}
+
+export interface SearchSubjectsResponse {
+  subjects: SearchSubjectOption[]
+}
+
 /** 归一化后的搜索请求参数 */
 export interface SearchQuery {
   q: string
@@ -84,6 +101,8 @@ export interface SearchQuery {
   sort: SearchSort
   /** 首屏为空 */
   cursor: string | null
+  /** 页码：只用于展示与 URL 恢复，服务端翻页仍靠游标 */
+  page?: number
   size: number
 }
 
@@ -152,12 +171,14 @@ export const SEARCH_SUGGESTION_MIN_LENGTH = 2
 /** 契约 §5.2：联想 300 ms 防抖 */
 export const SEARCH_SUGGESTION_DEBOUNCE = 300
 
-export const DEFAULT_SEARCH_QUERY: SearchQuery = {  q: '',
+export const DEFAULT_SEARCH_QUERY: SearchQuery = {
+  q: '',
   type: 'ALL',
   subjectCode: 'ALL',
   knowledgePointId: null,
   sort: 'relevance',
   cursor: null,
+  page: 1,
   size: SEARCH_DEFAULT_SIZE,
 }
 

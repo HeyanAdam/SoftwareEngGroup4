@@ -42,7 +42,7 @@
             {{ SEARCH_SUBJECT_LABELS[option] }}
           </button>
         </div>
-        <p class="filters__hint">当前知识库已收录数学一资料，408 导入后自动出现。</p>
+        <p class="filters__hint">{{ subjectHint }}</p>
       </div>
 
       <div class="filters__group">
@@ -89,23 +89,24 @@ import {
   type SearchFilterValue,
   type SearchSort,
   type SearchSubjectCode,
+  type SearchSubjectOption,
   type SearchTypeFilter,
 } from './search.types'
 
 /**
  * 筛选栏（契约 §5.5 + §8.2）
  * - 只改参数，不在本地重新过滤结果；
- * - 408 仅在已导入（或 URL 已显式指定）时出现，不写死数学一；
+ * - 科目列表来自后端 /search/subjects，只有真正收录了资料的科目才出现；
  * - 窄屏折叠为可展开面板，宽屏常驻。
  */
 const props = withDefaults(
   defineProps<{
     modelValue: SearchFilterValue
     knowledgePointName?: string
-    /** 408 是否已导入；未导入时不展示该科目 */
-    cs408Available?: boolean
+    /** 后端返回的已收录科目；未收录的科目不展示，避免点了没结果 */
+    subjects?: SearchSubjectOption[]
   }>(),
-  { knowledgePointName: '', cs408Available: false },
+  { knowledgePointName: '', subjects: () => [] },
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: SearchFilterValue] }>()
@@ -115,11 +116,26 @@ const SORT_OPTIONS: SearchSort[] = ['relevance', 'updatedAt', 'difficulty']
 
 const open = ref(false)
 
-const subjectOptions = computed<SearchSubjectCode[]>(() =>
-  props.cs408Available || props.modelValue.subjectCode === 'CS408'
-    ? ['ALL', 'MATH1', 'CS408']
-    : ['ALL', 'MATH1'],
-)
+const subjectOptions = computed<SearchSubjectCode[]>(() => {
+  const available = props.subjects
+    .filter((subject) => subject.documentCount > 0)
+    .map((subject) => subject.code)
+  // URL 里显式指定的科目即使暂时没有资料也要保留，便于看到「该科目暂无资料」的空态
+  if (props.modelValue.subjectCode !== 'ALL' && !available.includes(props.modelValue.subjectCode)) {
+    available.push(props.modelValue.subjectCode)
+  }
+  return ['ALL', ...available]
+})
+
+const subjectHint = computed(() => {
+  const available = props.subjects.filter((subject) => subject.documentCount > 0)
+  if (!available.length) {
+    return '知识库暂未返回已收录科目，导入资料后自动出现。'
+  }
+  return `当前知识库已收录：${available
+    .map((subject) => `${subject.name}（${subject.documentCount} 份）`)
+    .join('、')}。`
+})
 
 const activeCount = computed(() => {
   const filters = props.modelValue
