@@ -2,7 +2,7 @@
  * 全文搜索前端 Mock（契约 §3 字段 + §5 行为）
  *
  * 用途：成员 A 的真实接口就绪前，页面按契约字段先跑通。
- * 开关：开发环境下默认开启，localStorage 写 `sa_search_mock=off` 可切到真实接口；
+ * 开关：开发环境下默认关闭，localStorage 写 `sa_search_mock=on` 才启用 Mock；
  * 异常场景：localStorage 写 `sa_search_mock_scenario=empty|error|forbidden|index`。
  * Mock 只影响前端样例数据，不改变任何请求路径与字段名。
  */
@@ -26,13 +26,13 @@ const MOCK_SUGGEST_DELAY = 120
 
 export type SearchMockScenario = 'normal' | 'empty' | 'error' | 'forbidden' | 'index'
 
-/** 开发环境默认走 Mock，显式写 off 才打真实接口 */
+/** 开发环境默认走真实接口，显式写 on 才启用 Mock */
 export function isSearchMockEnabled(): boolean {
   if (!import.meta.env.DEV) return false
   try {
-    return localStorage.getItem(MOCK_FLAG_KEY) !== 'off'
+    return localStorage.getItem(MOCK_FLAG_KEY) === 'on'
   } catch {
-    return true
+    return false
   }
 }
 
