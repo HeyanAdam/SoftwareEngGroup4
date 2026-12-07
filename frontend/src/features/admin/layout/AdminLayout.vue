@@ -363,19 +363,5 @@ async function handleLogout(): Promise<void> {
     display: none;
   }
 }
-
-/* 640 以下顶栏只留必要项 */
-@media (max-width: 640px) {
-  .admin-layout__bar {
-    gap: 10px;
-    padding: 0 10px;
-  }
-
-  .admin-layout__brand-tag,
-  .admin-layout__crumb,
-  .admin-layout__user-name {
-    display: none;
-  }
-}
 </style>
 
