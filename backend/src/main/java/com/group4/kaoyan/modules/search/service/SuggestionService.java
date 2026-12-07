@@ -19,12 +19,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 搜索联想：内容类联想（知识点、资料标题）走 Elasticsearch completion suggester，
- * 行为类联想（最近搜索、热门搜索）与拼写纠正保持原有实现。
+ * 搜索联想：错字纠正（受控词表，见 {@link SearchCorrectionService}）排第一，
+ * 内容类联想（知识点、资料标题）走 Elasticsearch completion suggester，
+ * 行为类联想（最近搜索、热门搜索）与兜底拼写纠正保持原有实现。
  *
- * <p>completion 字段在索引期写入 {@code input / weight / payload}：
- * 知识点权重 100、资料标题 60，ES 按权重与前缀匹配度排序；payload 带
- * {@code knowledgePointId / docId / subjectCode}，前端点一条联想项就能直接落到筛选条件。
+ * <p>completion 字段在索引期写入 {@code input / weight / contexts}：
+ * 知识点权重 100、资料标题 60，ES 按权重与前缀匹配度排序；定位信息靠返回文本与
+ * {@code _source} 里的 title / knowledgePointNames 对齐，前端点一条联想项就能直接落到筛选条件。
  * 不再对 kb_document / knowledge_point 做 {@code LIKE '%kw%'} 查询，避免联想把数据库打满。</p>
  */
 @Slf4j
@@ -39,6 +40,7 @@ public class SuggestionService {
     private final SearchHistoryMapper searchHistoryMapper;
     private final ElasticsearchSearchClient client;
     private final SearchService searchService;
+    private final SearchCorrectionService correctionService;
     private final SearchProperties properties;
 
     public SuggestionResponse suggest(Long userId, String q, String subjectCode) {
@@ -50,6 +52,16 @@ public class SuggestionService {
         Map<String, SuggestionResponse.SuggestionItem> deduped = new LinkedHashMap<>();
         List<SuggestionResponse.SuggestionItem> ordered = new ArrayList<>();
 
+        // 0. 错字纠正排第一：用户敲错字时下拉里第一位就是“他想搜的词”，
+        // 不能等到“前面都没有联想”才补，否则会被索引里的错字词条或热门搜索挤掉。
+        String correction = keyword.isBlank() ? null
+                : correctionService.correct(keyword, normalizedSubject(subjectCode));
+        if (correction != null) {
+            add(ordered, deduped, new SuggestionResponse.SuggestionItem(
+                    SearchConstants.KIND_CORRECTION, correction, highlightDiff(correction, keyword),
+                    null, null, subjectCode));
+        }
+
         // 1. 最近搜索（用户行为数据，留在 MySQL，量级只有几条）
         for (SearchHistory history : searchHistoryMapper.selectRecent(userId, keyword, limit)) {
             add(ordered, deduped, item(SearchConstants.KIND_RECENT_SEARCH,
@@ -59,6 +71,10 @@ public class SuggestionService {
         // 2. 知识点 / 资料标题：ES completion suggester
         if (!keyword.isBlank()) {
             for (SuggestionResponse.SuggestionItem suggestion : esSuggestions(keyword, subjectCode, limit)) {
+                if (suggestion.text().equals(keyword) || suggestion.text().equals(correction)) {
+                    // 与用户输入一模一样（索引里就是把错字写进去了）或与纠正词重复的条目没有价值
+                    continue;
+                }
                 add(ordered, deduped, suggestion);
             }
         }
@@ -70,12 +86,12 @@ public class SuggestionService {
                     history.getKeyword(), keyword, null, null, subjectCode));
         }
 
-        // 4. 拼写纠正：只在前面都没有联想时补一条，避免正确关键词被“纠正”
+        // 4. 兜底拼写纠正：词表纠错没命中、前面也没有联想时才用 ES term suggester
         if (ordered.isEmpty() && !keyword.isBlank()) {
-            String correction = searchService.spellSuggestion(keyword, SearchConstants.TYPE_ALL);
-            if (correction != null) {
+            String fallback = searchService.spellSuggestion(keyword, SearchConstants.TYPE_ALL);
+            if (fallback != null) {
                 add(ordered, deduped, item(SearchConstants.KIND_CORRECTION,
-                        correction, keyword, null, null, subjectCode));
+                        fallback, keyword, null, null, subjectCode));
             }
         }
 
@@ -138,6 +154,15 @@ public class SuggestionService {
 
     private String aliases() {
         return properties.getMaterialAlias() + "," + properties.getQuestionAlias();
+    }
+
+    /** 联想接口不做参数校验，科目大小写/非法值在这里归一，避免纠错词表按错科目加载。 */
+    private static String normalizedSubject(String subjectCode) {
+        if (subjectCode == null || subjectCode.isBlank()) {
+            return SearchConstants.SUBJECT_ALL;
+        }
+        String value = subjectCode.trim().toUpperCase();
+        return SearchConstants.SUBJECTS.contains(value) ? value : SearchConstants.SUBJECT_ALL;
     }
 
     /**
@@ -236,6 +261,37 @@ public class SuggestionService {
         int end = index + keyword.length();
         return escape(text.substring(0, index))
                 + "<em>" + escape(text.substring(index, end)) + "</em>"
+                + escape(text.substring(end));
+    }
+
+    /**
+     * 纠错项高亮：只标出被纠正的那一段（“中<em>值</em>定理”），
+     * 让用户一眼看到系统改了什么，而不是把整条建议都涂色。
+     */
+    public static String highlightDiff(String text, String keyword) {
+        if (text == null || text.isBlank()) {
+            return "";
+        }
+        if (keyword == null || keyword.isBlank() || text.equals(keyword)) {
+            return escape(text);
+        }
+        int prefix = 0;
+        int maxPrefix = Math.min(text.length(), keyword.length());
+        while (prefix < maxPrefix && text.charAt(prefix) == keyword.charAt(prefix)) {
+            prefix++;
+        }
+        int suffix = 0;
+        int maxSuffix = Math.min(text.length() - prefix, keyword.length() - prefix);
+        while (suffix < maxSuffix
+                && text.charAt(text.length() - 1 - suffix) == keyword.charAt(keyword.length() - 1 - suffix)) {
+            suffix++;
+        }
+        if (prefix + suffix >= text.length()) {
+            return escape(text);
+        }
+        int end = text.length() - suffix;
+        return escape(text.substring(0, prefix))
+                + "<em>" + escape(text.substring(prefix, end)) + "</em>"
                 + escape(text.substring(end));
     }
 

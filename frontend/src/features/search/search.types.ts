@@ -60,7 +60,10 @@ export interface SearchResponse {
   items: SearchItem[]
   nextCursor: string | null
   hasMore: boolean
-  /** 无结果时的拼写纠正建议，例如「您是不是要找：拉格朗日中值定理」 */
+  /**
+   * 「您是不是要找」：后端用受控词表做字符级纠错，**有结果时也会返回**
+   * （关键词写错时 IK 会按单字拆开凑出一堆弱相关结果，不能只看有没有结果）。
+   */
   suggestion: string | null
 }
 
@@ -76,9 +79,9 @@ export interface SuggestionItem {
 }
 
 /** 联想响应（契约 §3.2） */
+/** 联想响应：纠错项由后端排在 items 第一位（kind=CORRECTION），前端不再自己拼 */
 export interface SuggestionsResponse {
   items: SuggestionItem[]
-  suggestion?: string | null
 }
 
 /** 已收录科目（GET /api/v1/search/subjects）：前端不再写死 408 是否可用 */
