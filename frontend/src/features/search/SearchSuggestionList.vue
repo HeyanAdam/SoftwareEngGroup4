@@ -16,15 +16,24 @@
       @mousemove="emit('hover', index)"
     >
       <span class="suggestion-list__kind">{{ kindLabel(item.kind) }}</span>
-      <span class="suggestion-list__text">{{ item.text }}</span>
+      <HighlightText
+        tag="span"
+        class="suggestion-list__text"
+        :html="item.highlight || item.text"
+        :fallback="item.text"
+      />
     </button>
   </div>
 </template>
 
 <script setup lang="ts">
+import HighlightText from './components/HighlightText.vue'
 import { SEARCH_SUGGESTION_KIND_LABELS, type SuggestionItem } from './search.types'
 
-/** 联想下拉：知识点、资料标题、最近/热门搜索与纠错建议（契约 §3.2） */
+/**
+ * 联想下拉：知识点、资料标题、最近/热门搜索与纠错建议（契约 §3.2）。
+ * 用户输入的前缀由服务端标好 <em>，这里只做清洗渲染，前端不对文本再拼 HTML。
+ */
 withDefaults(
   defineProps<{
     items?: SuggestionItem[]
@@ -101,6 +110,12 @@ function kindLabel(kind: SuggestionItem['kind']): string {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.suggestion-list__text :deep(em) {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--app-color-primary-strong);
 }
 
 @media (max-width: 640px) {

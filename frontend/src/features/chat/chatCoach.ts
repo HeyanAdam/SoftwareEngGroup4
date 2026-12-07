@@ -1,16 +1,15 @@
 /**
- * AI 答疑右侧实时推荐：上下文、状态机、REST + WebSocket 合并（成员 E）
+ * 学习画像实时推荐：状态机、REST + WebSocket 合并（成员 E）
  *
- * 触发口径（指南第 6 章）：
- * - 只监听"最后一条 assistant 消息已完成且 serverId > 0"；
- * - delta 阶段不请求；历史消息加载后不逐条请求；
- * - 同一个 localId:serverId 只触发一次；
- * - 回答完成前 rail 处于 WAITING，绝不显示上一条回答的推荐。
+ * 推荐来源：
+ * - 页面读取 REALTIME_PROFILE 推荐池；
+ * - Flink 消费提问、答题和推荐交互行为，累计画像后触发 profile.updated；
+ * - 不按 assistant 消息生成推荐，不会因为多问一句就固定生成一批题。
  *
  * 数据合并：
- * - REST 是主路径，回答完成立即拉一次；
- * - WebSocket `recommendation.updated` 只接受 scene=CHAT、
- *   contextType=MESSAGE、contextId=当前助手消息 ID；
+ * - 页面进入时读取已有实时推荐；
+ * - WebSocket `recommendation.updated` 接收当前用户的 REALTIME_PROFILE；
+ * - 旧 CHAT 推送仍按当前助手消息隔离；
  * - 同一个推荐 ID 去重，WS 的较新状态优先。
  */
 
@@ -20,7 +19,7 @@ import type { ChatPort, ServerMessage } from './types'
 import {
   acceptChatRecommendation,
   dismissChatRecommendation,
-  fetchChatRecommendations,
+  fetchRealtimeRecommendations,
   isExpiredError,
   isForbiddenError,
 } from './recommendation.api'
@@ -69,20 +68,9 @@ let dismissTimers: ReturnType<typeof setTimeout>[] = []
 // ===== 纯函数（可单测，不依赖网络 / Pinia） =====
 
 /**
- * 只允许最后一条 assistant 消息在 completed 且 serverId > 0 时触发。
- * 返回非空字符串代表应当触发；同一签名再次返回空，防止 watcher 抖动重复请求。
+ * 实时画像推荐是用户级的，不依赖当前助手消息；
+ * 旧 CHAT 推荐仍必须匹配当前答疑上下文。
  */
-export function shouldTriggerRecommendation(
-  last: { role?: string; status?: string; serverId?: number; localId?: string } | undefined,
-  previousSignature: string,
-): string {
-  if (!last || last.role !== 'assistant') return ''
-  if (last.status !== 'completed' || !last.serverId) return ''
-  const signature = `${last.localId ?? ''}:${last.serverId}`
-  return signature === previousSignature ? '' : signature
-}
-
-/** WebSocket 推荐事件只接受当前答疑上下文，其他消息/会话一律忽略（契约 §11） */
 export function acceptRecommendationEvent(
   message: ServerMessage,
   currentContextId: number | null,
@@ -90,8 +78,12 @@ export function acceptRecommendationEvent(
   if (message.type !== 'recommendation.updated') return null
   const payload = (message as RecommendationUpdatedMessage).data
   if (!payload || (payload.scene !== 'CHAT' && payload.scene !== 'REALTIME_PROFILE')) return null
-  if (payload.contextType !== 'MESSAGE') return null
-  if (!currentContextId || payload.contextId !== currentContextId) return null
+  if (payload.scene === 'CHAT') {
+    if (payload.contextType !== 'MESSAGE') return null
+    if (!currentContextId || payload.contextId !== currentContextId) return null
+  } else if (payload.contextType !== 'KNOWLEDGE_POINT') {
+    return null
+  }
   if (!Array.isArray(payload.items)) return null
   return payload.items
 }
@@ -161,20 +153,24 @@ export const coachVisibleItems = computed(() => {
   const start = ((coachRotation.value % pool.length) + pool.length) % pool.length
   return [...pool.slice(start), ...pool.slice(0, start)].slice(0, COACH_MAX_VISIBLE)
 })
-export const coachCanRotate = computed(() => coachActiveItems.value.length > 1)
+export const coachCanRotate = computed(() => coachActiveItems.value.length > COACH_MAX_VISIBLE)
 export const coachSpotlight = computed<ChatRecommendation | null>(() => coachVisibleItems.value[0] ?? null)
 export const coachSecondaryItems = computed(() => coachVisibleItems.value.slice(1))
 export const coachHasItems = computed(() => coachVisibleItems.value.length > 0)
 export const coachHeadline = computed(() => {
-  const point = coachSpotlight.value?.knowledgePoint?.name
+  const spotlight = coachSpotlight.value
+  const point = spotlight?.knowledgePoint?.name
+  if (spotlight?.scene === 'REALTIME_PROFILE') {
+    return point ? `根据近期学习画像推荐「${point}」` : '根据近期学习行为推荐'
+  }
   return point ? `基于刚才关于「${point}」的提问` : '基于刚才的答疑'
 })
 
-/** 换一批：让后端针对同一条答疑重新生成 3 道新题，而不是在旧池子里轮播 */
+/** 推荐池超过一屏时只做本地轮换，不因点击而生成新题 */
 export async function rotateCoachBatch(): Promise<void> {
-  const messageId = coachContextId.value
-  if (!messageId) return
-  await loadCoachForMessage(messageId, { refresh: true })
+  const pool = coachActiveItems.value
+  if (pool.length <= COACH_MAX_VISIBLE) return
+  coachRotation.value = (coachRotation.value + COACH_MAX_VISIBLE) % pool.length
 }
 
 export function itemPhase(item: ChatRecommendation): CoachItemPhase {
@@ -339,75 +335,33 @@ function resetItemState(): void {
   idempotencyKeys.clear()
 }
 
-/** 切换会话 / 新建提问：清空上一条回答的推荐，并回到等待状态 */
-export function resetCoachForNewQuestion(): void {
-  requestSeq += 1
-  clearDismissTimers()
-  coachContextId.value = null
-  coachItems.value = []
-  coachPhase.value = 'WAITING'
-  resetItemState()
-}
-
-/** 切换会话后：回到未提问的空态，不拉 CONVERSATION 级推荐 */
-export function resetCoachForConversation(): void {
-  requestSeq += 1
-  clearDismissTimers()
-  coachContextId.value = null
-  coachItems.value = []
-  coachPhase.value = 'IDLE'
-  resetItemState()
-}
-
-/** 用户开始发送/流式生成：显示等待骨架，绝不显示旧推荐 */
-export function markCoachWaiting(): void {
-  if (coachPhase.value === 'WAITING' && !coachItems.value.length) return
-  requestSeq += 1
-  coachContextId.value = null
-  coachItems.value = []
-  coachPhase.value = 'WAITING'
-  resetItemState()
-}
-
 /**
- * 回答完成：REST 拉一次。只调用一次，不做轮询；
- * 后端异步推送若晚到，由 WebSocket 合并，不重复 GET。
+ * 读取当前用户已有的实时画像推荐。查询不会生成新题。
  */
-export async function loadCoachForMessage(
-  assistantMessageId: number,
-  options: { refresh?: boolean } = {},
-): Promise<void> {
-  if (!assistantMessageId || assistantMessageId <= 0) return
+export async function loadRealtimeCoach(): Promise<void> {
   const seq = ++requestSeq
-  coachContextId.value = assistantMessageId
-  coachItems.value = []
   coachPhase.value = 'LOADING'
-  resetItemState()
 
   try {
-    const result = await fetchChatRecommendations(
-      assistantMessageId,
-      COACH_POOL_LIMIT,
-      options.refresh === true,
-    )
-    if (seq !== requestSeq || coachContextId.value !== assistantMessageId) return
-    const merged = mergeChatRecommendations([], result.items ?? [])
+    const result = await fetchRealtimeRecommendations(COACH_POOL_LIMIT)
+    if (seq !== requestSeq) return
+    const accepted = coachItems.value.filter((item) => item.status === 'ACCEPTED')
+    const merged = mergeChatRecommendations(accepted, result.items ?? [])
     coachItems.value = merged
     coachPhase.value = merged.length ? 'READY' : 'EMPTY'
     coachRotation.value = 0
   } catch (error) {
-    if (seq !== requestSeq || coachContextId.value !== assistantMessageId) return
-    coachItems.value = []
+    if (seq !== requestSeq) return
     coachPhase.value = 'ERROR'
     coachErrorMessage.value = isForbiddenError(error)
       ? '没有查看学习建议的权限'
-      : '暂时没能生成建议，请稍后重试'
+      : '暂时没能读取学习画像推荐，请稍后重试'
   }
 }
 
-/** 重试当前上下文（只重试已完成的助手消息；失败不影响聊天） */
+/** 重试读取实时推荐池 */
 export async function retryCoach(): Promise<void> {
-  if (coachContextId.value) await loadCoachForMessage(coachContextId.value)
+  await loadRealtimeCoach()
 }
 
 /** 接受推荐：加载计划 → 幂等 accept → 插入共享 todayPlan → 卡片进入 ACCEPTED */
@@ -535,6 +489,7 @@ export function completeCoachPractice(result: SubmitAttemptResult): void {
 export async function refreshAfterPractice(): Promise<void> {
   const insight = useInsightStore()
   if (insight.todayPlan) await insight.loadTodayStudy()
+  await loadRealtimeCoach()
 }
 
 /** 查看学习计划 */
@@ -552,6 +507,12 @@ export function attachCoachRealtime(port: ChatPort): void {
   port.connect?.((message) => {
     const items = acceptRecommendationEvent(message, coachContextId.value)
     if (items) {
+      const payload = (message as RecommendationUpdatedMessage).data
+      if (payload.scene === 'REALTIME_PROFILE') {
+        // 新批次已由后端替换旧卡片；以服务端推荐池为准，避免内存里残留已过期卡片。
+        void loadRealtimeCoach()
+        return
+      }
       coachItems.value = mergeChatRecommendations(coachItems.value, items)
       if (coachItems.value.length) {
         coachPhase.value = 'READY'

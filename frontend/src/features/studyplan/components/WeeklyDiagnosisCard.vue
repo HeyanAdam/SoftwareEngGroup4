@@ -79,7 +79,7 @@ const emit = defineEmits<{
 
 <style scoped>
 .weekly {
-  border-radius: 8px;
+  border-radius: 20px;
 }
 
 .weekly__head {

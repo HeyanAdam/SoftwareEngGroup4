@@ -1,98 +1,175 @@
 package com.group4.kaoyan.modules.search;
 
-import com.group4.kaoyan.modules.knowledge.entity.KbDocument;
-import com.group4.kaoyan.modules.knowledge.entity.KnowledgePoint;
-import com.group4.kaoyan.modules.knowledge.entity.KnowledgePointAlias;
-import com.group4.kaoyan.modules.knowledge.mapper.DocumentMapper;
-import com.group4.kaoyan.modules.knowledge.mapper.KnowledgePointAliasMapper;
-import com.group4.kaoyan.modules.knowledge.mapper.KnowledgePointMapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.group4.kaoyan.modules.search.client.ElasticsearchSearchClient;
 import com.group4.kaoyan.modules.search.dto.SuggestionResponse;
 import com.group4.kaoyan.modules.search.entity.SearchHistory;
 import com.group4.kaoyan.modules.search.mapper.SearchHistoryMapper;
 import com.group4.kaoyan.modules.search.service.SearchService;
 import com.group4.kaoyan.modules.search.service.SuggestionService;
-import com.group4.kaoyan.testsupport.MybatisPlusLambdaSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-@DisplayName("搜索联想")
+@DisplayName("搜索联想（ES completion suggester）")
 class SuggestionServiceTest {
 
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private SearchHistoryMapper historyMapper;
-    private KnowledgePointMapper knowledgePointMapper;
-    private KnowledgePointAliasMapper aliasMapper;
-    private DocumentMapper documentMapper;
+    private ElasticsearchSearchClient client;
     private SearchService searchService;
     private SearchProperties properties;
     private SuggestionService service;
 
     @BeforeEach
     void setUp() {
-        MybatisPlusLambdaSupport.init(KnowledgePoint.class, KnowledgePointAlias.class,
-                KbDocument.class, SearchHistory.class);
         historyMapper = mock(SearchHistoryMapper.class);
-        knowledgePointMapper = mock(KnowledgePointMapper.class);
-        aliasMapper = mock(KnowledgePointAliasMapper.class);
-        documentMapper = mock(DocumentMapper.class);
+        client = mock(ElasticsearchSearchClient.class);
         searchService = mock(SearchService.class);
         properties = new SearchProperties();
-        service = new SuggestionService(historyMapper, knowledgePointMapper, aliasMapper,
-                documentMapper, searchService, properties);
+        service = new SuggestionService(historyMapper, client, searchService, properties);
+        when(client.isEnabled()).thenReturn(true);
+        when(historyMapper.selectRecent(anyLong(), anyString(), anyInt())).thenReturn(List.of());
+        when(historyMapper.selectHot(any(), anyString(), anyInt())).thenReturn(List.of());
     }
 
     @Test
-    @DisplayName("最近搜索 → 知识点 → 文档，按固定顺序且去重")
-    void suggestionOrderAndDedup() {
+    @DisplayName("内容联想走 completion：前缀查询打在两个读别名，kind 与 payload 全部还原")
+    void completionQueryHitsAliases() throws Exception {
+        when(client.search(anyString(), anyMap())).thenReturn(objectMapper.readTree("""
+                {"suggest":{"items":[{"text":"二重","offset":0,"length":2,"options":[
+                  {"text":"二重积分的计算","_source":{"title":"二重积分的计算","docId":3,
+                    "subjectCode":"MATH1","knowledgePointNames":["二重积分"],
+                    "knowledgePointIds":[7]}},
+                  {"text":"二重积分","_source":{"title":"二重积分讲义","docId":3,
+                    "subjectCode":"MATH1","knowledgePointNames":["二重积分"],
+                    "knowledgePointIds":[7]}}
+                ]}]}}
+                """));
+
+        SuggestionResponse response = service.suggest(1L, "二重", "ALL");
+
+        assertEquals(2, response.items().size());
+        assertEquals(SearchConstants.KIND_DOCUMENT, response.items().get(0).kind());
+        assertEquals(3L, response.items().get(0).docId());
+        assertEquals(SearchConstants.KIND_KNOWLEDGE_POINT, response.items().get(1).kind());
+        assertEquals(7L, response.items().get(1).knowledgePointId());
+
+        ArgumentCaptor<String> indices = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Map<String, Object>> body = ArgumentCaptor.forClass(Map.class);
+        verify(client).search(indices.capture(), body.capture());
+        assertEquals("kaoyan_material_read,kaoyan_question_read", indices.getValue());
+        Map<?, ?> items = (Map<?, ?>) body.getValue().get("suggest");
+        Map<?, ?> entry = (Map<?, ?>) items.get("items");
+        assertEquals("二重", entry.get("prefix"));
+        assertEquals("suggest", ((Map<?, ?>) entry.get("completion")).get("field"));
+        assertEquals(List.of("MATH1", "CS408"),
+                ((Map<?, ?>) ((Map<?, ?>) entry.get("completion")).get("contexts")).get("subject"));
+        assertFalse(body.getValue().toString().contains("LIKE"));
+    }
+
+    @Test
+    @DisplayName("联想项高亮用户输入的前缀，其余部分原样")
+    void suggestionHighlightsPrefix() throws Exception {
+        when(client.search(anyString(), anyMap())).thenReturn(objectMapper.readTree("""
+                {"suggest":{"items":[{"text":"二重","options":[
+                  {"text":"二重积分的计算","_source":{"title":"二重积分的计算","docId":3,
+                    "knowledgePointNames":["二重积分"],"knowledgePointIds":[7]}}
+                ]}]}}
+                """));
+
+        SuggestionResponse response = service.suggest(1L, "二重", "ALL");
+
+        assertEquals("<em>二重</em>积分的计算", response.items().get(0).highlight());
+        assertEquals("二重积分的计算", response.items().get(0).text());
+    }
+
+    @Test
+    @DisplayName("关键词在中间也能高亮，找不到时只转义不加 <em>")
+    void emphasizeFallsBackToMiddleMatch() {
+        assertEquals("求<em>极限</em>的值", SuggestionService.emphasize("求极限的值", "极限"));
+        assertEquals("无关内容", SuggestionService.emphasize("无关内容", "极限"));
+        assertEquals("a &lt;b&gt;", SuggestionService.emphasize("a <b>", ""));
+    }
+
+    @Test
+    @DisplayName("科目筛选按 payload 过滤，不相关科目不返回")
+    void subjectFilterUsesPayload() throws Exception {
+        when(client.search(anyString(), anyMap())).thenReturn(objectMapper.readTree("""
+                {"suggest":{"items":[{"text":"栈","options":[
+                  {"text":"栈的定义","_source":{"subjectCode":"CS408",
+                    "knowledgePointNames":["栈的定义"],"knowledgePointIds":[11]}},
+                  {"text":"栈与极限","_source":{"subjectCode":"MATH1",
+                    "knowledgePointNames":["栈与极限"],"knowledgePointIds":[12]}}
+                ]}]}}
+                """));
+
+        SuggestionResponse response = service.suggest(1L, "栈", "MATH1");
+
+        assertEquals(1, response.items().size());
+        assertEquals(12L, response.items().get(0).knowledgePointId());
+
+        ArgumentCaptor<Map<String, Object>> body = ArgumentCaptor.forClass(Map.class);
+        verify(client).search(anyString(), body.capture());
+        Map<?, ?> entry = (Map<?, ?>) ((Map<?, ?>) body.getValue().get("suggest")).get("items");
+        assertEquals(List.of("MATH1"),
+                ((Map<?, ?>) ((Map<?, ?>) entry.get("completion")).get("contexts")).get("subject"));
+    }
+
+    @Test
+    @DisplayName("ES 不可用时联想降级为最近/热门搜索，不抛异常")
+    void degradesWhenEsFails() throws Exception {
         SearchHistory recent = new SearchHistory();
         recent.setKeyword("极限");
         recent.setCreatedAt(LocalDateTime.now());
         when(historyMapper.selectRecent(anyLong(), anyString(), anyInt())).thenReturn(List.of(recent));
-
-        KnowledgePoint point = new KnowledgePoint();
-        point.setId(9L);
-        point.setName("极限");
-        point.setSubject("数学一");
-        when(knowledgePointMapper.selectList(any())).thenReturn(List.of(point));
-        when(aliasMapper.selectList(any())).thenReturn(List.of());
-
-        KbDocument doc = new KbDocument();
-        doc.setId(3L);
-        doc.setOriginalFilename("极限讲义.pdf");
-        doc.setSubject("数学一");
-        when(documentMapper.selectList(any())).thenReturn(List.of(doc));
-        when(historyMapper.selectHot(any(), anyString(), anyInt())).thenReturn(List.of());
+        when(client.search(anyString(), anyMap())).thenThrow(new RuntimeException("connection refused"));
 
         SuggestionResponse response = service.suggest(1L, "极限", "ALL");
 
-        assertEquals(3, response.items().size());
+        assertEquals(1, response.items().size());
         assertEquals(SearchConstants.KIND_RECENT_SEARCH, response.items().get(0).kind());
-        assertEquals(SearchConstants.KIND_KNOWLEDGE_POINT, response.items().get(1).kind());
-        assertEquals(9L, response.items().get(1).knowledgePointId());
-        assertEquals(SearchConstants.KIND_DOCUMENT, response.items().get(2).kind());
-        assertEquals(3L, response.items().get(2).docId());
-        assertEquals("极限讲义", response.items().get(2).text());
+        assertEquals("<em>极限</em>", response.items().get(0).highlight());
+    }
+
+    @Test
+    @DisplayName("ES 关闭时直接跳过 completion，只留行为类联想")
+    void skipsCompletionWhenDisabled() {
+        when(client.isEnabled()).thenReturn(false);
+        SearchHistory hot = new SearchHistory();
+        hot.setKeyword("拉格朗日中值定理");
+        hot.setCreatedAt(LocalDateTime.now());
+        when(historyMapper.selectHot(any(), anyString(), anyInt())).thenReturn(List.of(hot));
+
+        SuggestionResponse response = service.suggest(1L, "拉格", "ALL");
+
+        assertEquals(1, response.items().size());
+        assertEquals(SearchConstants.KIND_HOT_SEARCH, response.items().get(0).kind());
+        verify(client, never()).search(anyString(), anyMap());
     }
 
     @Test
     @DisplayName("前面没有联想时才补拼写纠正，正确关键词不做纠正")
-    void correctionOnlyWhenEmpty() {
-        when(historyMapper.selectRecent(anyLong(), anyString(), anyInt())).thenReturn(List.of());
-        when(knowledgePointMapper.selectList(any())).thenReturn(List.of());
-        when(aliasMapper.selectList(any())).thenReturn(List.of());
-        when(documentMapper.selectList(any())).thenReturn(List.of());
-        when(historyMapper.selectHot(any(), anyString(), anyInt())).thenReturn(List.of());
+    void correctionOnlyWhenEmpty() throws Exception {
+        when(client.search(anyString(), anyMap()))
+                .thenReturn(objectMapper.readTree("{\"suggest\":{\"items\":[]}}"));
         when(searchService.spellSuggestion("极线", SearchConstants.TYPE_ALL)).thenReturn("极限");
 
         SuggestionResponse response = service.suggest(1L, "极线", "ALL");
@@ -114,13 +191,10 @@ class SuggestionServiceTest {
         h3.setKeyword("c");
         when(historyMapper.selectRecent(anyLong(), anyString(), anyInt()))
                 .thenReturn(List.of(h1, h2, h3));
-        when(knowledgePointMapper.selectList(any())).thenReturn(List.of());
-        when(aliasMapper.selectList(any())).thenReturn(List.of());
-        when(documentMapper.selectList(any())).thenReturn(List.of());
-        when(historyMapper.selectHot(any(), anyString(), anyInt())).thenReturn(List.of());
 
         SuggestionResponse response = service.suggest(1L, "", "ALL");
 
         assertEquals(2, response.items().size());
+        assertEquals("a", response.items().get(0).highlight());
     }
 }

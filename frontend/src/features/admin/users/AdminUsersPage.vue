@@ -275,7 +275,7 @@ onMounted(() => {
 }
 
 .admin-users__status-text.is-active {
-  color: #2c6a52;
+  color: var(--app-color-primary);
 }
 
 .admin-users__status-text.is-disabled {

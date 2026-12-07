@@ -14,13 +14,16 @@
 
     <div class="result-card__meta">
       <span class="result-card__meta-item">{{ item.subjectName }}</span>
-      <span
-        v-for="point in item.knowledgePointNames"
+      <button
+        v-for="(point, index) in item.knowledgePointNames"
         :key="point"
-        class="result-card__meta-item"
+        type="button"
+        class="result-card__meta-item result-card__point"
+        :title="`按知识点「${point}」筛选`"
+        @click="selectPoint(index, point)"
       >
-        {{ point }}
-      </span>
+        <HighlightText tag="span" :html="item.knowledgePointHighlights?.[index] || point" />
+      </button>
       <span v-if="item.pageNo" class="result-card__meta-item">第 {{ item.pageNo }} 页</span>
       <span v-if="isQuestion && item.difficulty" class="result-card__meta-item">
         难度：{{ difficultyLabel }}
@@ -32,7 +35,7 @@
         <el-button type="primary" @click="emit('open', item)">开始练习</el-button>
       </template>
       <template v-else>
-        <el-button @click="emit('open', item)">查看资料</el-button>
+        <el-button @click="emit('open', item)">查看摘要</el-button>
         <el-button link type="primary" @click="emit('askAi', item)">问 AI</el-button>
       </template>
     </div>
@@ -59,7 +62,13 @@ const props = defineProps<{ item: SearchItem }>()
 const emit = defineEmits<{
   open: [item: SearchItem]
   askAi: [item: SearchItem]
+  selectKnowledgePoint: [id: number | null, name: string]
 }>()
+
+/** 知识点可点：有 id 就按 id 筛选，没有 id 时按名称提示，不伪造参数 */
+function selectPoint(index: number, name: string): void {
+  emit('selectKnowledgePoint', props.item.knowledgePointIds?.[index] ?? null, name)
+}
 
 const isQuestion = computed(() => props.item.resultType === 'QUESTION')
 const label = computed(() => SEARCH_TYPE_LABELS[props.item.resultType])
@@ -116,6 +125,24 @@ const difficultyLabel = computed(() => {
   padding: 2px var(--app-space-2);
   border-radius: var(--app-radius-sm);
   background: var(--app-color-bg);
+}
+
+.result-card__point {
+  border: none;
+  color: var(--app-color-primary);
+  font: inherit;
+  font-size: var(--app-font-size-xs);
+  cursor: pointer;
+}
+
+.result-card__point:hover {
+  background: var(--app-color-surface-soft);
+}
+
+.result-card__point :deep(em) {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--app-color-accent-strong, var(--app-color-primary-strong));
 }
 
 .result-card__actions {

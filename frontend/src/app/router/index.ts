@@ -118,9 +118,9 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
     children: [
       {
+        // 兼容旧书签：健康检查占位页已移除，旧地址统一回学生答疑
         path: 'dashboard',
-        name: 'Dashboard',
-        component: () => import('../../features/dashboard/DashboardPage.vue'),
+        redirect: '/chat',
       },
       {
         path: 'study-plans',

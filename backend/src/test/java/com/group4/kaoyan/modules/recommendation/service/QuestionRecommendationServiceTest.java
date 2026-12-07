@@ -58,6 +58,8 @@ class QuestionRecommendationServiceTest {
                         q(32L, "SINGLE_CHOICE", "MEDIUM"), q(33L, "SINGLE_CHOICE", "EASY")));
         when(recommendationMapper.countRecentByKnowledgePoint(anyLong(), anyLong(), any())).thenReturn(0);
         when(recommendationMapper.selectRecentQuestionIds(anyLong(), any())).thenReturn(Collections.emptyList());
+        when(recommendationMapper.selectRecentQuestionIdsByScene(
+                anyLong(), anyString(), any())).thenReturn(Collections.emptyList());
         when(attemptMapper.selectRecentByUser(anyLong(), any())).thenReturn(Collections.emptyList());
     }
 
@@ -111,6 +113,17 @@ class QuestionRecommendationServiceTest {
         when(questionKpMapper.selectQuestionIdsByKp(5L)).thenReturn(List.of());
 
         assertTrue(service.findCandidates(USER_ID, kp, ConfusionType.UNKNOWN, state(), 3).isEmpty());
+    }
+
+    @Test
+    @DisplayName("实时画像推荐不受知识点整批冷却阻断，但继续使用同场景题目去重")
+    void realtimeCandidatesUseSceneSpecificCooldown() {
+        service.findRealtimeCandidates(
+                USER_ID, kp, ConfusionType.CONCEPT_MISSING, state(), 3);
+
+        verify(recommendationMapper).selectRecentQuestionIdsByScene(
+                eq(USER_ID), eq("REALTIME_PROFILE"), any());
+        verify(recommendationMapper, never()).countRecentByKnowledgePoint(anyLong(), anyLong(), any());
     }
 
     private KnowledgeStateView state() {

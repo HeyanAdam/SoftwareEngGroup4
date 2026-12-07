@@ -1,0 +1,11 @@
+document_file,title,doc_type,kp_code,kp_id,primary_query,alt_query,query_id
+cards/calculus/极限的计算.md,极限的计算,KNOWLEDGE_CARD,KP_MATH1_CALC_003,,求极限 lim sin3x/x 用什么方法,为什么 1-cos x 除以 x 平方的极限是二分之一 / 1 的无穷次方型极限怎么处理,E01
+cards/calculus/拉格朗日中值定理.md,拉格朗日中值定理,KNOWLEDGE_CARD,KP_MATH1_CALC_008,,拉格朗日中值定理需要满足哪些条件,怎么用中值定理证明不等式 / 拉格朗日中值定理和罗尔定理有什么区别,E04
+cards/calculus/二重积分的计算.md,二重积分的计算,KNOWLEDGE_CARD,KP_MATH1_CALC_014,,二重积分怎么换成极坐标,交换积分次序怎么确定新的上下限 / 圆域上的二重积分怎么计算,E07
+cards/calculus/级数的敛散性.md,级数的敛散性,KNOWLEDGE_CARD,KP_MATH1_CALC_016,,p 级数在什么条件下收敛,交错级数怎么判断收敛 / 比值判别法适合什么形式的级数,E10
+cards/linear-algebra/线性方程组解的结构.md,线性方程组解的结构,KNOWLEDGE_CARD,KP_MATH1_LINALG_008,,非齐次线性方程组有解的充要条件是什么,基础解系里究竟有几个向量 / 非齐次方程组的通解怎么表示,E13
+cards/linear-algebra/相似对角化.md,相似对角化,KNOWLEDGE_CARD,KP_MATH1_LINALG_010,,矩阵满足什么条件才能对角化,实对称矩阵能不能正交对角化,E16
+cards/probability/全概率公式与贝叶斯公式.md,全概率公式与贝叶斯公式,KNOWLEDGE_CARD,KP_MATH1_PROB_003,,全概率公式里的完备事件组是什么,贝叶斯公式怎么由结果反推原因,E18
+lectures/calculus/一元函数积分学专题.md,一元函数积分学专题,LECTURE,KP_MATH1_CALC_011,,分部积分的公式是什么以及 u 怎么选,变上限积分函数怎么求导,E20
+lectures/linear-algebra/二次型与正定性专题.md,二次型与正定性专题,LECTURE,KP_MATH1_LINALG_012,,二次型正定有哪些判定方法,正惯性指数是什么意思,E22
+lectures/probability/数字特征专题.md,数字特征专题,LECTURE,KP_MATH1_PROB_009,,方差有哪些运算性质,二项分布的期望和方差分别是多少,E24

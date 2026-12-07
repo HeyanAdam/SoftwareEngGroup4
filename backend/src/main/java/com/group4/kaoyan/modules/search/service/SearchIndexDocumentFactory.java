@@ -23,6 +23,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -95,6 +96,8 @@ public class SearchIndexDocumentFactory {
                         .filter(Objects::nonNull).toList());
                 source.put("pageNo", chunk.getPageNo());
                 source.put("chapter", safe(chunk.getChapter()));
+                source.put("suggest", materialSuggests(documentTitle(doc), doc.getId(),
+                        subjectCode(doc.getSubject()), new ArrayList<>(chunkKpIds), kpNames));
                 source.put("publishStatus", KnowledgeConstants.PUBLISH_PUBLISHED);
                 source.put("updatedAt", iso(doc.getUpdateTime() == null
                         ? doc.getCreateTime() : doc.getUpdateTime()));
@@ -102,6 +105,64 @@ public class SearchIndexDocumentFactory {
             }
         }
         return result;
+    }
+
+    /** completion 字段的输入长度上限，与 mapping 的 max_input_length 保持一致。 */
+    private static final int SUGGEST_INPUT_MAX = 100;
+    private static final int SUGGEST_WEIGHT_KNOWLEDGE_POINT = 100;
+    private static final int SUGGEST_WEIGHT_TITLE = 60;
+
+    /**
+     * 资料联想：知识点名（权重 100）优先于资料标题（权重 60）。
+     * completion 只支持 input/weight/contexts，定位信息靠 _source 里的 title 与知识点字段对齐；
+     * contexts 带科目，联想可以直接在 ES 侧按科目过滤。
+     */
+    private static List<Map<String, Object>> materialSuggests(String title, Long docId,
+                                                              String subjectCode,
+                                                              List<Long> kpIds,
+                                                              Map<Long, String> kpNames) {
+        List<Map<String, Object>> suggests = knowledgePointSuggests(kpIds, kpNames, subjectCode);
+        String input = truncateForSuggest(title);
+        if (!input.isBlank()) {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("input", List.of(input));
+            entry.put("weight", SUGGEST_WEIGHT_TITLE);
+            entry.put("contexts", Map.of("subject", List.of(subjectCode)));
+            suggests.add(entry);
+        }
+        return suggests;
+    }
+
+    /** 题目只贡献知识点联想，题干不进 completion：题干过长，且联想不该泄露题目内容。 */
+    private static List<Map<String, Object>> knowledgePointSuggests(List<Long> kpIds,
+                                                                    Map<Long, String> kpNames,
+                                                                    String subjectCode) {
+        List<Map<String, Object>> suggests = new ArrayList<>();
+        if (kpIds == null) {
+            return suggests;
+        }
+        for (Long kpId : new LinkedHashSet<>(kpIds)) {
+            String name = kpNames == null ? null : kpNames.get(kpId);
+            String input = truncateForSuggest(name);
+            if (input.isBlank()) {
+                continue;
+            }
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("input", List.of(input));
+            entry.put("weight", SUGGEST_WEIGHT_KNOWLEDGE_POINT);
+            entry.put("contexts", Map.of("subject", List.of(subjectCode)));
+            suggests.add(entry);
+        }
+        return suggests;
+    }
+
+    private static String truncateForSuggest(String value) {
+        if (value == null) {
+            return "";
+        }
+        String trimmed = value.trim();
+        return trimmed.length() <= SUGGEST_INPUT_MAX
+                ? trimmed : trimmed.substring(0, SUGGEST_INPUT_MAX);
     }
 
     public IndexDoc questionDoc(Question question) {
@@ -132,6 +193,8 @@ public class SearchIndexDocumentFactory {
         source.put("knowledgePointIds", new ArrayList<>(kpIds));
         source.put("knowledgePointNames", kpIds.stream().map(names::get)
                 .filter(Objects::nonNull).toList());
+        source.put("suggest", knowledgePointSuggests(kpIds, names,
+                subjectCode(question.getSubject())));
         source.put("reviewStatus", KnowledgeConstants.REVIEW_APPROVED);
         source.put("publishStatus", KnowledgeConstants.PUBLISH_PUBLISHED);
         source.put("resultType", SearchConstants.RESULT_QUESTION);

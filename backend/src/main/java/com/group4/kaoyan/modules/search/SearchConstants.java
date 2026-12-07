@@ -16,7 +16,8 @@ public final class SearchConstants {
 
     public static final String SUBJECT_ALL = "ALL";
     public static final String SUBJECT_MATH1 = "MATH1";
-    public static final Set<String> SUBJECTS = Set.of(SUBJECT_ALL, SUBJECT_MATH1);
+    public static final String SUBJECT_CS408 = "CS408";
+    public static final Set<String> SUBJECTS = Set.of(SUBJECT_ALL, SUBJECT_MATH1, SUBJECT_CS408);
 
     public static final String SORT_RELEVANCE = "relevance";
     public static final String SORT_UPDATED_AT = "updatedAt";

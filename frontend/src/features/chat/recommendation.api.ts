@@ -46,6 +46,20 @@ export async function fetchChatRecommendations(
   })
 }
 
+/**
+ * GET /recommendations?scene=REALTIME_PROFILE
+ *
+ * 实时画像推荐是用户级推荐池：查询只读取 Flink 已经写入的推荐，不会因为一次答疑而即时生成题目。
+ */
+export async function fetchRealtimeRecommendations(limit = 5): Promise<ChatRecommendationList> {
+  return get<ChatRecommendationList>(RECOMMENDATION_PATHS.list, {
+    params: {
+      scene: 'REALTIME_PROFILE',
+      limit,
+    },
+  })
+}
+
 export async function acceptChatRecommendation(
   id: number,
   targetDate: string,

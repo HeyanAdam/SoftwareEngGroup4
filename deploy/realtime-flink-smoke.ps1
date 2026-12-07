@@ -61,16 +61,21 @@ Start-Sleep -Seconds 8
 $redisKey = "learning:profile:$UserId`:$SubjectCode`:$KnowledgePointId"
 docker exec kaoyan-redis redis-cli GET $redisKey
 
-$mysqlPassword = (Get-Content $envFile |
+$mysqlUser = (Get-Content $envFile |
     Where-Object { $_ -match '^MYSQL_USER=' } |
     Select-Object -First 1) -replace '^MYSQL_USER=', ''
 $mysqlPass = (Get-Content $envFile |
     Where-Object { $_ -match '^MYSQL_PASSWORD=' } |
     Select-Object -First 1) -replace '^MYSQL_PASSWORD=', ''
-docker exec kaoyan-mysql mysql -u$mysqlPassword -p$mysqlPass kaoyan_ai -e `
+docker exec -e "MYSQL_PWD=$mysqlPass" kaoyan-mysql mysql "-u$mysqlUser" kaoyan_ai -e `
     "SELECT user_id, subject_code, knowledge_point_id, mastery_score, confusion_score, question_count_5m, wrong_count_30m, profile_version FROM realtime_user_profile WHERE user_id=$UserId AND knowledge_point_id=$KnowledgePointId;"
 
-$jobs = Invoke-RestMethod -Uri "http://localhost:8081/jobs/overview"
+$jobs = docker exec kaoyan-flink-jobmanager wget -qO- http://localhost:8081/jobs/overview |
+    ConvertFrom-Json
 $jobs.jobs | Select-Object name, state, 'last-modification' | Format-Table -AutoSize
+
+if (-not ($jobs.jobs | Where-Object { $_.state -eq "RUNNING" })) {
+    Write-Warning "Flink 作业未运行，请先执行 .\deploy\start-realtime.ps1"
+}
 
 Write-Host "Smoke 测试完成。重复发送同一 eventId 时，Flink 1 小时去重 State 不应再次加困惑度。"

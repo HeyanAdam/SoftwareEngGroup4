@@ -143,8 +143,8 @@ const systemAdminCount = computed(
   height: 100%;
   padding: 14px 14px 10px;
   border: 1px solid var(--el-border-color-light);
-  border-radius: 8px;
-  background: #fff;
+  border-radius: 18px;
+  background: var(--app-gradient-surface);
 }
 
 .role-list__head {
@@ -184,7 +184,7 @@ const systemAdminCount = computed(
   padding: 10px 12px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 6px;
-  background: #fbfcfc;
+  background: #fbfef7;
   cursor: pointer;
   outline: none;
   transition: border-color 0.15s ease, background 0.15s ease;
@@ -200,7 +200,7 @@ const systemAdminCount = computed(
 
 .role-list__item.is-active {
   border-color: var(--el-color-primary);
-  background: #f2f8f5;
+  background: #edf7e5;
   box-shadow: inset 3px 0 0 var(--el-color-primary);
 }
 

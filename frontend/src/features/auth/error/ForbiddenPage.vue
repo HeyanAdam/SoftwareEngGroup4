@@ -67,7 +67,7 @@ function retry(): void {
       <p v-if="!requestId" class="auth-error__rid">如有疑问请联系管理员，并提供以上信息</p>
       <div class="auth-error__actions">
         <el-button type="primary" @click="goLogin">返回登录</el-button>
-        <el-button @click="router.replace('/dashboard')">回到首页</el-button>
+        <el-button @click="router.replace('/chat')">回到首页</el-button>
         <el-button @click="retry">重试</el-button>
       </div>
     </div>

@@ -21,7 +21,9 @@
       v-if="!hasSearched"
       :recent="recent"
       :hot="HOT_SEARCH_KEYWORDS"
+      :subjects="subjects"
       @select="submitSearch"
+      @select-subject="handleSubjectSelect"
       @clear-recent="handleClearRecent"
     />
 
@@ -31,14 +33,14 @@
           <SearchFilters
             :model-value="filters"
             :knowledge-point-name="knowledgePointName"
+            :subjects="subjects"
             @update:model-value="handleFiltersChange"
           />
         </aside>
 
         <div class="search-page__main">
           <p class="search-page__summary" role="status" aria-live="polite">
-            关键词「{{ activeQuery.q }}」· {{ describeFilters(activeQuery) }} · 本页
-            {{ items.length }} 条
+            {{ summaryText }} · 本页 {{ items.length }} 条
           </p>
 
           <p v-if="spellSuggestion && !loading" class="search-page__spell">
@@ -82,11 +84,12 @@
             <div class="search-page__body">
               <SearchResultList
                 :items="items"
-                :page-index="pageIndex"
+                :page="pageIndex"
                 :has-more="hasMore"
                 :busy="loading"
                 @open="openDetail"
                 @ask-ai="askAi"
+                @select-knowledge-point="handleKnowledgePointSelect"
                 @prev="goPrev"
                 @next="goNext"
               />
@@ -96,12 +99,17 @@
       </div>
     </section>
 
-    <SearchResultDrawer v-model="drawerOpen" :item="activeItem" @ask-ai="askAi" />
+    <SearchResultDrawer
+      v-model="drawerOpen"
+      :item="activeItem"
+      @ask-ai="askAi"
+      @select-knowledge-point="handleKnowledgePointSelect"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppAsyncState from '../../shared/components/AppAsyncState.vue'
 import AppEmptyState from '../../shared/components/AppEmptyState.vue'
@@ -110,7 +118,7 @@ import SearchResultDrawer from './components/SearchResultDrawer.vue'
 import SearchFilters from './SearchFilters.vue'
 import SearchLandingState from './SearchLandingState.vue'
 import SearchResultList from './SearchResultList.vue'
-import { fetchSearch, fetchSuggestions, toSearchFailure } from './search.api'
+import { fetchSearch, fetchSubjects, fetchSuggestions, toSearchFailure } from './search.api'
 import {
   HOT_SEARCH_KEYWORDS,
   SEARCH_KEYWORD_MAX,
@@ -121,6 +129,8 @@ import {
   type SearchFilterValue,
   type SearchItem,
   type SearchQuery,
+  type SearchSubjectCode,
+  type SearchSubjectOption,
   type SuggestionItem,
 } from './search.types'
 import {
@@ -138,9 +148,9 @@ import {
  * /search 页面（合作契约 §5）
  *
  * - 同一路由切换「搜索首页 / 结果页」，不跳独立结果路由；
- * - URL 是关键词与筛选的唯一来源，刷新和前进后退都能恢复；
+ * - URL 是关键词、筛选与分页位置的唯一来源：游标写进 URL，刷新和分享都能回到同一页；
  * - 联想 300 ms 防抖 + 至少 2 字符；搜索与联想都用请求序号 + AbortController 丢弃过期响应；
- * - 翻页使用 search_after 游标，本地维护游标栈支持「上一页」。
+ * - 「按科目浏览」「知识点筛选」都是真实可点的闭环，科目可用性由后端 /search/subjects 决定。
  */
 const route = useRoute()
 const router = useRouter()
@@ -148,6 +158,7 @@ const router = useRouter()
 const activeQuery = ref<SearchQuery>(parseSearchQuery(route.query as RawQuery))
 const keyword = ref(activeQuery.value.q)
 const recent = ref(readRecentSearches())
+const subjects = ref<SearchSubjectOption[]>([])
 
 const items = ref<SearchItem[]>([])
 const loading = ref(false)
@@ -155,9 +166,7 @@ const failure = ref<SearchFailure | null>(null)
 const spellSuggestion = ref<string | null>(null)
 const nextCursor = ref<string | null>(null)
 const hasMore = ref(false)
-const cursorUsed = ref<string | null>(null)
 const cursorStack = ref<(string | null)[]>([])
-const pageIndex = ref(0)
 
 const suggestions = ref<SuggestionItem[]>([])
 const suggestionLoading = ref(false)
@@ -167,6 +176,7 @@ const drawerOpen = ref(false)
 const activeItem = ref<SearchItem | null>(null)
 
 const hasSearched = computed(() => hasKeyword(activeQuery.value))
+const pageIndex = computed(() => Math.max(1, activeQuery.value.page ?? 1))
 
 const filters = computed<SearchFilterValue>(() => ({
   type: activeQuery.value.type,
@@ -175,16 +185,40 @@ const filters = computed<SearchFilterValue>(() => ({
   knowledgePointId: activeQuery.value.knowledgePointId,
 }))
 
+const summaryText = computed(() => {
+  const query = activeQuery.value
+  const parts: string[] = []
+  if (query.q.trim()) {
+    parts.push(`关键词「${query.q}」`)
+  } else if (query.subjectCode !== 'ALL') {
+    parts.push(`按科目浏览「${SEARCH_SUBJECT_LABELS[query.subjectCode]}」`)
+  }
+  parts.push(describeFilters(query))
+  if (knowledgePointName.value) parts.push(`知识点「${knowledgePointName.value}」`)
+  return parts.join(' · ')
+})
+
 const isEmpty = computed(() => !loading.value && !failure.value && items.value.length === 0)
 
-const emptyTitle = computed(() => `没有找到“${activeQuery.value.q}”的相关资料`)
+const emptyTitle = computed(() =>
+  activeQuery.value.q.trim()
+    ? `没有找到“${activeQuery.value.q}”的相关资料`
+    : `该科目下还没有可搜索的资料`,
+)
 
 const emptyDescription = computed(() => {
-  const subject = activeQuery.value.subjectCode
-  if (subject !== 'ALL') {
-    return `当前知识库只收录${SEARCH_SUBJECT_LABELS[subject]}资料，换科目或清空筛选后再试。`
+  const query = activeQuery.value
+  if (query.subjectCode !== 'ALL') {
+    const subject = subjects.value.find((item) => item.code === query.subjectCode)
+    if (subject && subject.documentCount === 0) {
+      return `${subject.name}资料尚未导入，导入并发布后即可在这里浏览。`
+    }
   }
-  return '当前知识库收录的是数学一资料，暂未收录 408 内容。'
+  const available = subjects.value.filter((item) => item.documentCount > 0)
+  const scope = available.length
+    ? `知识库当前收录：${available.map((item) => `${item.name}（${item.documentCount} 份）`).join('、')}`
+    : '知识库暂未返回已收录科目'
+  return `${scope}。换关键词或清空筛选后再试。`
 })
 
 const errorText = computed(() =>
@@ -204,12 +238,7 @@ let searchController: AbortController | null = null
 let suggestSeq = 0
 let suggestController: AbortController | null = null
 let suggestTimer: ReturnType<typeof setTimeout> | null = null
-
-function resetPagination(): void {
-  cursorStack.value = []
-  cursorUsed.value = null
-  pageIndex.value = 0
-}
+let subjectController: AbortController | null = null
 
 function resetResults(): void {
   searchSeq += 1
@@ -221,7 +250,7 @@ function resetResults(): void {
   nextCursor.value = null
   hasMore.value = false
   loading.value = false
-  resetPagination()
+  cursorStack.value = []
 }
 
 /** 请求一页结果；cursor 为空即首屏 */
@@ -253,7 +282,7 @@ async function runSearch(cursor: string | null, retried = false): Promise<void> 
 
     // 契约 §3.4：游标非法时清游标，从第一页重查一次
     if (nextFailure.kind === 'cursor' && cursor !== null && !retried) {
-      resetPagination()
+      cursorStack.value = []
       void runSearch(null, true)
       return
     }
@@ -270,8 +299,7 @@ function applyQuery(next: SearchQuery): void {
     resetResults()
     return
   }
-  resetPagination()
-  void runSearch(null)
+  void runSearch(next.cursor ?? null)
 }
 
 /** 写 URL；目标地址与当前一致时直接本地执行，避免 watch 不触发 */
@@ -286,26 +314,77 @@ function navigateQuery(next: SearchQuery): void {
 
 function submitSearch(value: string): void {
   const word = (value || '').trim().slice(0, SEARCH_KEYWORD_MAX)
-  if (!word) {
+  if (!word && activeQuery.value.subjectCode === 'ALL') {
     goLanding()
     return
   }
-  recent.value = pushRecentSearch(word)
-  navigateQuery({ ...activeQuery.value, q: word, cursor: null })
+  if (word) recent.value = pushRecentSearch(word)
+  cursorStack.value = []
+  navigateQuery({ ...activeQuery.value, q: word, cursor: null, page: 1 })
 }
 
 function goLanding(): void {
   keyword.value = ''
-  navigateQuery({ ...activeQuery.value, q: '', cursor: null })
+  cursorStack.value = []
+  navigateQuery({
+    ...activeQuery.value,
+    q: '',
+    subjectCode: 'ALL',
+    knowledgePointId: null,
+    cursor: null,
+    page: 1,
+  })
+}
+
+/** 首页「按科目浏览」：直接把科目写进筛选并列出该科目全部资料 */
+function handleSubjectSelect(subject: SearchSubjectCode): void {
+  knowledgePointName.value = ''
+  cursorStack.value = []
+  navigateQuery({
+    ...activeQuery.value,
+    subjectCode: subject,
+    knowledgePointId: null,
+    cursor: null,
+    page: 1,
+  })
+}
+
+/** 结果卡/抽屉里的知识点：有 id 走 knowledgePointId 筛选，没有 id 时退化为按名称搜索 */
+function handleKnowledgePointSelect(id: number | null, name: string): void {
+  cursorStack.value = []
+  if (id) {
+    knowledgePointName.value = name
+    navigateQuery({
+      ...activeQuery.value,
+      knowledgePointId: id,
+      cursor: null,
+      page: 1,
+    })
+    return
+  }
+  knowledgePointName.value = ''
+  navigateQuery({
+    ...activeQuery.value,
+    q: name,
+    knowledgePointId: null,
+    cursor: null,
+    page: 1,
+  })
 }
 
 function handleFiltersChange(next: SearchFilterValue): void {
-  if (!hasSearched.value) return
-  navigateQuery({ ...activeQuery.value, ...next, cursor: null })
+  if (!hasSearched.value) {
+    handleSubjectSelect(next.subjectCode)
+    return
+  }
+  if (next.knowledgePointId === null) knowledgePointName.value = ''
+  cursorStack.value = []
+  navigateQuery({ ...activeQuery.value, ...next, cursor: null, page: 1 })
 }
 
 function clearFilters(): void {
   knowledgePointName.value = ''
+  cursorStack.value = []
   navigateQuery({
     ...activeQuery.value,
     type: 'ALL',
@@ -313,6 +392,7 @@ function clearFilters(): void {
     sort: 'relevance',
     knowledgePointId: null,
     cursor: null,
+    page: 1,
   })
 }
 
@@ -322,21 +402,26 @@ function handleClearRecent(): void {
 
 function goNext(): void {
   if (!hasMore.value || !nextCursor.value || loading.value) return
-  cursorStack.value.push(cursorUsed.value)
-  cursorUsed.value = nextCursor.value
-  pageIndex.value += 1
-  void runSearch(cursorUsed.value)
+  cursorStack.value.push(activeQuery.value.cursor ?? null)
+  navigateQuery({
+    ...activeQuery.value,
+    cursor: nextCursor.value,
+    page: pageIndex.value + 1,
+  })
 }
 
 function goPrev(): void {
-  if (!cursorStack.value.length || loading.value) return
-  cursorUsed.value = cursorStack.value.pop() ?? null
-  pageIndex.value = Math.max(0, pageIndex.value - 1)
-  void runSearch(cursorUsed.value)
+  if (loading.value || pageIndex.value <= 1) return
+  const previousCursor = cursorStack.value.length ? cursorStack.value.pop() ?? null : null
+  navigateQuery({
+    ...activeQuery.value,
+    cursor: previousCursor,
+    page: previousCursor ? Math.max(1, pageIndex.value - 1) : 1,
+  })
 }
 
 function retry(): void {
-  void runSearch(cursorUsed.value)
+  void runSearch(activeQuery.value.cursor ?? null)
 }
 
 function openDetail(item: SearchItem): void {
@@ -360,6 +445,18 @@ function askAiWithKeyword(): void {
 
 function goForbidden(): void {
   void router.push({ name: 'Forbidden' })
+}
+
+/** 已收录科目以后端为准，前端只负责展示 */
+async function loadSubjects(): Promise<void> {
+  subjectController?.abort()
+  subjectController = new AbortController()
+  try {
+    const response = await fetchSubjects({ signal: subjectController.signal })
+    subjects.value = response.subjects ?? []
+  } catch {
+    subjects.value = []
+  }
 }
 
 /** 联想：300 ms 防抖 + 至少 2 个字符（契约 §5.2） */
@@ -413,11 +510,13 @@ function handleSuggestionSelect(item: SuggestionItem): void {
     item.kind === 'KNOWLEDGE_POINT' && item.knowledgePointId ? item.knowledgePointId : null
   if (pointId) knowledgePointName.value = item.text
   recent.value = pushRecentSearch(item.text)
+  cursorStack.value = []
   navigateQuery({
     ...activeQuery.value,
     q: item.text.trim(),
     knowledgePointId: pointId ?? activeQuery.value.knowledgePointId,
     cursor: null,
+    page: 1,
   })
 }
 
@@ -435,23 +534,30 @@ watch(
       next.type === activeQuery.value.type &&
       next.subjectCode === activeQuery.value.subjectCode &&
       next.sort === activeQuery.value.sort &&
-      next.knowledgePointId === activeQuery.value.knowledgePointId
+      next.knowledgePointId === activeQuery.value.knowledgePointId &&
+      (next.cursor ?? null) === (activeQuery.value.cursor ?? null) &&
+      (next.page ?? 1) === (activeQuery.value.page ?? 1)
     if (same) return
     applyQuery(next)
   },
 )
+
+onMounted(() => {
+  void loadSubjects()
+})
 
 onBeforeUnmount(() => {
   searchSeq += 1
   suggestSeq += 1
   searchController?.abort()
   suggestController?.abort()
+  subjectController?.abort()
   if (suggestTimer) clearTimeout(suggestTimer)
 })
 
-// 刷新进入 /search?q=... 时立即拉一次结果
+// 刷新进入 /search?q=...&cursor=... 时按 URL 上的分页位置恢复
 if (hasSearched.value) {
-  void runSearch(null)
+  void runSearch(activeQuery.value.cursor ?? null)
 }
 </script>
 
@@ -538,7 +644,8 @@ if (hasSearched.value) {
 .search-page__summary {
   margin: 0;
   font-size: var(--app-font-size-sm);
-  color: var(--app-color-text-secondary);}
+  color: var(--app-color-text-secondary);
+}
 
 .search-page__body {
   display: flex;

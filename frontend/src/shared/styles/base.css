@@ -12,7 +12,8 @@ body,
 
 body {
   margin: 0;
-  background: var(--app-color-bg);
+  background: var(--app-gradient-page);
+  background-attachment: fixed;
   color: var(--app-color-text);
   font-family:
     'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -21,6 +22,28 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+
+::selection {
+  color: var(--app-color-primary-strong);
+  background: rgb(183 221 139 / 58%);
+}
+
+* {
+  scrollbar-color: #c6ddb8 transparent;
+  scrollbar-width: thin;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #c8dfbb, #a9cc9c);
+  background-clip: padding-box;
 }
 
 h1,
@@ -44,10 +67,15 @@ img {
   max-width: 100%;
 }
 
-:focus-visible {
+:where(a, button, [role='button'], [tabindex]):not(input):not(textarea):not(select):focus-visible {
   outline: none;
   box-shadow: var(--app-focus-ring);
   border-radius: var(--app-radius-sm);
+}
+
+/* 表单控件交给 Element Plus 的输入框容器显示唯一焦点边框，避免内外两层框叠加 */
+:where(input, textarea, select):focus-visible {
+  outline: none;
 }
 
 /* 尊重系统的减弱动效设置 */
