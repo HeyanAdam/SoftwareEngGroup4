@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code ticket}（60 秒、一次性）、{@code expiresIn}（秒）、{@code wsUrl}（连接路径，
  * 客户端自己拼 {@code wss://host/ws/chat?ticket=xxx}，不同环境域名不一样，所以不返回绝对地址）。</p>
  */
+//发票，验票，撕票
+
 @RestController
 @RequestMapping("/api/v1/chat")
 @RequiredArgsConstructor
@@ -28,7 +30,7 @@ public class WsTicketController {
 
     private final RealtimeTicketService ticketService;
     private final RealtimeProperties realtimeProperties;
-
+//先用一次普通 HTTP（可以带 `Authorization` 头）换一张 60 秒、只能用一次的票，返回给前端。接着前端把票拼在 ws 地址的 query 上。
     @SaCheckPermission(PermissionConstants.CHAT_SEND)
     @PostMapping("/ws-ticket")
     public R<WsTicketVO> issue() {

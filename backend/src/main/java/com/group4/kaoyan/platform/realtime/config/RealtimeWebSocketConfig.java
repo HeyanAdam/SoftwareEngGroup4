@@ -18,6 +18,8 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
  * 真正的白名单判断在 {@link RealtimeHandshakeInterceptor#originAllowed(String)} 里做，
  * 这样开发环境多端口、生产环境收紧都只改一处配置。</p>
  */
+
+// 把 handler 挂到 /ws/chat
 @Configuration
 @EnableWebSocket
 @RequiredArgsConstructor

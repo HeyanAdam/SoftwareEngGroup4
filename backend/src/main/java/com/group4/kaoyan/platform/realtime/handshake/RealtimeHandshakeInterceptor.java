@@ -22,7 +22,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-
+//门卫四关
 /**
  * 握手鉴权（B-1 第 4、5 步）：连接建立的<b>唯一</b>入口关卡。
  *
@@ -60,25 +60,27 @@ public class RealtimeHandshakeInterceptor implements HandshakeInterceptor {
             // 不区分"不存在/过期/重复使用"，统一回 401，避免泄露票据是否存在
             return reject(response, HttpStatus.UNAUTHORIZED, RealtimeErrorCode.UNAUTHORIZED);
         }
-
+//验票
+        //是否从合法的网站来的
         RealtimeTicket payload = consumed.get();
         if (!originAllowed(request.getHeaders().getOrigin())) {
             log.warn("用户 {} 的 WebSocket 握手 Origin 不合法：{}",
                     payload.userId(), request.getHeaders().getOrigin());
             return reject(response, HttpStatus.FORBIDDEN, RealtimeErrorCode.FORBIDDEN);
         }
-
+        //账号没被封
         try {
             accountStatusGuard.ensureActive(payload.userId());
         } catch (RuntimeException e) {
             log.info("用户 {} 账号状态异常，拒绝 WebSocket 握手：{}", payload.userId(), e.getMessage());
             return reject(response, HttpStatus.FORBIDDEN, RealtimeErrorCode.FORBIDDEN);
         }
-
+        //票本身允许进chat吗
         if (!payload.allowedChannels().contains(RealtimeProtocol.CHANNEL_CHAT)) {
             log.warn("用户 {} 的票据没有 chat 通道权限", payload.userId());
             return reject(response, HttpStatus.FORBIDDEN, RealtimeErrorCode.FORBIDDEN);
         }
+        //有chat:send的权限吗？
         if (!rbacSnapshotCache.get(payload.userId()).permissions().contains(PermissionConstants.CHAT_SEND)) {
             log.info("用户 {} 缺少 chat:send 权限，拒绝 WebSocket 握手", payload.userId());
             return reject(response, HttpStatus.FORBIDDEN, RealtimeErrorCode.FORBIDDEN);

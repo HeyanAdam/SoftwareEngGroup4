@@ -5,7 +5,7 @@ import com.group4.kaoyan.modules.chat.entity.ChatMessage;
 import com.group4.kaoyan.modules.chat.service.ChatService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
+//边生成边落库
 /**
  * MQ 消费者专用生命周期：提前建 STREAMING 回答、逐事件写 Redis Stream、
  * 每 20 条或每秒刷一次数据库，最终收口 COMPLETED/FAILED。

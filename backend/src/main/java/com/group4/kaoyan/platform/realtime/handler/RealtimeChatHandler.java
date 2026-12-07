@@ -27,7 +27,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
-
+//收帧
 /**
  * {@code /ws/chat} 的端点（B-1 收口）：建连登记、收帧校验、心跳应答、命令分发、断开清理。
  *

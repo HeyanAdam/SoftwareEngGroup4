@@ -5,7 +5,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
-
+//生产契约：事件契约
 /**
  * 统一流式事件契约（A-1 冻结口径，B/C 只允许依赖本类，不得依赖 SSE 细节）。
  *

@@ -31,7 +31,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-
+//ack点对点
 /**
  * B-2：把 WebSocket 的 {@code chat.send} 接到 A-1 的统一流式问答核心。
  *
@@ -104,11 +104,20 @@ public class ChatRealtimeCommandHandler implements RealtimeCommandHandler {
         Long conversationId = envelope.number("conversationId");
         Long kbId = envelope.number("kbId");
 
+
+
+        //服务端接住 —— 回 ack，把身份从 HTTP 上下文里取出来,`ack` 里带回 `streamId`，
+// 前端靠它把 “这条流” 绑定到刚才那个空气泡上，从此每个事件往哪儿塞就确定了。
+// `AiRequestContext.forBackground(...)` 这一行是整个架构的枢纽：
+// **把租户身份、是否管理员、角色、streamId 全部打包成一个对象**，后面所有代码都不再读 `StpUtil`（登录态）。
+// 所以这段逻辑扔到 RabbitMQ 线程里跑也不会炸 —— 那正是第 10 步异步链路能干的事。
         try {
             ChatConversation conversation = chatService.getOrCreate(
                     context.userId(), conversationId, kbId, content);
             String streamId = UUID.randomUUID().toString();
             Map<String, Object> ack = new LinkedHashMap<>();
+
+            //回一个ack给前端
             ack.put("conversationId", conversation.getId());
             ack.put("streamId", streamId);
             ack.put("clientMessageId", clientMessageId);

@@ -8,6 +8,7 @@ import com.group4.kaoyan.platform.realtime.protocol.RealtimeProtocol;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Consumer;
+//给上下文
 
 /**
  * 交给业务处理器的上下文：我是谁、在哪个连接、怎么回包。

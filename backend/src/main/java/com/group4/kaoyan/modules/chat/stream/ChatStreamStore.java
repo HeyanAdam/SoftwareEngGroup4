@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
+//Redis流式
 /**
  * 流式事件的 Redis 持久化与断线补发（A-2）。
  *

@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
+//发票，验票，撕票
 /**
  * 一次性票据的签发与消费（B-1 第 3、4 步）。
  *

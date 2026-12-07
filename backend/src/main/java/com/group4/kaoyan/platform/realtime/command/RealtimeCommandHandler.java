@@ -3,7 +3,7 @@ package com.group4.kaoyan.platform.realtime.command;
 import com.group4.kaoyan.platform.realtime.protocol.RealtimeEnvelope;
 
 import java.util.Set;
-
+//找handler
 /**
  * 业务命令处理器扩展点（B-1 只留接口，B-2 实现 {@code chat.send}）。
  *
