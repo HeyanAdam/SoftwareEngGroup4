@@ -18,13 +18,19 @@ import type { SearchItem, SearchResponse, SuggestionItem } from '../search.types
 
 vi.mock('../search.api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../search.api')>()
-  return { ...actual, fetchSearch: vi.fn(), fetchSuggestions: vi.fn() }
+  return {
+    ...actual,
+    fetchSearch: vi.fn(),
+    fetchSuggestions: vi.fn(),
+    fetchSubjects: vi.fn(),
+  }
 })
 
-import { fetchSearch, fetchSuggestions } from '../search.api'
+import { fetchSearch, fetchSubjects, fetchSuggestions } from '../search.api'
 
 const fetchSearchMock = vi.mocked(fetchSearch)
 const fetchSuggestionsMock = vi.mocked(fetchSuggestions)
+const fetchSubjectsMock = vi.mocked(fetchSubjects)
 
 const lecture: SearchItem = {
   id: 'material:12:3',
@@ -38,6 +44,7 @@ const lecture: SearchItem = {
   chunkId: 3,
   pageNo: 12,
   knowledgePointNames: ['拉格朗日中值定理'],
+  knowledgePointIds: [6001],
   score: 8.61,
   updatedAt: '2026-11-30T10:30:00+08:00',
 }
@@ -130,6 +137,12 @@ beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   fetchSearchMock.mockResolvedValue(response())
+  fetchSubjectsMock.mockResolvedValue({
+    subjects: [
+      { code: 'MATH1', name: '数学一', documentCount: 9 },
+      { code: 'CS408', name: '计算机 408', documentCount: 0 },
+    ],
+  })
 })
 
 afterEach(() => {
@@ -170,7 +183,7 @@ describe('URL 状态', () => {
       size: 20,
     })
 
-    expect(location).toEqual({ q: '拉格朗日', type: 'LECTURE' })
+    expect(location).toEqual({ q: '拉格朗日', type: 'LECTURE', cursor: 'abc' })
   })
 
   it('最近搜索去重并置顶，最多 8 条', () => {
@@ -447,5 +460,106 @@ describe('筛选与操作', () => {
     expect(box.find('#search-suggestion-list').exists()).toBe(false)
 
     box.unmount()
+  })
+})
+
+describe('老师验收项回归', () => {
+  it('首页「数学一」科目入口真实生效：写入 subjectCode 并按科目浏览', async () => {
+    fetchSearchMock.mockResolvedValue(response({ items: [lecture] }))
+    const page = await mountPage('/search')
+
+    const math1 = wrapper!.findAll('.landing__chip').find((node) => node.text().includes('数学一'))
+    expect(math1).toBeTruthy()
+    await math1!.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query.subjectCode).toBe('MATH1')
+    expect(fetchSearchMock).toHaveBeenCalledWith(
+      expect.objectContaining({ q: '', subjectCode: 'MATH1', cursor: null }),
+      expect.anything(),
+    )
+    expect(page.text()).toContain('按科目浏览「数学一」')
+  })
+
+  it('408 是否可用由后端返回的已收录科目决定', async () => {
+    const page = await mountPage('/search')
+
+    const cs408 = page.findAll('button').find((node) => node.text().includes('计算机 408'))
+    expect(cs408?.attributes('disabled')).toBeDefined()
+
+    fetchSubjectsMock.mockResolvedValue({
+      subjects: [
+        { code: 'MATH1', name: '数学一', documentCount: 9 },
+        { code: 'CS408', name: '计算机 408', documentCount: 4 },
+      ],
+    })
+    page.unmount()
+    wrapper = null
+    const page2 = await mountPage('/search')
+    const enabled = page2.findAll('button').find((node) => node.text().includes('计算机 408'))
+    expect(enabled?.attributes('disabled')).toBeUndefined()
+  })
+
+  it('结果卡知识点可点，点击后按 knowledgePointId 重新筛选', async () => {
+    await mountPage('/search?q=拉格朗日')
+
+    const point = wrapper!.find('.result-card__point')
+    expect(point.exists()).toBe(true)
+    await point.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query.knowledgePointId).toBe('6001')
+    expect(fetchSearchMock.mock.calls.at(-1)?.[0]).toMatchObject({ knowledgePointId: 6001 })
+  })
+
+  it('「查看资料」改名为「查看摘要」，抽屉不再声称能看到正文', async () => {
+    const page = await mountPage('/search?q=拉格朗日')
+
+    expect(page.text()).toContain('查看摘要')
+    expect(page.text()).not.toContain('查看资料')
+
+    await findButton('查看摘要').trigger('click')
+    await flushPromises()
+    expect(page.text()).toContain('命中摘要')
+    expect(page.text()).toContain('这里展示的是命中片段与元数据')
+  })
+
+  it('刷新带 cursor 的 URL 能回到同一页，翻页把游标写进 URL', async () => {
+    fetchSearchMock.mockResolvedValueOnce(
+      response({ items: [lecture], nextCursor: 'cursor-page-2', hasMore: true }),
+    )
+    const page = await mountPage('/search?q=拉格朗日')
+
+    await findButton('下一页').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query.cursor).toBe('cursor-page-2')
+    expect(router.currentRoute.value.query.page).toBe('2')
+    expect(page.text()).toContain('第 2 页')
+  })
+
+  it('联想项渲染服务端返回的前缀 <em>', async () => {
+    await mountPage('/search')
+    vi.useFakeTimers()
+    fetchSuggestionsMock.mockResolvedValue({
+      items: [
+        {
+          text: '二重积分的计算',
+          kind: 'KNOWLEDGE_POINT',
+          highlight: '<em>二重</em>积分的计算',
+        },
+      ],
+      suggestion: null,
+    })
+
+    const input = wrapper!.find('input')
+    await input.trigger('focus')
+    await input.setValue('二重')
+    await vi.advanceTimersByTimeAsync(300)
+    await tick()
+
+    const highlighted = wrapper!.find('.suggestion-list__text em')
+    expect(highlighted.exists()).toBe(true)
+    expect(highlighted.text()).toBe('二重')
   })
 })

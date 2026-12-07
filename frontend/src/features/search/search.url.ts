@@ -1,8 +1,9 @@
 /**
  * /search 的 URL 状态工具（契约 §5.1 + §5.5）
  *
- * - URL 是筛选、排序、关键词的唯一来源，刷新与前进后退都必须能恢复；
+ * - URL 是关键词、筛选、排序、分页位置的唯一来源，刷新与前进后退都必须能恢复；
  * - 只把「非默认值」写进 URL，保持链接干净；
+ * - 游标是服务端下发的 search_after 值，原样放进 URL（不解析、不改写）；
  * - 最近搜索属于本地体验数据，与 URL 无关。
  */
 import {
@@ -41,6 +42,8 @@ export function parseSearchQuery(raw: RawQuery): SearchQuery {
   const knowledgePointRaw = firstValue(raw.knowledgePointId).trim()
   const knowledgePointId = Number.parseInt(knowledgePointRaw, 10)
   const sizeRaw = Number.parseInt(firstValue(raw.size).trim(), 10)
+  const cursorRaw = firstValue(raw.cursor).trim()
+  const pageRaw = Number.parseInt(firstValue(raw.page).trim(), 10)
 
   return {
     q: keyword,
@@ -60,7 +63,8 @@ export function parseSearchQuery(raw: RawQuery): SearchQuery {
       ['relevance', 'updatedAt', 'difficulty'],
       DEFAULT_SEARCH_QUERY.sort,
     ),
-    cursor: null,
+    cursor: cursorRaw ? cursorRaw : null,
+    page: Number.isFinite(pageRaw) && pageRaw > 0 ? pageRaw : 1,
     size:
       Number.isFinite(sizeRaw) && sizeRaw > 0
         ? Math.min(sizeRaw, SEARCH_MAX_SIZE)
@@ -68,7 +72,7 @@ export function parseSearchQuery(raw: RawQuery): SearchQuery {
   }
 }
 
-/** 生成写入 URL 的 query：默认值不写，首屏不写 cursor */
+/** 生成写入 URL 的 query：默认值不写，首屏（无游标）不写 cursor/page */
 export function buildSearchLocation(query: SearchQuery): Record<string, string> {
   const location: Record<string, string> = { q: query.q.trim() }
   if (query.type !== DEFAULT_SEARCH_QUERY.type) location.type = query.type
@@ -76,12 +80,17 @@ export function buildSearchLocation(query: SearchQuery): Record<string, string> 
   if (query.knowledgePointId) location.knowledgePointId = String(query.knowledgePointId)
   if (query.sort !== DEFAULT_SEARCH_QUERY.sort) location.sort = query.sort
   if (query.size !== DEFAULT_SEARCH_QUERY.size) location.size = String(query.size)
+  if (query.cursor) {
+    location.cursor = query.cursor
+    if ((query.page ?? 1) > 1) location.page = String(query.page)
+  }
   return location
 }
 
-/** 当前是否处于「结果页」状态：契约 §4.1 无 q 即首页 */
-export function hasKeyword(query: Pick<SearchQuery, 'q'>): boolean {
-  return query.q.trim().length > 0
+/** 当前是否处于「结果页」状态：有关键词，或按科目浏览（subjectCode 非 ALL） */
+export function hasKeyword(query: Pick<SearchQuery, 'q'> & Partial<Pick<SearchQuery, 'subjectCode'>>): boolean {
+  if (query.q.trim().length > 0) return true
+  return Boolean(query.subjectCode && query.subjectCode !== 'ALL')
 }
 
 /** 把筛选参数拼成给用户看的摘要，用于结果区顶部与无障碍朗读 */

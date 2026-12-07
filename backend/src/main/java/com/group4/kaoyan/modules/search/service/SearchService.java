@@ -43,10 +43,11 @@ public class SearchService {
 
     public SearchResponse search(Long userId, String q, String type, String subjectCode,
                                  Long knowledgePointId, String sort, String cursor, Integer size) {
-        String keyword = normalizeKeyword(q);
         String normalizedType = normalizeEnum(type, SearchConstants.TYPES, SearchConstants.TYPE_ALL, "type");
         String normalizedSubject = normalizeEnum(subjectCode, SearchConstants.SUBJECTS,
                 SearchConstants.SUBJECT_ALL, "subjectCode");
+        // 按科目浏览：没有关键词但指定了科目时退化为 match_all + filter，不再强制要求 q。
+        String keyword = normalizeKeyword(q, !SearchConstants.SUBJECT_ALL.equals(normalizedSubject));
         String normalizedSort = normalizeSort(sort);
         int pageSize = normalizeSize(size);
 
@@ -62,7 +63,7 @@ public class SearchService {
 
         List<ParsedHit> parsed = new ArrayList<>();
         for (JsonNode hit : hits) {
-            parsed.add(parseHit(hit));
+            parsed.add(parseHit(hit, keyword));
         }
         boolean hasMore = parsed.size() > pageSize;
         if (hasMore) {
@@ -72,8 +73,11 @@ public class SearchService {
                 ? encodeCursor(parsed.get(parsed.size() - 1).sort()) : null;
 
         List<SearchResponse.SearchItem> items = parsed.stream().map(ParsedHit::item).toList();
-        String suggestion = items.isEmpty() ? spellSuggestion(keyword, normalizedType) : null;
-        historyService.recordSafely(userId, keyword, normalizedSubject, items.size());
+        String suggestion = items.isEmpty() && !keyword.isBlank()
+                ? spellSuggestion(keyword, normalizedType) : null;
+        if (!keyword.isBlank()) {
+            historyService.recordSafely(userId, keyword, normalizedSubject, items.size());
+        }
         return new SearchResponse(items, nextCursor, hasMore, suggestion);
     }
 
@@ -99,8 +103,10 @@ public class SearchService {
 
         Map<String, Object> bool = new LinkedHashMap<>();
         bool.put("filter", filters);
-        bool.put("should", should);
-        bool.put("minimum_should_match", 1);
+        if (!should.isEmpty()) {
+            bool.put("should", should);
+            bool.put("minimum_should_match", 1);
+        }
 
         Map<String, Object> highlightFields = new LinkedHashMap<>();
         highlightFields.put("title", Map.of("fragment_size", 0, "number_of_fragments", 0));
@@ -108,6 +114,8 @@ public class SearchService {
         highlightFields.put("content", Map.of(
                 "fragment_size", 160,
                 "number_of_fragments", properties.getMaxSnippetFragments()));
+        highlightFields.put("knowledgePointNames", Map.of(
+                "fragment_size", 0, "number_of_fragments", 0));
         Map<String, Object> highlight = new LinkedHashMap<>();
         highlight.put("pre_tags", List.of("<em>"));
         highlight.put("post_tags", List.of("</em>"));
@@ -128,35 +136,34 @@ public class SearchService {
 
     /** 资料分支：multi_match 负责召回，完整标题短语只做额外加权，不能当硬条件。 */
     private Map<String, Object> materialBranch(String keyword, String type) {
-        List<Object> must = new ArrayList<>();
-        must.add(multiMatch(keyword, List.of("title^3", "knowledgePointNames^2", "content")));
-        List<Object> should = new ArrayList<>();
-        should.add(Map.of("match_phrase", Map.of("title", Map.of("query", keyword, "boost", 5))));
         List<Object> filter = new ArrayList<>();
         filter.add(Map.of("exists", Map.of("field", "chunkId")));
         if (!SearchConstants.TYPE_ALL.equals(type)) {
             filter.add(Map.of("term", Map.of("resultType", type)));
         }
         Map<String, Object> bool = new LinkedHashMap<>();
-        bool.put("must", must);
-        bool.put("should", should);
+        if (!keyword.isBlank()) {
+            bool.put("must", List.of(
+                    multiMatch(keyword, List.of("title^3", "knowledgePointNames^2", "content"))));
+            bool.put("should", List.of(
+                    Map.of("match_phrase", Map.of("title", Map.of("query", keyword, "boost", 5)))));
+        }
         bool.put("filter", filter);
         return Map.of("bool", bool);
     }
 
     /** 题目分支：multi_match 负责召回，题干完整短语只做额外加权。 */
     private Map<String, Object> questionBranch(String keyword) {
-        List<Object> must = new ArrayList<>();
-        must.add(multiMatch(keyword, List.of("stem^3", "knowledgePointNames^2")));
-        List<Object> should = new ArrayList<>();
-        should.add(Map.of("match_phrase", Map.of("stem", Map.of("query", keyword, "boost", 5))));
         List<Object> filter = List.of(
                 Map.of("exists", Map.of("field", "questionId")),
                 Map.of("term", Map.of("reviewStatus", SearchConstants.APPROVED)),
                 Map.of("term", Map.of("publishStatus", SearchConstants.PUBLISHED)));
         Map<String, Object> bool = new LinkedHashMap<>();
-        bool.put("must", must);
-        bool.put("should", should);
+        if (!keyword.isBlank()) {
+            bool.put("must", List.of(multiMatch(keyword, List.of("stem^3", "knowledgePointNames^2"))));
+            bool.put("should", List.of(
+                    Map.of("match_phrase", Map.of("stem", Map.of("query", keyword, "boost", 5)))));
+        }
         bool.put("filter", filter);
         return Map.of("bool", bool);
     }
@@ -192,7 +199,7 @@ public class SearchService {
                 Map.of("id", Map.of("order", "asc", "unmapped_type", "keyword")));
     }
 
-    private ParsedHit parseHit(JsonNode hit) {
+    private ParsedHit parseHit(JsonNode hit, String keyword) {
         JsonNode source = hit.path("_source");
         String id = source.path("id").asText(null);
         if (id == null && source.has("questionId")) {
@@ -209,6 +216,20 @@ public class SearchService {
         String snippet = buildSnippet(hit, source, question);
         List<String> kpNames = new ArrayList<>();
         source.path("knowledgePointNames").forEach(node -> kpNames.add(node.asText()));
+        List<Long> kpIds = new ArrayList<>();
+        source.path("knowledgePointIds").forEach(node -> kpIds.add(node.asLong()));
+        List<String> kpHighlights = knowledgePointHighlights(hit, kpNames, keyword);
+
+        // 验收口径：每条结果至少在标题、摘要或知识点中有一处 <em>；
+        // ES 分词后可能一段都没命中（同义词/短语跨 token），这里用原词兜底。
+        if (!containsEm(titleHighlight) && !containsEm(snippet) && !containsEm(kpHighlights)) {
+            String highlightedTitle = emphasize(titleHighlight == null ? rawTitle : titleHighlight, keyword);
+            if (containsEm(highlightedTitle)) {
+                titleHighlight = highlightedTitle;
+            } else {
+                snippet = emphasize(snippet == null ? "" : snippet, keyword);
+            }
+        }
 
         SearchResponse.SearchItem item = new SearchResponse.SearchItem(
                 id,
@@ -226,7 +247,9 @@ public class SearchService {
                 hit.path("_score").isNumber() ? hit.path("_score").asDouble() : null,
                 formatUpdatedAt(source.path("updatedAt").asText(null)),
                 source.has("questionId") ? source.path("questionId").asLong() : null,
-                source.has("difficulty") ? source.path("difficulty").asText(null) : null);
+                source.has("difficulty") ? source.path("difficulty").asText(null) : null,
+                kpIds,
+                kpHighlights);
 
         List<Object> sortValues = objectMapper.convertValue(hit.path("sort"),
                 new TypeReference<List<Object>>() {
@@ -310,9 +333,12 @@ public class SearchService {
         return List.of(properties.getMaterialAlias(), properties.getQuestionAlias());
     }
 
-    private String normalizeKeyword(String q) {
+    private String normalizeKeyword(String q, boolean allowEmpty) {
         if (!StringUtils.hasText(q)) {
-            throw new BizException(ErrorCode.PARAM_INVALID, "搜索关键词不能为空");
+            if (allowEmpty) {
+                return "";
+            }
+            throw new BizException(ErrorCode.PARAM_INVALID, "搜索关键词不能为空或先选择科目");
         }
         String trimmed = q.trim();
         if (trimmed.length() > 100) {
@@ -383,6 +409,70 @@ public class SearchService {
         } catch (Exception e) {
             throw new BizException(ErrorCode.PARAM_INVALID, "cursor 生成失败");
         }
+    }
+
+    /** 知识点高亮按名称对齐：ES 返回的是数组片段，丢掉标签后与 knowledgePointNames 逐项匹配。 */
+    private static List<String> knowledgePointHighlights(JsonNode hit, List<String> names,
+                                                         String keyword) {
+        List<String> fragments = new ArrayList<>();
+        for (JsonNode node : hit.path("highlight").path("knowledgePointNames")) {
+            fragments.add(node.asText());
+        }
+        List<String> result = new ArrayList<>();
+        for (String name : names) {
+            String matched = null;
+            for (int i = 0; i < fragments.size(); i++) {
+                if (name.equals(plain(fragments.get(i)))) {
+                    matched = fragments.remove(i);
+                    break;
+                }
+            }
+            result.add(matched == null ? emphasize(name, keyword) : safeHighlight(matched));
+        }
+        return result;
+    }
+
+    private static boolean containsEm(String value) {
+        return value != null && value.contains("<em>");
+    }
+
+    private static boolean containsEm(List<String> values) {
+        for (String value : values) {
+            if (containsEm(value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String plain(String html) {
+        return html == null ? "" : html.replaceAll("<[^>]*>", "");
+    }
+
+    /** 原词兜底高亮：只标第一次出现，文本先转义，避免把业务数据当 HTML 渲染。 */
+    static String emphasize(String text, String keyword) {
+        if (text == null || text.isBlank()) {
+            return text == null ? "" : text;
+        }
+        if (keyword == null || keyword.isBlank()) {
+            return escape(text);
+        }
+        String lowerText = text.toLowerCase();
+        String lowerKeyword = keyword.toLowerCase();
+        int index = lowerText.indexOf(lowerKeyword);
+        if (index < 0) {
+            return escape(text);
+        }
+        int end = index + keyword.length();
+        return escape(text.substring(0, index)) + "<em>" + escape(text.substring(index, end))
+                + "</em>" + escape(text.substring(end));
+    }
+
+    private static String escape(String value) {
+        return value.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;");
     }
 
     private static String highlight(JsonNode hit, String field) {

@@ -1,6 +1,6 @@
 <template>
   <section class="landing" aria-label="搜索首页">
-    <p class="landing__intro">搜索已发布的讲义、知识卡和练习题。当前知识库收录的是数学一资料。</p>
+    <p class="landing__intro">{{ intro }}</p>
 
     <div v-if="recent.length" class="landing__group">
       <div class="landing__group-head">
@@ -39,19 +39,25 @@
       <h2 class="landing__title">按科目浏览</h2>
       <div class="landing__chips">
         <button
+          v-for="subject in subjects"
+          :key="subject.code"
           type="button"
-          class="landing__chip landing__chip--active"
-          @click="emit('selectSubject', 'MATH1')"
+          class="landing__chip"
+          :class="{
+            'landing__chip--active': subject.documentCount > 0,
+            'landing__chip--disabled': subject.documentCount === 0,
+          }"
+          :disabled="subject.documentCount === 0"
+          :title="
+            subject.documentCount > 0
+              ? `浏览${subject.name}全部资料（${subject.documentCount} 份）`
+              : `${subject.name}资料尚未导入，导入后自动开放搜索`
+          "
+          @click="emit('selectSubject', subject.code)"
         >
-          数学一
-        </button>
-        <button
-          type="button"
-          class="landing__chip landing__chip--disabled"
-          disabled
-          title="408 资料尚未导入，导入后自动开放搜索"
-        >
-          计算机 408（暂未收录）
+          {{ subject.name }}
+          <template v-if="subject.documentCount > 0">（{{ subject.documentCount }}）</template>
+          <template v-else>（暂未收录）</template>
         </button>
       </div>
     </div>
@@ -59,19 +65,31 @@
 </template>
 
 <script setup lang="ts">
-import type { SearchSubjectCode } from './search.types'
+import { computed } from 'vue'
+import type { SearchSubjectCode, SearchSubjectOption } from './search.types'
 
 /**
  * 搜索首页（契约 §4.1 / §5.3）
  * 无关键词时展示说明、最近搜索、热门搜索与科目入口；结果绝不放进侧边栏。
+ * 科目入口是否可用由后端返回的已收录科目决定，不在前端写死 408。
  */
-withDefaults(
+const props = withDefaults(
   defineProps<{
     recent?: string[]
     hot?: string[]
+    subjects?: SearchSubjectOption[]
   }>(),
-  { recent: () => [], hot: () => [] },
+  { recent: () => [], hot: () => [], subjects: () => [] },
 )
+
+const intro = computed(() => {
+  const available = props.subjects.filter((subject) => subject.documentCount > 0)
+  if (!available.length) {
+    return '搜索已发布的讲义、知识卡和练习题。知识库资料尚未导入，导入后即可按科目浏览。'
+  }
+  const names = available.map((subject) => subject.name).join('、')
+  return `搜索已发布的讲义、知识卡和练习题。当前知识库收录的是${names}资料。`
+})
 
 const emit = defineEmits<{
   select: [word: string]

@@ -13,16 +13,27 @@
   "mappings": {
     "dynamic": "strict",
     "properties": {
-      "id": {"type": "keyword"},
-      "kbId": {"type": "long"},
-      "docId": {"type": "long"},
-      "chunkId": {"type": "long"},
+      "id": {
+        "type": "keyword"
+      },
+      "kbId": {
+        "type": "long"
+      },
+      "docId": {
+        "type": "long"
+      },
+      "chunkId": {
+        "type": "long"
+      },
       "title": {
         "type": "text",
         "analyzer": "ik_max_word",
         "search_analyzer": "ik_smart",
         "fields": {
-          "keyword": {"type": "keyword", "ignore_above": 512}
+          "keyword": {
+            "type": "keyword",
+            "ignore_above": 512
+          }
         }
       },
       "content": {
@@ -30,23 +41,60 @@
         "analyzer": "ik_max_word",
         "search_analyzer": "ik_smart"
       },
-      "subjectCode": {"type": "keyword"},
-      "subjectName": {"type": "keyword"},
-      "docType": {"type": "keyword"},
-      "resultType": {"type": "keyword"},
-      "knowledgePointIds": {"type": "long"},
+      "subjectCode": {
+        "type": "keyword"
+      },
+      "subjectName": {
+        "type": "keyword"
+      },
+      "docType": {
+        "type": "keyword"
+      },
+      "resultType": {
+        "type": "keyword"
+      },
+      "knowledgePointIds": {
+        "type": "long"
+      },
       "knowledgePointNames": {
         "type": "text",
         "analyzer": "ik_max_word",
         "search_analyzer": "ik_smart",
         "fields": {
-          "keyword": {"type": "keyword", "ignore_above": 256}
+          "keyword": {
+            "type": "keyword",
+            "ignore_above": 256
+          }
         }
       },
-      "pageNo": {"type": "integer"},
-      "chapter": {"type": "keyword", "ignore_above": 512},
-      "publishStatus": {"type": "keyword"},
-      "updatedAt": {"type": "date", "format": "strict_date_optional_time||epoch_millis"}
+      "pageNo": {
+        "type": "integer"
+      },
+      "chapter": {
+        "type": "keyword",
+        "ignore_above": 512
+      },
+      "publishStatus": {
+        "type": "keyword"
+      },
+      "updatedAt": {
+        "type": "date",
+        "format": "strict_date_optional_time||epoch_millis"
+      },
+      "suggest": {
+        "type": "completion",
+        "analyzer": "ik_max_word",
+        "search_analyzer": "keyword",
+        "preserve_separators": true,
+        "preserve_position_increments": true,
+        "max_input_length": 100,
+        "contexts": [
+          {
+            "name": "subject",
+            "type": "category"
+          }
+        ]
+      }
     }
   }
 }

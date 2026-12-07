@@ -4,7 +4,9 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.modules.search.dto.SearchResponse;
+import com.group4.kaoyan.modules.search.dto.SearchSubjectsResponse;
 import com.group4.kaoyan.modules.search.service.SearchService;
+import com.group4.kaoyan.modules.search.service.SearchSubjectService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,6 +20,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class SearchController {
 
     private final SearchService searchService;
+    private final SearchSubjectService subjectService;
+
+    /** 已收录科目：搜索首页“按科目浏览”据此决定入口是否可用。 */
+    @SaCheckPermission("search:read")
+    @GetMapping("/subjects")
+    public R<SearchSubjectsResponse> subjects() {
+        return R.ok(subjectService.subjects());
+    }
 
     @SaCheckPermission("search:read")
     @GetMapping

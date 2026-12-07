@@ -23,6 +23,8 @@ public record SearchResponse(
             Double score,
             String updatedAt,
             Long questionId,
-            String difficulty) {
+            String difficulty,
+            List<Long> knowledgePointIds,
+            List<String> knowledgePointHighlights) {
     }
 }

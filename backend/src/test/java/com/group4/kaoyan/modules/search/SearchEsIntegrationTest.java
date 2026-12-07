@@ -6,10 +6,13 @@ import com.group4.kaoyan.modules.search.client.ElasticsearchSearchClient;
 import com.group4.kaoyan.modules.search.dto.ReindexRequest;
 import com.group4.kaoyan.modules.search.dto.ReindexResult;
 import com.group4.kaoyan.modules.search.dto.SearchResponse;
+import com.group4.kaoyan.modules.search.dto.SuggestionResponse;
 import com.group4.kaoyan.modules.search.service.SearchHistoryService;
 import com.group4.kaoyan.modules.search.service.SearchIndexDocumentFactory;
 import com.group4.kaoyan.modules.search.service.SearchIndexService;
 import com.group4.kaoyan.modules.search.service.SearchService;
+import com.group4.kaoyan.modules.search.service.SuggestionService;
+import com.group4.kaoyan.modules.search.mapper.SearchHistoryMapper;
 import org.apache.http.HttpHost;
 import org.elasticsearch.client.RestClient;
 import org.junit.jupiter.api.AfterAll;
@@ -45,6 +48,7 @@ class SearchEsIntegrationTest {
     private ElasticsearchSearchClient client;
     private SearchIndexService indexService;
     private SearchService searchService;
+    private SuggestionService suggestionService;
 
     @BeforeAll
     void setUp() {
@@ -63,6 +67,8 @@ class SearchEsIntegrationTest {
         indexService = new SearchIndexService(factory, client, properties);
         searchService = new SearchService(client, properties, objectMapper,
                 mock(SearchHistoryService.class));
+        suggestionService = new SuggestionService(mock(SearchHistoryMapper.class), client,
+                searchService, properties);
         // 每次联调都从当前 mapping 重建一次，避免复用上一轮旧结构（例如题目索引早期没有 id）
         indexService.reindex(new ReindexRequest("ALL", null, null, null));
     }
@@ -99,6 +105,50 @@ class SearchEsIntegrationTest {
                     item.titleHighlight() != null && item.titleHighlight().contains("<em>")),
                     "缺少高亮：" + keyword);
         }
+    }
+
+    @Test
+    @DisplayName("每个验收关键词的每一条结果都至少有一处 <em>")
+    void everyItemHasEmForAcceptanceKeywords() {
+        ensureReindexed();
+        for (String keyword : List.of("拉格朗日中值定理", "二重积分", "全概率公式", "二次型", "极限")) {
+            SearchResponse response = searchService.search(1L, keyword, "ALL", "ALL",
+                    null, "relevance", null, 10);
+            assertFalse(response.items().isEmpty(), "关键词未命中：" + keyword);
+            for (SearchResponse.SearchItem item : response.items()) {
+                boolean highlighted = item.titleHighlight().contains("<em>")
+                        || (item.snippet() != null && item.snippet().contains("<em>"))
+                        || item.knowledgePointHighlights().stream().anyMatch(h -> h.contains("<em>"));
+                assertTrue(highlighted, "结果缺高亮：" + keyword + " / " + item.title());
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("联想走 completion suggester：前缀命中知识点/资料标题，并带 <em> 前缀与 payload")
+    void completionSuggestionFromEs() {
+        ensureReindexed();
+        SuggestionResponse response = suggestionService.suggest(1L, "拉格朗日", "ALL");
+
+        assertFalse(response.items().isEmpty(), "completion 未返回联想");
+        SuggestionResponse.SuggestionItem doc = response.items().stream()
+                .filter(item -> SearchConstants.KIND_DOCUMENT.equals(item.kind()))
+                .findFirst().orElseThrow();
+        assertEquals("拉格朗日中值定理", doc.text());
+        assertEquals("<em>拉格朗日</em>中值定理", doc.highlight());
+        assertNotNull(doc.docId());
+        assertEquals("MATH1", doc.subjectCode());
+    }
+
+    @Test
+    @DisplayName("按科目浏览：无关键词也能列出该科目资料")
+    void browseBySubjectWithoutKeyword() {
+        ensureReindexed();
+        SearchResponse response = searchService.search(1L, "", "LECTURE", "MATH1",
+                null, "updatedAt", null, 20);
+
+        assertEquals(5, response.items().size());
+        assertTrue(response.items().stream().allMatch(item -> "MATH1".equals(item.subjectCode())));
     }
 
     @Test
@@ -192,6 +242,11 @@ class SearchEsIntegrationTest {
         source.put("resultType", "LECTURE");
         source.put("knowledgePointIds", List.of(kpId));
         source.put("knowledgePointNames", List.of(chapter));
+        source.put("suggest", List.of(
+                Map.of("input", List.of(chapter), "weight", 100,
+                        "contexts", Map.of("subject", List.of("MATH1"))),
+                Map.of("input", List.of(title), "weight", 60,
+                        "contexts", Map.of("subject", List.of("MATH1")))));
         source.put("pageNo", 1);
         source.put("chapter", chapter);
         source.put("publishStatus", "PUBLISHED");
@@ -212,6 +267,9 @@ class SearchEsIntegrationTest {
         source.put("difficultyRank", 2);
         source.put("knowledgePointIds", List.of(kpId));
         source.put("knowledgePointNames", List.of(kpName));
+        source.put("suggest", List.of(
+                Map.of("input", List.of(kpName), "weight", 100,
+                        "contexts", Map.of("subject", List.of("MATH1")))));
         source.put("reviewStatus", "APPROVED");
         source.put("publishStatus", "PUBLISHED");
         source.put("resultType", "QUESTION");
