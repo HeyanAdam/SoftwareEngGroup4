@@ -5,7 +5,7 @@
       <div class="coach-rail__head-row">
         <div class="coach-rail__brand">
           <span class="coach-rail__star" aria-hidden="true">✦</span>
-          <span>AI 接着学</span>
+          <span>学习画像推荐</span>
         </div>
         <button
           v-if="coachCanRotate && coachPhase === 'READY'"
@@ -20,8 +20,8 @@
       <p class="coach-rail__subtitle">{{ subtitle }}</p>
     </header>
 
-    <CoachSkeleton v-if="coachPhase === 'WAITING'" label="回答完成后，这里会出现针对这次提问的下一步建议…" />
-    <CoachSkeleton v-else-if="coachPhase === 'LOADING'" />
+    <CoachSkeleton v-if="coachPhase === 'WAITING'" label="正在等待学习行为积累到推荐条件…" />
+    <CoachSkeleton v-else-if="coachPhase === 'LOADING'" label="正在读取近期学习画像…" />
 
     <div v-else-if="coachPhase === 'ERROR'" class="coach-rail__error" data-test="coach-error">
       <p class="coach-rail__error-text">{{ coachErrorMessage || '暂时没能生成建议' }}</p>
@@ -44,7 +44,7 @@
       </TransitionGroup>
 
       <div v-if="coachSecondaryItems.length" class="coach-rail__secondary">
-        <p class="coach-rail__secondary-title">本次共 {{ coachVisibleItems.length }} 道题</p>
+        <p class="coach-rail__secondary-title">当前共 {{ coachVisibleItems.length }} 条建议</p>
         <TransitionGroup name="coach-list" tag="div" class="coach-rail__secondary-list">
           <RecommendationSecondaryCard
             v-for="item in coachSecondaryItems"
@@ -60,18 +60,22 @@
         </TransitionGroup>
       </div>
 
-      <p class="coach-rail__footnote">建议只基于这次答疑，不会读取其他会话。</p>
+      <p class="coach-rail__footnote">
+        根据近期提问、答题正确率和知识点掌握度生成；单次提问只更新画像，不会固定生成新题。
+      </p>
     </template>
 
     <template v-else-if="coachPhase === 'EMPTY' || coachPhase === 'READY'">
-      <p v-if="coachExpired" class="coach-rail__expired">刚才的建议已过期，继续提问可获得新的建议。</p>
+      <p v-if="coachExpired" class="coach-rail__expired">
+        这条建议已过期，新的学习行为达到条件后会再次更新。
+      </p>
       <CoachEmptyState />
     </template>
 
     <CoachEmptyState
       v-else-if="coachPhase === 'IDLE'"
-      title="提问后，这里会接着给下一步"
-      hint="回答完成后，根据这次问题与薄弱点给出练习或知识补充。"
+      title="开始学习后，这里会根据近期画像给下一步"
+      hint="系统会综合提问、答题、正确率和知识点掌握度，达到推荐条件后给出练习。"
     />
 
     <div v-if="acceptToast" class="coach-rail__toast" role="status" data-test="coach-accept-toast">
@@ -135,8 +139,6 @@ import {
 } from '../chatCoach'
 
 interface Props {
-  /** 当前完成的助手消息 ID；null 代表还没完成，不显示推荐 */
-  assistantMessageId: number | null
   compact?: boolean
 }
 
@@ -150,14 +152,12 @@ const acceptToast = ref<{ message: string } | null>(null)
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 
 const subtitle = computed(() => {
-  if (!props.assistantMessageId && coachPhase.value === 'IDLE') {
-    return '发送一个问题后，这里会给出针对性的下一步建议'
-  }
-  if (coachPhase.value === 'WAITING') return '正在等这次回答完成'
-  if (coachPhase.value === 'LOADING') return '正在整理下一步建议'
+  if (coachPhase.value === 'IDLE') return '系统会持续观察近期学习行为'
+  if (coachPhase.value === 'WAITING') return '正在等待画像达到推荐条件'
+  if (coachPhase.value === 'LOADING') return '正在读取近期学习画像'
   if (coachPhase.value === 'READY' && coachSpotlight.value) return coachHeadline.value
-  if (coachPhase.value === 'EMPTY') return '这次答疑暂不需要额外练习'
-  return '基于本次答疑的学习建议'
+  if (coachPhase.value === 'EMPTY') return '当前画像暂时不需要额外练习'
+  return '基于近期学习行为的学习建议'
 })
 
 /** 推荐真正显示后再上报曝光，折叠的次要建议不算曝光 */
@@ -247,22 +247,22 @@ onBeforeUnmount(() => {
 
 .coach-rail__rotate {
   padding: 2px 8px;
-  border: 1px solid #cfe0ff;
+  border: 1px solid #cde4bf;
   border-radius: 999px;
   font: inherit;
   font-size: 11px;
   line-height: 18px;
-  color: #2f7cf6;
+  color: var(--app-color-primary);
   cursor: pointer;
-  background: #f5f9ff;
+  background: #f5faef;
   transition:
     border-color 140ms ease,
     background 140ms ease;
 }
 
 .coach-rail__rotate:hover {
-  border-color: #9fc2ff;
-  background: #eaf2ff;
+  border-color: #a8cc9c;
+  background: #e8f4dd;
 }
 
 .coach-rail__brand {
@@ -276,7 +276,7 @@ onBeforeUnmount(() => {
 }
 
 .coach-rail__star {
-  color: #2f7cf6;
+  color: var(--app-color-primary);
 }
 
 .coach-rail__subtitle {
@@ -375,12 +375,12 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 10px;
   padding: 9px 11px;
-  border: 1px solid #c8ead9;
+  border: 1px solid #cbe4bc;
   border-radius: 10px;
   font-size: 12px;
-  color: #157a52;
-  background: #f0fbf5;
-  box-shadow: 0 4px 14px rgb(21 122 82 / 12%);
+  color: var(--app-color-primary-strong);
+  background: linear-gradient(135deg, #edf7e5, #f9fdf5);
+  box-shadow: 0 7px 18px rgb(78 126 78 / 12%);
 }
 
 .coach-rail__toast-link {
@@ -388,7 +388,7 @@ onBeforeUnmount(() => {
   border: 0;
   font: inherit;
   font-size: 12px;
-  color: #2f7cf6;
+  color: var(--app-color-primary);
   cursor: pointer;
   background: transparent;
 }

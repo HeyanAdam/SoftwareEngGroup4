@@ -10,7 +10,7 @@
 - `GET /api/v1/search/suggestions`：最近搜索、知识点、文档标题、热门搜索、拼写纠正；
 - `POST /api/v1/admin/search/reindex`：全量版本化重建、条数校验、原子切换读写别名，以及单文档/单题/单知识库局部重建；
 - Outbox + RabbitMQ 增量同步：发布/撤回/元数据/切片/题库变更自动写索引，失败延迟重试 3 次后进死信；
-- `V24__search_index_sync.sql`：搜索历史表与 `search:read` 权限；
+- `V25__search_index_sync.sql`：搜索历史表与 `search:read` 权限；
 - 搜索模块单元测试与真实 ES+IK 联调测试。
 
 ## 2. 关键文件
@@ -28,7 +28,7 @@ backend/src/main/java/com/group4/kaoyan/modules/search/
 
 backend/src/main/resources/elasticsearch/kaoyan_material_v1.json
 backend/src/main/resources/elasticsearch/kaoyan_question_v1.json
-backend/src/main/resources/db/migration/V24__search_index_sync.sql
+backend/src/main/resources/db/migration/V25__search_index_sync.sql
 deploy/elasticsearch/Dockerfile
 deploy/docker-compose.yml
 deploy/.env.example

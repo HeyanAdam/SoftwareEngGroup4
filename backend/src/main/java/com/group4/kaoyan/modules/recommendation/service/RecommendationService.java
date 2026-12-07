@@ -89,7 +89,8 @@ public class RecommendationService {
         String normalizedContextType = contextType == null ? "NONE" : contextType;
         // 参数校验
         if (!VALID_SCENES.contains(scene)) {
-            throw new BizException(ErrorCode.PARAM_INVALID, "scene 必须是 TODAY / CHAT / TASK_COMPLETE 之一");
+            throw new BizException(ErrorCode.PARAM_INVALID,
+                    "scene 必须是 TODAY / CHAT / TASK_COMPLETE / REALTIME_PROFILE 之一");
         }
         if (!VALID_CONTEXTS.contains(normalizedContextType)) {
             throw new BizException(ErrorCode.PARAM_INVALID, "contextType 不合法");
@@ -106,7 +107,14 @@ public class RecommendationService {
 
         // CHAT 只返回当前答疑上下文的推荐，避免不同会话串推荐
         boolean scoped = "CHAT".equals(scene) && contextId != null;
-        List<UserRecommendation> existing = scoped
+        boolean realtimeProfile = "REALTIME_PROFILE".equals(scene);
+        Long realtimeKnowledgePointId = realtimeProfile
+                ? recommendationMapper.selectLatestRealtimeKnowledgePointId(userId)
+                : null;
+        List<UserRecommendation> existing = realtimeProfile
+                ? recommendationMapper.selectActiveByUserSceneAndKnowledgePoint(
+                        userId, scene, realtimeKnowledgePointId, now)
+                : scoped
                 ? recommendationMapper.selectActiveByUserSceneAndContext(
                         userId, scene, normalizedContextType, contextId, now)
                 : recommendationMapper.selectActiveByUserScene(userId, scene, now);
@@ -119,7 +127,7 @@ public class RecommendationService {
             existing = List.of();
         }
 
-        if (existing.isEmpty()) {
+        if (existing.isEmpty() && !realtimeProfile) {
             List<UserRecommendation> generated = generateByScene(userId, scene, contextId);
             for (UserRecommendation rec : generated) {
                 try {
@@ -235,6 +243,8 @@ public class RecommendationService {
         if (persisted.isEmpty()) {
             return List.of();
         }
+        recommendationMapper.expireActiveRealtimeExcept(
+                userId, point.getId(), persisted.stream().map(UserRecommendation::getId).toList());
 
         String eventId = UUID.randomUUID().toString().replace("-", "");
         Map<String, Object> payload = new LinkedHashMap<>();

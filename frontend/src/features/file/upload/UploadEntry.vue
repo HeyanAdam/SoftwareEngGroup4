@@ -101,7 +101,7 @@ function clearResumeRecords(): void {
   gap: 6px;
   width: 100%;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: 18px;
   background: var(--el-color-warning-light-9, #fdf6ec);
   color: var(--el-color-warning-dark-2, #b88230);
   font-size: 12px;

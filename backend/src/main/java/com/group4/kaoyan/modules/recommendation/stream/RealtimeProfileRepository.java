@@ -1,6 +1,7 @@
 package com.group4.kaoyan.modules.recommendation.stream;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.group4.kaoyan.modules.learning.dto.RealtimeProfileView;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -9,6 +10,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.time.Duration;
+import java.time.OffsetDateTime;
 
 @Slf4j
 @Repository
@@ -34,7 +36,7 @@ public class RealtimeProfileRepository {
             String json = redisTemplate.opsForValue().get(
                     key(message.userId(), message.subjectCode(), message.knowledgePointId()));
             if (json != null && !json.isBlank()) {
-                return objectMapper.readValue(json, RealtimeProfileView.class);
+                return parseRedisProfile(json);
             }
         } catch (Exception e) {
             log.warn("读取Redis实时画像失败，回退MySQL userId={} kpId={} err={}",
@@ -42,6 +44,19 @@ public class RealtimeProfileRepository {
         }
         return profileMapper.select(
                 message.userId(), message.subjectCode(), message.knowledgePointId());
+    }
+
+    /**
+     * Flink Redis 快照的 lastActiveAt 带时区，而 MySQL 映射使用 LocalDateTime。
+     * 在边界处显式归一化，避免正常画像因一个时间字段格式回退数据库。
+     */
+    private RealtimeProfileView parseRedisProfile(String json) throws Exception {
+        ObjectNode node = (ObjectNode) objectMapper.readTree(json);
+        if (node.path("lastActiveAt").isTextual()) {
+            String value = node.path("lastActiveAt").asText();
+            node.put("lastActiveAt", OffsetDateTime.parse(value).toLocalDateTime().toString());
+        }
+        return objectMapper.treeToValue(node, RealtimeProfileView.class);
     }
 
     public void cache(RealtimeProfileView profile) {

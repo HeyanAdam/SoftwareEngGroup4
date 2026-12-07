@@ -131,7 +131,7 @@ function handleDismiss(item: Recommendation): void {
   gap: 8px;
   padding: 12px;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: 20px;
 }
 
 .rec-rail__bone {
@@ -158,7 +158,7 @@ function handleDismiss(item: Recommendation): void {
 .rec-rail__empty {
   padding: 14px;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: 18px;
   background: var(--el-fill-color-blank);
 }
 

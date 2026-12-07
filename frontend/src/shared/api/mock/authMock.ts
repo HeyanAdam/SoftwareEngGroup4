@@ -35,7 +35,7 @@ function buildCaptchaImage(code: string): string {
     `<path d="M4 30 Q30 8 56 26 T108 20" stroke="#bfe3cd" stroke-width="2" fill="none"/>` +
     `<path d="M6 ${waveY} Q40 34 70 10 T114 28" stroke="#d8eee0" stroke-width="2" fill="none"/>` +
     `<text x="${offsetX}" y="29" font-family="Georgia,serif" font-size="24" font-weight="bold" ` +
-    `letter-spacing="4" fill="#3f9c6d">${code}</text>` +
+    `letter-spacing="4" fill="#65a86f">${code}</text>` +
     `</svg>`
   return `data:image/svg+xml;base64,${btoa(svg)}`
 }

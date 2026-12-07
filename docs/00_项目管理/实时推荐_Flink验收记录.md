@@ -131,3 +131,28 @@ Flink UI：`http://localhost:8081`
   并启用外部 Checkpoint/Savepoint 存储。
 - 每次画像写入会同步确认 Redis、MySQL 和 Kafka；开发规模可接受，高吞吐场景应改为
   批量 JDBC 和异步 Kafka flush，同时保持 Checkpoint 前的可确认语义。
+
+## 7. 行为驱动改造（2026-12-05）
+
+原先答疑侧在每条助手回答完成后请求 `scene=CHAT` 推荐，视觉上表现为“问一次生成一批题”。
+现在改为：
+
+- 答疑页面读取 `scene=REALTIME_PROFILE` 推荐池，不再针对助手消息生成即时推荐；
+- 用户消息落库后立即记录 `CHAT_QUESTION_ASKED`，不依赖 DeepSeek 回答是否成功；
+- 单次提问只更新画像；5 分钟内重复提问、30 分钟内出现错题或困惑度达到阈值才触发推荐；
+- Flink 推荐使用 `KNOWLEDGE_POINT` 上下文，不再绑定某一条答疑消息；
+- 实时推荐的知识点冷却和题目去重按 `REALTIME_PROFILE` 场景隔离，不受历史 `CHAT` 推荐阻断；
+- Redis 中的时间字段在投影层归一化，避免正常画像因时区格式回退 MySQL。
+
+本地验证：
+
+- Flink 作业 `kaoyan-realtime-recommendation-profile` 为 `RUNNING`，4/4 task 正常；
+- 重复提问后画像达到 `profileVersion=7`，生成 3 条 `REALTIME_PROFILE` 推荐；
+- 新推荐 `context_type=KNOWLEDGE_POINT`，推荐理由包含掌握度、困惑度、7 天正确率和近期行为；
+- 后端定向测试、前端构建和 Flink 测试均通过。
+
+启动或重新提交作业：
+
+```powershell
+.\deploy\start-realtime.ps1
+```

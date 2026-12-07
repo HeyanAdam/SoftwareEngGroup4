@@ -1,12 +1,14 @@
 package com.group4.kaoyan.modules.learning.listener;
 
 import com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent;
+import com.group4.kaoyan.modules.learning.dto.ChatQuestionAskedEvent;
 import com.group4.kaoyan.modules.learning.service.KnowledgePointResolver;
 import com.group4.kaoyan.modules.learning.service.LearningEventService;
 import com.group4.kaoyan.modules.recommendation.service.RecommendationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.time.Clock;
@@ -53,6 +55,27 @@ class ChatAnswerCompletedListenerTest {
                 .thenThrow(new IllegalStateException("boom"));
 
         assertDoesNotThrow(() -> listener.onChatAnswerCompleted(event()));
+    }
+
+    @Test
+    @DisplayName("实时模式不再按每条 AI 回答生成推荐")
+    void realtimeModeDoesNotGeneratePerMessageRecommendation() {
+        ReflectionTestUtils.setField(listener, "realtimeEnabled", true);
+
+        listener.onChatAnswerCompleted(event());
+
+        verifyNoInteractions(recommendationService);
+    }
+
+    @Test
+    @DisplayName("用户问题落库即记录行为，不等待 AI 回答成功")
+    void recordsQuestionAskedBeforeAnswerCompletes() {
+        ReflectionTestUtils.setField(listener, "realtimeEnabled", true);
+
+        listener.onChatQuestionAsked(new ChatQuestionAskedEvent(7L, 10L, 100L, "极限怎么求？"));
+
+        verify(learningEventService).record(argThat(command ->
+                "CHAT_QUESTION_ASKED".equals(command.eventType())));
     }
 
     private ChatAnswerCompletedEvent event() {

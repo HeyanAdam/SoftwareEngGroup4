@@ -135,14 +135,14 @@ onMounted(() => {
   gap: 6px;
   padding: 8px 14px;
   border: 1px solid var(--el-border-color-light);
-  border-radius: 8px;
-  background: #fff;
+  border-radius: 16px;
+  background: var(--app-gradient-surface);
 }
 
 .admin-permissions__stat-value {
   font-size: 22px;
   font-weight: 600;
-  color: #2c6a52;
+  color: var(--app-color-primary);
 }
 
 .admin-permissions__stat-label {
@@ -157,7 +157,7 @@ onMounted(() => {
 
 .admin-permissions__table {
   width: 100%;
-  background: #fff;
+  background: var(--app-gradient-surface);
 }
 
 .admin-permissions__code {

@@ -242,7 +242,7 @@ function handleClosed(): void {
 .practice-dialog__eyebrow {
   margin: 0 0 2px;
   font-size: 11px;
-  color: #2f7cf6;
+  color: var(--app-color-primary);
 }
 
 .practice-dialog__title {
@@ -318,8 +318,8 @@ function handleClosed(): void {
 }
 
 .practice-dialog__option--active {
-  border-color: #3b82f6;
-  background: #f3f8ff;
+  border-color: var(--app-color-primary);
+  background: #eef7e7;
 }
 
 .practice-dialog__option input {
@@ -329,7 +329,7 @@ function handleClosed(): void {
 .practice-dialog__option-key {
   flex: none;
   font-weight: 600;
-  color: #2f7cf6;
+  color: var(--app-color-primary);
 }
 
 .practice-dialog__option-text {
@@ -347,9 +347,9 @@ function handleClosed(): void {
 
 .practice-dialog__result {
   padding: 14px;
-  border: 1px solid #c8ead9;
+  border: 1px solid #cfe3c1;
   border-radius: 12px;
-  background: #f4fcf7;
+  background: linear-gradient(135deg, #f0f8e9, #fbfef7);
 }
 
 .practice-dialog__result--wrong {

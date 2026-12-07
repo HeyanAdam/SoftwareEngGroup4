@@ -50,14 +50,32 @@ public class QuestionRecommendationService {
 
     public List<Candidate> findCandidates(Long userId, KnowledgePoint kp, ConfusionType confusion,
                                           KnowledgeStateView state, int limit) {
+        return findCandidates(userId, kp, confusion, state, limit, null);
+    }
+
+    /**
+     * Flink 画像推荐使用独立冷却场景，不受历史 CHAT 推荐影响。
+     */
+    public List<Candidate> findRealtimeCandidates(Long userId, KnowledgePoint kp,
+                                                  ConfusionType confusion,
+                                                  KnowledgeStateView state, int limit) {
+        return findCandidates(userId, kp, confusion, state, limit, "REALTIME_PROFILE");
+    }
+
+    private List<Candidate> findCandidates(Long userId, KnowledgePoint kp, ConfusionType confusion,
+                                           KnowledgeStateView state, int limit, String scene) {
         if (kp == null || kp.getId() == null || kp.getSubject() == null) {
             return List.of();
         }
         LocalDateTime now = LocalDateTime.now(studyClock);
 
         // 同知识点 24 小时冷却
-        if (recommendationMapper.countRecentByKnowledgePoint(userId, kp.getId(), now.minusHours(24)) > 0) {
-            return List.of();
+        if (scene == null) {
+            int recentKnowledgePointRecommendations = recommendationMapper.countRecentByKnowledgePoint(
+                    userId, kp.getId(), now.minusHours(24));
+            if (recentKnowledgePointRecommendations > 0) {
+                return List.of();
+            }
         }
 
         Set<Long> linked = new HashSet<>(questionKpMapper.selectQuestionIdsByKp(kp.getId()));
@@ -68,8 +86,12 @@ public class QuestionRecommendationService {
         Set<Long> done30d = questionIds(attemptMapper.selectRecentByUser(userId, now.minusDays(30)));
         LocalDateTime sevenDaysAgo = now.minusDays(7);
         Set<Long> done7d = questionIds(attemptMapper.selectRecentByUser(userId, sevenDaysAgo));
-        Set<Long> recommended24h = new HashSet<>(
-                recommendationMapper.selectRecentQuestionIds(userId, now.minusHours(24)));
+        List<Long> recentQuestionIds = scene == null
+                ? recommendationMapper.selectRecentQuestionIds(userId, now.minusHours(24))
+                : recommendationMapper.selectRecentQuestionIdsByScene(
+                        userId, scene, now.minusHours(24));
+        Set<Long> recommended24h = new HashSet<>(recentQuestionIds == null
+                ? List.of() : recentQuestionIds);
 
         List<QuestionAttempt> recent30 = attemptMapper.selectRecentByUser(userId, now.minusDays(30));
         BigDecimal historyFactor = historyFactor(recent30, linked);

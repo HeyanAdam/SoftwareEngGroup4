@@ -192,9 +192,10 @@ const reminderText = computed(() => {
 <style scoped>
 .rec-spot {
   padding: 1px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #cfe3ff 0%, #d9f5e5 100%);
-  box-shadow: 0 6px 18px rgb(47 124 246 / 7%);
+  border: 1px solid var(--app-color-border);
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 8px 22px rgb(37 57 44 / 7%);
   transition:
     transform 180ms ease,
     box-shadow 180ms ease,
@@ -203,7 +204,7 @@ const reminderText = computed(() => {
 
 .rec-spot:hover {
   transform: translateY(-2px);
-  box-shadow: 0 9px 22px rgb(47 124 246 / 11%);
+  box-shadow: 0 14px 28px rgb(86 132 82 / 16%);
 }
 
 .rec-spot--busy,
@@ -212,7 +213,8 @@ const reminderText = computed(() => {
 }
 
 .rec-spot--accepted {
-  background: linear-gradient(135deg, #d7f2e4 0%, #d9e8ff 100%);
+  border-color: #c9dfbb;
+  background: #edf7e8;
 }
 
 .rec-spot__inner {
@@ -220,8 +222,8 @@ const reminderText = computed(() => {
   flex-direction: column;
   gap: 10px;
   padding: 14px;
-  border-radius: 15px;
-  background: #fff;
+  border-radius: 19px;
+  background: #ffffff;
 }
 
 .rec-spot__head {
@@ -236,8 +238,8 @@ const reminderText = computed(() => {
   border-radius: 999px;
   font-size: 11px;
   line-height: 18px;
-  color: #1659c7;
-  background: #eaf2ff;
+  color: var(--app-color-primary-strong);
+  background: #e8f3dd;
 }
 
 .rec-spot__minutes {
@@ -262,8 +264,8 @@ const reminderText = computed(() => {
   border-radius: 999px;
   font-size: 11px;
   line-height: 18px;
-  color: #2b5f97;
-  background: #f1f6ff;
+  color: #4e704f;
+  background: #f1f9e9;
 }
 
 .rec-spot__chip--soft {
@@ -305,7 +307,7 @@ const reminderText = computed(() => {
   border: 0;
   font: inherit;
   font-size: 11px;
-  color: #2f7cf6;
+  color: var(--app-color-primary);
   cursor: pointer;
   background: transparent;
 }
@@ -335,7 +337,7 @@ const reminderText = computed(() => {
   gap: 9px;
   padding: 8px 10px;
   border-radius: 10px;
-  background: #f0fbf5;
+  background: linear-gradient(135deg, #edf7e5, #f8fcf3);
 }
 
 .rec-spot__check {
@@ -368,7 +370,7 @@ const reminderText = computed(() => {
   border-radius: 9px;
   font-size: 12px;
   color: #157a52;
-  background: #f0fbf5;
+  background: linear-gradient(135deg, #edf7e5, #f8fcf3);
 }
 
 .rec-spot__practice-result--wrong {

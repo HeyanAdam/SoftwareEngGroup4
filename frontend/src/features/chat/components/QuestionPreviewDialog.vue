@@ -85,7 +85,7 @@ function startPractice(): void {
 .question-preview__eyebrow {
   margin: 0 0 2px;
   font-size: 11px;
-  color: #2f7cf6;
+  color: var(--app-color-primary);
 }
 
 .question-preview__title {
@@ -121,7 +121,7 @@ function startPractice(): void {
 .question-preview__point {
   margin: 0;
   font-size: 11px;
-  color: #2f7cf6;
+  color: var(--app-color-primary);
 }
 
 .question-preview__stem {
@@ -131,7 +131,7 @@ function startPractice(): void {
   font-size: 15px;
   line-height: 1.75;
   color: var(--el-text-color-primary);
-  background: #f7faff;
+  background: linear-gradient(135deg, #eff8e8, #fbfef7);
   white-space: pre-wrap;
 }
 
