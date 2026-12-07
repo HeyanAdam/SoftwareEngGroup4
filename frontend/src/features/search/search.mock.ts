@@ -317,6 +317,8 @@ export async function mockSearch(query: SearchQuery): Promise<SearchResponse> {
     })
   }
 
+  // 模拟后端的错字纠错：有结果也给建议（真实接口按受控词表算，不靠结果数判断）
+  const correction = keyword ? mockCorrection(keyword).text : null
   matched = sortItems(matched, query.sort)
   const size = Math.min(query.size || SEARCH_DEFAULT_SIZE, 50)
   const page = matched.slice(offset, offset + size)
@@ -327,7 +329,7 @@ export async function mockSearch(query: SearchQuery): Promise<SearchResponse> {
     items: page,
     nextCursor: hasMore ? encodeCursor(nextOffset) : null,
     hasMore,
-    suggestion: matched.length === 0 && keyword ? '拉格朗日中值定理' : null,
+    suggestion: correction ?? (matched.length === 0 && keyword ? '拉格朗日中值定理' : null),
   }
 }
 
@@ -366,8 +368,9 @@ export async function mockSuggestions(
   throwScenario()
 
   const keyword = q.trim().toLowerCase()
-  if (keyword.length < 2) return { items: [], suggestion: null }
+  if (keyword.length < 2) return { items: [] }
 
+  const correction = mockCorrection(keyword)
   const items = MOCK_SUGGESTIONS.filter((item) => {
     if (subjectCode !== 'ALL' && item.subjectCode && item.subjectCode !== subjectCode) return false
     return item.text.toLowerCase().includes(keyword)
@@ -375,5 +378,26 @@ export async function mockSuggestions(
     .slice(0, 8)
     .map((item) => ({ ...item, highlight: emphasize(item.text, q.trim()) }))
 
-  return { items, suggestion: null }
+  if (correction.text) {
+    // 纠错项排第一，只把改动的字标出来，和真实接口一致
+    items.unshift({
+      kind: 'CORRECTION',
+      text: correction.text,
+      highlight: correction.highlight,
+      subjectCode: null,
+    })
+  }
+  return { items }
+}
+
+/**
+ * 模拟受控词表纠错：真实接口从 ES 聚合出知识点/标题后算编辑距离，
+ * Mock 只保留老师验收用的两个错字样例。
+ */
+function mockCorrection(keyword: string): { text: string | null; highlight: string } {
+  if (keyword === '中直定理') return { text: '中值定理', highlight: '中<em>值</em>定理' }
+  if (keyword === '拉格朗日种值定理') {
+    return { text: '拉格朗日中值定理', highlight: '拉格朗日<em>中值</em>定理' }
+  }
+  return { text: null, highlight: '' }
 }

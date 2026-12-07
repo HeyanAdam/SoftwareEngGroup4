@@ -549,7 +549,6 @@ describe('老师验收项回归', () => {
           highlight: '<em>二重</em>积分的计算',
         },
       ],
-      suggestion: null,
     })
 
     const input = wrapper!.find('input')
@@ -561,5 +560,51 @@ describe('老师验收项回归', () => {
     const highlighted = wrapper!.find('.suggestion-list__text em')
     expect(highlighted.exists()).toBe(true)
     expect(highlighted.text()).toBe('二重')
+  })
+
+  it('错字：联想第一条是纠错项，并只高亮改动的字', async () => {
+    await mountPage('/search')
+    vi.useFakeTimers()
+    fetchSuggestionsMock.mockResolvedValue({
+      items: [
+        { text: '中值定理', kind: 'CORRECTION', highlight: '中<em>值</em>定理', subjectCode: null },
+        { text: '中值定理', kind: 'KNOWLEDGE_POINT', highlight: '中值定理', knowledgePointId: 6001 },
+      ],
+    })
+
+    const input = wrapper!.find('input')
+    await input.trigger('focus')
+    await input.setValue('中直定理')
+    await vi.advanceTimersByTimeAsync(300)
+    await tick()
+
+    const first = wrapper!.findAll('.suggestion-list__item')[0]
+    expect(first.text()).toContain('中值定理')
+    expect(first.find('em').text()).toBe('值')
+  })
+
+  it('错字：有结果时也提示「您是不是要找」，点一下换成正确关键词', async () => {
+    fetchSearchMock.mockResolvedValue(
+      response({ items: [lecture, question], suggestion: '中值定理' }),
+    )
+    const page = await mountPage('/search?q=中直定理')
+
+    const spell = page.find('.search-page__spell')
+    expect(spell.exists()).toBe(true)
+    expect(spell.text()).toContain('您是不是要找')
+    expect(spell.text()).toContain('中值定理')
+
+    await spell.find('button').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query.q).toBe('中值定理')
+    expect(fetchSearchMock.mock.calls.at(-1)?.[0]).toMatchObject({ q: '中值定理' })
+  })
+
+  it('正确关键词不展示纠错提示', async () => {
+    fetchSearchMock.mockResolvedValue(response({ items: [lecture], suggestion: null }))
+    const page = await mountPage('/search?q=拉格朗日中值定理')
+
+    expect(page.find('.search-page__spell').exists()).toBe(false)
   })
 })
