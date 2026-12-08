@@ -2,6 +2,7 @@
  * 角色与权限码常量
  * 来源：《权限表.md》（P2 交付，20 条权限码 / 4 个角色码）
  * 2026-11 增量：按《契约_学习计划推荐通知前后端共同契约》2.1 新增 4 条推荐/通知权限码（共 24 条）
+ * 2026-12 增量：按《数字人_数据表设计与建表规范》V28 新增 2 条数字人权限码（共 26 条）
  * 规则：前端只允许用权限码判断显隐，禁止按角色名硬编码控制界面
  */
 
@@ -15,8 +16,10 @@ export const ROLES = {
 
 export type RoleCode = (typeof ROLES)[keyof typeof ROLES]
 
-/** 权限码（24 条，格式 module:action） */
+/** 权限码（26 条，格式 module:action） */
 export const PERMISSIONS = {
+  PERSONA_VIEW: 'persona:view',
+  PERSONA_UPDATE: 'persona:update',
   STUDY_PLAN_VIEW: 'study-plan:view',
   STUDY_PLAN_CREATE: 'study-plan:create',
   STUDY_PLAN_UPDATE: 'study-plan:update',

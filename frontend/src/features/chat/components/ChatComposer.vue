@@ -1,5 +1,5 @@
 <template>
-  <div class="composer">
+  <div class="composer" data-persona-avoid>
     <div class="composer__toolbar">
       <el-select
         :model-value="kbId ?? undefined"
@@ -27,6 +27,19 @@
     />
 
     <div class="composer__actions">
+      <!-- 语音输入：浏览器不支持时整个按钮不渲染，不留一个永远失败的入口 -->
+      <el-button
+        v-if="recognitionSupported"
+        class="composer__mic"
+        :class="{ 'composer__mic--active': recognizing }"
+        :type="recognizing ? 'danger' : 'default'"
+        plain
+        :disabled="disabled"
+        @click="toggleRecognition"
+      >
+        {{ recognizing ? '停止' : '语音' }}
+      </el-button>
+      <span v-if="recognizing" class="composer__listening">正在听…</span>
       <el-button v-if="!sending" type="primary" :disabled="disabled || !modelValue.trim()" @click="emit('send')">
         发送
       </el-button>
@@ -36,6 +49,11 @@
 </template>
 
 <script setup lang="ts">
+import { onBeforeUnmount, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { usePersonaStore } from '../../../app/stores/persona'
+import { createRecognizer, isSpeechRecognitionSupported } from '../../persona/lib/speech'
+
 interface Props {
   /** 输入框内容（v-model:modelValue） */
   modelValue: string
@@ -61,6 +79,56 @@ const emit = defineEmits<{
 function onInput(value: string): void {
   emit('update:modelValue', value)
 }
+
+/* ── 语音输入 ──
+ * 规则：
+ * 1. 中间结果实时填进输入框，最终结果保留；
+ * 2. 不自动发送，用户确认后自己按发送；
+ * 3. 开始识别把数字人切成 listening，结束/失败/取消一律回 idle；
+ * 4. 权限被拒绝只提示一次（识别器自身不会循环申请）。
+ */
+const personaStore = usePersonaStore()
+const recognitionSupported = isSpeechRecognitionSupported()
+const recognizing = ref(false)
+/** 开始识别前的草稿，取消时恢复 */
+let draftBeforeRecognize = ''
+
+const recognizer = createRecognizer({
+  onInterim: (text) => {
+    emit('update:modelValue', `${draftBeforeRecognize}${text}`.slice(0, 2000))
+  },
+  onFinal: (text) => {
+    emit('update:modelValue', `${draftBeforeRecognize}${text}`.slice(0, 2000))
+  },
+  onError: (message) => {
+    ElMessage.warning(message)
+  },
+  onEnd: () => {
+    recognizing.value = false
+    personaStore.setSpeechState('idle')
+  },
+})
+
+function toggleRecognition(): void {
+  if (recognizing.value) {
+    // 用户主动停止：保留已识别内容
+    recognizer.stop()
+    return
+  }
+  draftBeforeRecognize = props.modelValue
+  if (!recognizer.start()) {
+    ElMessage.warning('语音识别启动失败，请稍后再试')
+    return
+  }
+  recognizing.value = true
+  personaStore.setSpeechState('listening')
+}
+
+onBeforeUnmount(() => {
+  // 页面卸载时中止识别，避免把结果写回已销毁的组件
+  recognizer.abort()
+  if (recognizing.value) personaStore.setSpeechState('idle')
+})
 
 /** Enter 发送，Shift + Enter 换行；输入法组合中不拦截 */
 function onKeydown(event: KeyboardEvent): void {
@@ -99,6 +167,29 @@ function onKeydown(event: KeyboardEvent): void {
 
 .composer__actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 8px;
+}
+
+.composer__mic--active {
+  animation: pulse 1.2s infinite;
+}
+
+.composer__listening {
+  font-size: 12px;
+  color: var(--el-color-danger);
+}
+
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 4px var(--el-color-danger-light-8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer__mic--active {
+    animation: none;
+  }
 }
 </style>

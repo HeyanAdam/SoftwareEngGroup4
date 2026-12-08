@@ -91,6 +91,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getChatPort, setChatPort, useChatStore } from '../../app/stores/chat'
+import { usePersonaStore } from '../../app/stores/persona'
 import { TOKEN_STORAGE_KEY } from '../../shared/api/request'
 import { usePermission } from '../../shared/utils/permission'
 import { PERMISSIONS } from '../../shared/constants/permissions'
@@ -114,11 +115,31 @@ import {
 import type { ChatViewMessage } from './types'
 
 const chat = useChatStore()
+const personaStore = usePersonaStore()
 const { hasPermission } = usePermission()
 const canRecommendation = computed(() => hasPermission(PERMISSIONS.RECOMMENDATION_VIEW))
 
 const draft = ref('')
 const scrollRef = ref<HTMLDivElement | null>(null)
+
+/** 从 AI 伴学页或桌宠快捷问题跳进来时只填草稿，不自动发送 */
+const incomingPrompt = personaStore.consumePendingPrompt()
+if (incomingPrompt) draft.value = incomingPrompt
+
+/**
+ * 数字人状态联动：发送即 thinking；朗读由消息组件自己置 speaking；
+ * 优先级 speaking > listening > thinking，所以只在当前是 idle 时切 thinking。
+ */
+watch(
+  () => chat.sending,
+  (sending) => {
+    if (sending) {
+      if (personaStore.speechState === 'idle') personaStore.setSpeechState('thinking')
+      return
+    }
+    if (personaStore.speechState === 'thinking') personaStore.setSpeechState('idle')
+  },
+)
 
 /** 宽屏断点：≥900 出第三栏推荐（960~1180 收窄为 280px），<900 改为顶部按钮 + 抽屉 */
 const WIDE_BREAKPOINT = 900

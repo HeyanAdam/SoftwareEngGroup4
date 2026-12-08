@@ -1,5 +1,5 @@
 <template>
-  <div class="study-plan">
+  <div class="study-plan" data-persona-avoid>
     <AppPageHeader
       title="学习计划"
       :description="plan && !emptyPlan ? `${plan.title || '今日学习计划'} · ${plan.planDate}` : ''"

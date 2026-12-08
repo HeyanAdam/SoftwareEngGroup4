@@ -18,6 +18,13 @@
       :references="message.references"
     />
 
+    <!-- 朗读：只有助手、已完成、有内容的回答才显示；失败/空白消息不显示 -->
+    <div v-if="canRead" class="msg__tools">
+      <el-button link size="small" type="primary" @click="toggleRead">
+        {{ reading ? '停止朗读' : '朗读' }}
+      </el-button>
+    </div>
+
     <!-- 失败：错误文案 + 重试 -->
     <div v-if="message.status === 'failed'" class="msg__footer">
       <span class="msg__error-text">{{ message.errorMessage || '生成失败' }}</span>
@@ -50,10 +57,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount } from 'vue'
 import ChatReferenceList from './ChatReferenceList.vue'
 import { renderChatMarkdown } from '../lib/markdown'
 import 'katex/dist/katex.min.css'
+import { usePersonaStore } from '../../../app/stores/persona'
+import { emitMouthPulse } from '../../persona/lib/mouthBus'
+import { isReading, markReading, readingLocalId } from '../../persona/lib/readingState'
+import { isSpeechSynthesisSupported, speakText, stopSpeaking } from '../../persona/lib/speech'
 import type { ChatViewMessage } from '../types'
 
 interface Props {
@@ -95,6 +106,58 @@ const statusTag = computed<
       return { text: '失败', type: 'danger' }
     default:
       return null
+  }
+})
+
+/* ── 朗读 ──
+ * 状态映射：speechSynthesis 播放中 → speaking，结束时回 idle。
+ * 口型靠 onBoundary 打脉冲；Safari 没有该事件时由 runtime 走合成开合。
+ */
+const personaStore = usePersonaStore()
+const ttsSupported = isSpeechSynthesisSupported()
+
+const reading = computed(() => isReading(props.message.localId))
+
+const canRead = computed(
+  () =>
+    props.message.role === 'assistant'
+    && props.message.status === 'completed'
+    && props.message.content.trim().length > 0
+    && ttsSupported
+    && (personaStore.settings?.voiceEnabled ?? true),
+)
+
+function toggleRead(): void {
+  if (reading.value) {
+    stopSpeaking()
+    markReading(null)
+    personaStore.setSpeechState('idle')
+    return
+  }
+  // 换一条朗读前先把上一条停掉，避免重叠
+  stopSpeaking()
+  markReading(props.message.localId)
+  speakText(props.message.content, {
+    rate: personaStore.settings?.speechRate ?? 1,
+    onStart: () => personaStore.setSpeechState('speaking'),
+    onBoundary: emitMouthPulse,
+    onEnd: () => {
+      if (readingLocalId.value === props.message.localId) markReading(null)
+      personaStore.setSpeechState('idle')
+    },
+    onError: () => {
+      markReading(null)
+      personaStore.setSpeechState('idle')
+    },
+  })
+}
+
+onBeforeUnmount(() => {
+  // 组件销毁时若是自己在读，必须停掉，否则声音会继续播已卸载的消息
+  if (reading.value) {
+    stopSpeaking()
+    markReading(null)
+    personaStore.setSpeechState('idle')
   }
 })
 </script>
@@ -260,6 +323,13 @@ const statusTag = computed<
   gap: 10px;
   margin-top: 6px;
   max-width: 78%;
+}
+
+.msg__tools {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+  padding-left: 2px;
 }
 
 .msg__error-text {
