@@ -110,6 +110,14 @@ public final class PermissionConstants {
     /** 向量库重建：POST /api/v1/admin/knowledge-bases/{kb_id}/vectors/rebuild */
     public static final String ADMIN_VECTOR_MANAGE = "admin:vector:manage";
 
+    // ==================== 数字人（督学陪伴） ====================
+
+    /** 查看数字人配置与伴学概览：GET /api/v1/persona/settings、/overview、/greeting */
+    public static final String PERSONA_VIEW = "persona:view";
+
+    /** 修改数字人配置与每日打卡：PUT /api/v1/persona/settings、POST /api/v1/persona/checkins */
+    public static final String PERSONA_UPDATE = "persona:update";
+
     /**
      * 权限码元数据：一条记录 = sys_permission 表的一行。
      *
@@ -121,7 +129,7 @@ public final class PermissionConstants {
     public record PermissionDef(String code, String name, String module, int sort) {
     }
 
-    /** 权限字典：全量 24 个权限码，顺序即后台展示顺序。 */
+    /** 权限字典：全量 26 个权限码，顺序即后台展示顺序。 */
     public static final List<PermissionDef> CATALOG = List.of(
             new PermissionDef(STUDY_PLAN_VIEW, "查看学习计划", "督学陪伴", 1),
             new PermissionDef(STUDY_PLAN_CREATE, "生成学习计划", "督学陪伴", 2),
@@ -151,7 +159,10 @@ public final class PermissionConstants {
             new PermissionDef(ADMIN_USER_UPDATE, "后台用户管理", "后台管理", 51),
             new PermissionDef(ADMIN_ROLE_LIST, "后台角色与权限查看", "后台管理", 52),
             new PermissionDef(ADMIN_ROLE_UPDATE, "后台角色与授权维护", "后台管理", 53),
-            new PermissionDef(ADMIN_VECTOR_MANAGE, "向量库重建", "后台管理", 54)
+            new PermissionDef(ADMIN_VECTOR_MANAGE, "向量库重建", "后台管理", 54),
+
+            new PermissionDef(PERSONA_VIEW, "查看数字人", "数字人", 121),
+            new PermissionDef(PERSONA_UPDATE, "数字人配置与打卡", "数字人", 122)
     );
 
     /** 全部权限码，按字典顺序。 */
