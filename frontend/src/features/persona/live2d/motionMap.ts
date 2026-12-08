@@ -88,4 +88,5 @@ export function pickExpression(
 
 /** 动作名候选：不同来源的模型差异很大，按可能性从高到低排 */
 export const IDLE_GROUP_CANDIDATES = ['Idle', 'idle', 'Idle_00', 'Daiji'] as const
-export const ACTION_GROUP_CANDIDATES = ['TapBody', 'Flick', 'Tap', 'Idle'] as const
+/** Use 是 Cubism 官方样例（Haru 等）里「互动动作」的组名，没有 TapBody 的模型靠它 */
+export const ACTION_GROUP_CANDIDATES = ['TapBody', 'Use', 'Flick', 'Tap', 'Idle'] as const
