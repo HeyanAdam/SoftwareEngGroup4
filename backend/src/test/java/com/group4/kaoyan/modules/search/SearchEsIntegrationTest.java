@@ -9,6 +9,7 @@ import com.group4.kaoyan.modules.search.dto.SearchResponse;
 import com.group4.kaoyan.modules.search.dto.SuggestionResponse;
 import com.group4.kaoyan.modules.search.service.SearchHistoryService;
 import com.group4.kaoyan.modules.search.service.SearchIndexDocumentFactory;
+import com.group4.kaoyan.modules.search.service.SearchCorrectionService;
 import com.group4.kaoyan.modules.search.service.SearchIndexService;
 import com.group4.kaoyan.modules.search.service.SearchService;
 import com.group4.kaoyan.modules.search.service.SuggestionService;
@@ -31,6 +32,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
@@ -49,6 +51,7 @@ class SearchEsIntegrationTest {
     private SearchIndexService indexService;
     private SearchService searchService;
     private SuggestionService suggestionService;
+    private SearchCorrectionService correctionService;
 
     @BeforeAll
     void setUp() {
@@ -65,10 +68,11 @@ class SearchEsIntegrationTest {
         client = new ElasticsearchSearchClient(restClient, properties, objectMapper);
         SearchIndexDocumentFactory factory = fakeFactory();
         indexService = new SearchIndexService(factory, client, properties);
+        correctionService = new SearchCorrectionService(client, properties);
         searchService = new SearchService(client, properties, objectMapper,
-                mock(SearchHistoryService.class));
+                mock(SearchHistoryService.class), correctionService);
         suggestionService = new SuggestionService(mock(SearchHistoryMapper.class), client,
-                searchService, properties);
+                searchService, correctionService, properties);
         // 每次联调都从当前 mapping 重建一次，避免复用上一轮旧结构（例如题目索引早期没有 id）
         indexService.reindex(new ReindexRequest("ALL", null, null, null));
     }
@@ -184,6 +188,42 @@ class SearchEsIntegrationTest {
                 null, "updatedAt", first.nextCursor(), 1);
         assertFalse(second.items().isEmpty());
         assertFalse(first.items().get(0).id().equals(second.items().get(0).id()));
+    }
+
+    @Test
+    @DisplayName("错字：有结果时也要给“您是不是要找”，不能因为召回成功就吞掉错字")
+    void typoCorrectionEvenWhenHitsExist() {
+        ensureReindexed();
+        SearchResponse response = searchService.search(1L, "中直定理", "ALL", "ALL",
+                null, "relevance", null, 10);
+
+        // 关键词被 IK 拆开后仍然能召回（这正是之前“搜索成功”的假象），但必须给纠正建议
+        assertEquals("中值定理", response.suggestion());
+    }
+
+    @Test
+    @DisplayName("错字：正确关键词不会被纠正")
+    void correctKeywordIsNotCorrected() {
+        ensureReindexed();
+        assertNull(searchService.search(1L, "二重积分", "ALL", "ALL",
+                null, "relevance", null, 10).suggestion());
+        assertNull(searchService.search(1L, "拉格朗日中值定理", "ALL", "ALL",
+                null, "relevance", null, 10).suggestion());
+    }
+
+    @Test
+    @DisplayName("错字：联想第一条就是纠正项，并把改动的字标出来")
+    void suggestionPutsCorrectionFirst() {
+        ensureReindexed();
+        SuggestionResponse response = suggestionService.suggest(1L, "中直定理", "ALL");
+
+        assertFalse(response.items().isEmpty(), "联想为空");
+        SuggestionResponse.SuggestionItem first = response.items().get(0);
+        assertEquals(SearchConstants.KIND_CORRECTION, first.kind());
+        assertEquals("中值定理", first.text());
+        assertEquals("中<em>值</em>定理", first.highlight());
+        assertTrue(response.items().stream().noneMatch(item -> "中直定理".equals(item.text())),
+                "与输入相同的条目不应出现在联想里");
     }
 
     private void ensureReindexed() {

@@ -40,6 +40,7 @@ public class SearchService {
     private final SearchProperties properties;
     private final ObjectMapper objectMapper;
     private final SearchHistoryService historyService;
+    private final SearchCorrectionService correctionService;
 
     public SearchResponse search(Long userId, String q, String type, String subjectCode,
                                  Long knowledgePointId, String sort, String cursor, Integer size) {
@@ -56,8 +57,11 @@ public class SearchService {
         ensureAliasesReady(indices);
 
         List<Object> searchAfter = decodeCursor(cursor);
-        Map<String, Object> body = buildSearchBody(keyword, normalizedType, normalizedSubject,
-                knowledgePointId, normalizedSort, searchAfter, pageSize + 1);
+        // 错字纠错只算一次：既用于“您是不是要找”，也用于把纠正后的短语作为额外加权，
+        // 让写错字时正确结果能排到前面，而不是只弹一句提示。
+        String corrected = keyword.isBlank() ? null : correctionService.correct(keyword, normalizedSubject);
+        Map<String, Object> body = buildSearchBody(keyword, corrected, normalizedType,
+                normalizedSubject, knowledgePointId, normalizedSort, searchAfter, pageSize + 1);
         JsonNode response = client.search(String.join(",", indices), body);
         JsonNode hits = response.path("hits").path("hits");
 
@@ -73,16 +77,31 @@ public class SearchService {
                 ? encodeCursor(parsed.get(parsed.size() - 1).sort()) : null;
 
         List<SearchResponse.SearchItem> items = parsed.stream().map(ParsedHit::item).toList();
-        String suggestion = items.isEmpty() && !keyword.isBlank()
-                ? spellSuggestion(keyword, normalizedType) : null;
+        String suggestion = didYouMean(keyword, corrected, normalizedType, items.isEmpty());
         if (!keyword.isBlank()) {
             historyService.recordSafely(userId, keyword, normalizedSubject, items.size());
         }
         return new SearchResponse(items, nextCursor, hasMore, suggestion);
     }
 
-    private Map<String, Object> buildSearchBody(String keyword, String type, String subjectCode,
-                                                Long knowledgePointId, String sort,
+    /**
+     * “您是不是要找”：先走受控词表的字符级纠错，召回到东西也要提示——
+     * 关键词写错时 IK 会按单字拆开凑出大量弱相关结果（“中直定理”能召回 20 条），
+     * 只看“有没有结果”判断搜索是否成功会把错字吞掉。
+     * 兜底才用 ES term suggester，且只在 0 结果时使用，避免正确词被“纠正”。
+     */
+    private String didYouMean(String keyword, String corrected, String type, boolean noHits) {
+        if (keyword.isBlank()) {
+            return null;
+        }
+        if (corrected != null) {
+            return corrected;
+        }
+        return noHits ? spellSuggestion(keyword, type) : null;
+    }
+
+    private Map<String, Object> buildSearchBody(String keyword, String corrected, String type,
+                                                String subjectCode, Long knowledgePointId, String sort,
                                                 List<Object> searchAfter, int fetchSize) {
         List<Object> filters = new ArrayList<>();
         filters.add(Map.of("term", Map.of("publishStatus", SearchConstants.PUBLISHED)));
@@ -95,10 +114,10 @@ public class SearchService {
 
         List<Object> should = new ArrayList<>();
         if (!SearchConstants.TYPE_QUESTION.equals(type)) {
-            should.add(materialBranch(keyword, type));
+            should.add(materialBranch(keyword, corrected, type));
         }
         if (SearchConstants.TYPE_ALL.equals(type) || SearchConstants.TYPE_QUESTION.equals(type)) {
-            should.add(questionBranch(keyword));
+            should.add(questionBranch(keyword, corrected));
         }
 
         Map<String, Object> bool = new LinkedHashMap<>();
@@ -135,7 +154,7 @@ public class SearchService {
     }
 
     /** 资料分支：multi_match 负责召回，完整标题短语只做额外加权，不能当硬条件。 */
-    private Map<String, Object> materialBranch(String keyword, String type) {
+    private Map<String, Object> materialBranch(String keyword, String corrected, String type) {
         List<Object> filter = new ArrayList<>();
         filter.add(Map.of("exists", Map.of("field", "chunkId")));
         if (!SearchConstants.TYPE_ALL.equals(type)) {
@@ -145,15 +164,20 @@ public class SearchService {
         if (!keyword.isBlank()) {
             bool.put("must", List.of(
                     multiMatch(keyword, List.of("title^3", "knowledgePointNames^2", "content"))));
-            bool.put("should", List.of(
-                    Map.of("match_phrase", Map.of("title", Map.of("query", keyword, "boost", 5)))));
+            List<Object> boost = new ArrayList<>();
+            boost.add(Map.of("match_phrase", Map.of("title", Map.of("query", keyword, "boost", 5))));
+            if (corrected != null) {
+                boost.add(Map.of("match_phrase", Map.of("title",
+                        Map.of("query", corrected, "boost", 3))));
+            }
+            bool.put("should", boost);
         }
         bool.put("filter", filter);
         return Map.of("bool", bool);
     }
 
     /** 题目分支：multi_match 负责召回，题干完整短语只做额外加权。 */
-    private Map<String, Object> questionBranch(String keyword) {
+    private Map<String, Object> questionBranch(String keyword, String corrected) {
         List<Object> filter = List.of(
                 Map.of("exists", Map.of("field", "questionId")),
                 Map.of("term", Map.of("reviewStatus", SearchConstants.APPROVED)),
@@ -161,8 +185,13 @@ public class SearchService {
         Map<String, Object> bool = new LinkedHashMap<>();
         if (!keyword.isBlank()) {
             bool.put("must", List.of(multiMatch(keyword, List.of("stem^3", "knowledgePointNames^2"))));
-            bool.put("should", List.of(
-                    Map.of("match_phrase", Map.of("stem", Map.of("query", keyword, "boost", 5)))));
+            List<Object> boost = new ArrayList<>();
+            boost.add(Map.of("match_phrase", Map.of("stem", Map.of("query", keyword, "boost", 5))));
+            if (corrected != null) {
+                boost.add(Map.of("match_phrase", Map.of("stem",
+                        Map.of("query", corrected, "boost", 3))));
+            }
+            bool.put("should", boost);
         }
         bool.put("filter", filter);
         return Map.of("bool", bool);

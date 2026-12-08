@@ -7,6 +7,7 @@ import com.group4.kaoyan.modules.search.client.ElasticsearchSearchClient;
 import com.group4.kaoyan.modules.search.client.SearchUnavailableException;
 import com.group4.kaoyan.modules.search.dto.SearchResponse;
 import com.group4.kaoyan.modules.search.service.SearchHistoryService;
+import com.group4.kaoyan.modules.search.service.SearchCorrectionService;
 import com.group4.kaoyan.modules.search.service.SearchService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -44,13 +45,16 @@ class SearchServiceTest {
     private SearchHistoryService historyService;
     private SearchProperties properties;
     private SearchService service;
+    private SearchCorrectionService correctionService;
 
     @BeforeEach
     void setUp() {
         client = mock(ElasticsearchSearchClient.class);
         historyService = mock(SearchHistoryService.class);
         properties = new SearchProperties();
-        service = new SearchService(client, properties, objectMapper, historyService);
+        correctionService = mock(SearchCorrectionService.class);
+        service = new SearchService(client, properties, objectMapper, historyService,
+                correctionService);
     }
 
     @Test
@@ -291,6 +295,42 @@ class SearchServiceTest {
 
         assertTrue(response.items().get(0).titleHighlight().endsWith("<em>极限</em>"));
         assertFalse(response.items().get(0).titleHighlight().contains("<script"));
+    }
+
+    @Test
+    @DisplayName("有结果时也返回纠错建议：错字不能被“召回成功”吞掉")
+    void correctionReturnedEvenWithHits() throws Exception {
+        when(client.aliasIndices(anyString())).thenReturn(Set.of("idx_v1"));
+        when(client.search(anyString(), anyMap())).thenReturn(twoHitResponse());
+        when(correctionService.correct("中直定理", "ALL")).thenReturn("中值定理");
+
+        SearchResponse response = service.search(1L, "中直定理", "ALL", "ALL",
+                null, "relevance", null, 20);
+
+        assertFalse(response.items().isEmpty());
+        assertEquals("中值定理", response.suggestion());
+
+        // 纠正后的短语要作为额外加权进查询，写错字时正确结果也能排到前面
+        ArgumentCaptor<Map<String, Object>> body = ArgumentCaptor.forClass(Map.class);
+        verify(client, atLeastOnce()).search(anyString(), body.capture());
+        String materialBranch = objectMapper.valueToTree(body.getAllValues())
+                .path(0).path("query").path("bool").path("should").get(0).toString();
+        assertTrue(materialBranch.contains("中值定理"), materialBranch);
+    }
+
+    @Test
+    @DisplayName("词表纠错没命中且 0 结果时才走 ES term suggester 兜底")
+    void fallsBackToTermSuggesterWhenNoHits() throws Exception {
+        when(client.aliasIndices(anyString())).thenReturn(Set.of("idx_v1"));
+        when(client.search(anyString(), anyMap())).thenReturn(emptyResponse());
+        when(correctionService.correct("极线", "ALL")).thenReturn(null);
+
+        SearchResponse response = service.search(1L, "极线", "LECTURE", "ALL",
+                null, "relevance", null, 20);
+
+        assertTrue(response.items().isEmpty());
+        // term suggester 也打的是 client.search，这里只确认没有因为纠错服务返回 null 抛错
+        assertNull(response.suggestion());
     }
 
     private JsonNode emptyResponse() throws Exception {
