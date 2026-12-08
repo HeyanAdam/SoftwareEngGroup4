@@ -43,7 +43,11 @@
             {{ summaryText }} · 本页 {{ items.length }} 条
           </p>
 
-          <p v-if="spellSuggestion && !loading" class="search-page__spell">
+          <p
+            v-if="spellSuggestion && spellSuggestion !== activeQuery.q.trim() && !loading"
+            class="search-page__spell"
+            role="status"
+          >
             您是不是要找：
             <button
               type="button"
@@ -490,14 +494,9 @@ async function requestSuggestions(word: string): Promise<void> {
       signal: suggestController.signal,
     })
     if (token !== suggestSeq) return
-    const list = response.items ?? []
-    const correction = response.suggestion
-    suggestions.value = correction
-      ? [
-          ...list.filter((item) => item.text !== correction),
-          { text: correction, kind: 'CORRECTION' as const },
-        ]
-      : list
+    // 纠错项由后端排在 items 第一位（kind=CORRECTION），前端不再自己拼一条，
+    // 否则会和后端的纠正项重复，而且高亮只能靠前端猜。
+    suggestions.value = response.items ?? []
   } catch {
     if (token === suggestSeq) suggestions.value = []
   } finally {
