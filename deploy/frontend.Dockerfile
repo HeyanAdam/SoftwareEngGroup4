@@ -4,8 +4,7 @@ WORKDIR /app
 
 # 先拷贝依赖清单，利用 Docker 层缓存
 COPY frontend/package*.json ./
-RUN npm ci
-
+RUN npm config set registry https://registry.npmmirror.com && npm ci
 # 拷贝前端源码并构建（产出 /app/dist）
 COPY frontend/ ./
 RUN npm run build
