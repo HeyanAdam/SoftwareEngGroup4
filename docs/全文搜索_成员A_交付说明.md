@@ -79,7 +79,7 @@ deploy/.env.example
 
 ```bash
 mvn test
-# Tests run: 476, Failures: 0, Errors: 0, Skipped: 10
+# Tests run: 492, Failures: 0, Errors: 0, Skipped: 13
 # BUILD SUCCESS
 
 mvn -DskipTests package
@@ -90,7 +90,7 @@ mvn -DskipTests package
 
 ```bash
 SEARCH_ES_IT=true mvn -Dtest=SearchEsIntegrationTest test
-# Tests run: 7, Failures: 0, Errors: 0
+# Tests run: 10, Failures: 0, Errors: 0
 ```
 
 联调覆盖：
@@ -128,7 +128,8 @@ curl -X POST http://localhost:8080/api/v1/admin/search/reindex \
 
 - `type=ALL` 要求资料与题目两个读别名都存在；首次只重建单一目标时，需再重建另一个目标后才能 ALL 搜索；
 - `reindex(ALL)` 先资料后题目，题目重建失败会留下“资料已切换、题目未切换”的部分成功状态，需要重跑 ALL 修复；
-- `ALL` 的拼写纠正目前只查资料索引 `title`，题目纠错覆盖不足；
+- 错字纠正只做**等长的一次替换/相邻换位**：`中直定理 → 中值定理` 能纠；少字多字（`中定理`）不纠正，避免把正常的半截输入掰成别的词；
+- 纠错词表来自 ES 聚合（知识点名 + 资料标题，各取前 500/300 个），词表外的生僻写法纠不出来；
 - 索引 mapping 新增了 `suggest` 字段与 `contexts`，**旧索引必须重跑一次全量重建**，否则联想会因缺字段降级为最近/热门搜索；
 - completion 是前缀语义：输入「积分」不会联想出「二重积分」，只有输入前缀（「二重」）才会；
 - 成员 A 的后端 PR #74 已合入 `integration/fulltext-search`；本轮评审整改在新的 `fix/search-suggest-es` 分支以新 PR 提交。
@@ -159,5 +160,55 @@ curl -X POST http://localhost:8080/api/v1/admin/search/reindex \
 npx vue-tsc -b          # 通过
 npm run build           # 通过
 npx vitest run src/features/search
-# Tests 26 passed (26)
+# Tests 29 passed (29)
 ```
+
+## 9. 错字容错（2026-12-07）
+
+前端同学反馈：联想能出词，但没有错字包容能力——想搜「中值定理」，把「值」打成「直」，「中直定理」既得不到纠正建议，搜索结果还照常返回一堆弱相关条目。
+
+### 先说结论：不能指望 completion fuzzy
+
+在 ES 8.15.3 上实测，completion suggester 的 `fuzzy` 是按 **UTF-8 字节**算编辑距离的，一个汉字 3 个字节：
+
+```text
+索引 input「中值定理」，prefix「中直定理」＋fuzziness 1/2  →  0 条
+索引 input「测试丁」，prefix「测试一」＋fuzziness 1        →  命中（两个字只差最后一个字节）
+索引 input「北京大学」，prefix「北京大鞋」                 →  0 条
+```
+
+也就是说，中文里一次单字替换通常就是 3 次编辑，超过 fuzziness 上限（最大 2），所以老师 PPT 里那种 `fuzzy: {fuzziness: 1}` 的写法对中文基本无效。硬加这个参数只会让代码看起来“做了错字容错”，实际一条都召不回来。
+
+### 改成受控词表 + 字符级编辑距离
+
+新增 `SearchCorrectionService`：
+
+1. 从 ES 聚合出**知识点名 + 资料标题**（`knowledgePointNames.keyword` / `title.keyword`，按 `publishStatus` 与科目过滤），缓存 5 分钟；
+2. 对词表里每个词条滑一个与关键词**等长**的窗口，只接受编辑距离为 1（一次替换或一次相邻换位）的窗口——`中直定理` 从「拉格朗日中值定理」里切出「中值定理」；
+3. 只做等长替换、不做增删：`全概率` 不会被硬掰成 `全概率公`；
+4. 置信度：原词在词表里已经出现（哪怕只是一部分）就不纠；纠正词的文档支持度必须严格高于原词。索引里混进错字词条（`中直定理` 1 条）时，支持度 20 的「中值定理」仍然胜出。
+
+### 接到三条链路上
+
+- `GET /api/v1/search/suggestions`：纠错项 `kind=CORRECTION` **排第一位**，`highlight` 只标改动的字（`中<em>值</em>定理`）；与输入完全相同的联想项（索引里的错字词条）不再回显；
+- `GET /api/v1/search`：`suggestion` 不再只在 0 结果时返回，**有结果也返回**（关键词被 IK 拆成单字后能凑出一堆弱相关条目，只看“有没有结果”会把错字吞掉）；
+- 同一个纠正短语还会作为 `match_phrase`（boost 3）加进查询，写错字时正确文档能排到前面，不只是弹一句提示。
+
+### 验证
+
+```bash
+mvn test
+# Tests run: 492, Failures: 0, Errors: 0, Skipped: 13
+
+SEARCH_ES_IT=true mvn -Dtest=SearchEsIntegrationTest test
+# Tests run: 10, Failures: 0, Errors: 0
+
+npx vitest run src/features/search
+# Tests 29 passed (29)
+```
+
+真实 ES 上的关键断言：
+
+- `search("中直定理")` 仍能召回 2 条（正是“搜索成功”的假象），但 `suggestion` 返回「中值定理」；
+- `suggest("中直定理")` 第一条是 `CORRECTION`「中值定理」，`highlight` 为 `中<em>值</em>定理`，且输入原样（错字词条）不会出现在联想里；
+- `search("二重积分")`、`search("拉格朗日中值定理")` 这类正确关键词不返回任何纠正。
