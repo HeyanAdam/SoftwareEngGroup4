@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.group4.kaoyan.modules.imagequestion.mapper.ImageQuestionTaskMapper">
+
+    <resultMap id="TaskResultMap" type="com.group4.kaoyan.platform.messaging.entity.AsyncTask">
+        <id column="id" property="id"/>
+        <result column="task_no" property="taskNo"/>
+        <result column="task_type" property="taskType"/>
+        <result column="biz_type" property="bizType"/>
+        <result column="biz_id" property="bizId"/>
+        <result column="user_id" property="userId"/>
+        <result column="status" property="status"/>
+        <result column="progress" property="progress"/>
+        <result column="retry_count" property="retryCount"/>
+        <result column="payload_json" property="payloadJson"/>
+        <result column="result_json" property="resultJson"/>
+        <result column="error_message" property="errorMessage"/>
+        <result column="next_retry_at" property="nextRetryAt"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="finished_time" property="finishedTime"/>
+    </resultMap>
+
+    <select id="selectOwned" resultMap="TaskResultMap">
+        SELECT id, task_no, task_type, biz_type, biz_id, user_id, status, progress, retry_count,
+               payload_json, result_json, error_message, next_retry_at, create_time, update_time, finished_time
+        FROM sys_async_task
+        WHERE id = #{id}
+          AND user_id = #{userId}
+          AND task_type = #{taskType}
+        LIMIT 1
+    </select>
+
+    <update id="requeue">
+        UPDATE sys_async_task
+        SET status = 'PENDING',
+            progress = 0,
+            retry_count = 0,
+            error_message = NULL,
+            result_json = NULL,
+            next_retry_at = NULL,
+            finished_time = NULL,
+            update_time = NOW()
+        WHERE id = #{id}
+          AND status = 'FAILED'
+    </update>
+</mapper>

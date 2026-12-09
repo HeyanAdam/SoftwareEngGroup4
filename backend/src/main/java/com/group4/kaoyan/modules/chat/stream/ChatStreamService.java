@@ -5,9 +5,15 @@ import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.common.config.AiProperties;
 import com.group4.kaoyan.modules.chat.entity.ChatConversation;
 import com.group4.kaoyan.modules.chat.entity.ChatMessage;
+import com.group4.kaoyan.modules.chat.service.ChatAttachmentService;
 import com.group4.kaoyan.modules.chat.service.ChatService;
+import com.group4.kaoyan.modules.imagequestion.service.ImageQuestionTaskService;
+import com.group4.kaoyan.modules.imagequestion.service.QuestionTutorPromptLoader;
+import com.group4.kaoyan.modules.knowledge.service.KnowledgeRetrievalPort;
 import com.group4.kaoyan.modules.knowledge.service.PromptTemplateLoader;
 import com.group4.kaoyan.modules.knowledge.service.RetrievalService;
+import com.group4.kaoyan.platform.ai.vision.QuestionVisionClient;
+import com.group4.kaoyan.platform.messaging.entity.AsyncTask;
 import com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent;
 import com.group4.kaoyan.modules.learning.dto.ChatQuestionAskedEvent;
 import com.group4.kaoyan.modules.persona.service.PersonaInstructionService;
@@ -43,9 +49,12 @@ import java.util.concurrent.atomic.AtomicLong;
 public class ChatStreamService {
 
     private final ChatService chatService;
-    private final RetrievalService retrievalService;
+    private final KnowledgeRetrievalPort retrievalPort;
     private final PromptTemplateLoader promptTemplateLoader;
     private final PersonaInstructionService personaInstructionService;
+    private final ChatAttachmentService chatAttachmentService;
+    private final ImageQuestionTaskService imageQuestionTaskService;
+    private final QuestionTutorPromptLoader questionTutorPromptLoader;
     private final LlmClient llmClient;
     private final AiProperties props;
     private final ObjectMapper objectMapper;
@@ -114,39 +123,63 @@ public class ChatStreamService {
                 closeCancellationRegistration();
             });
 
-            if (question == null || question.isBlank()) {
+            // 图片题的题干可以留空：留空时用识别出的原文，二者都空才算非法请求
+            if ((question == null || question.isBlank()) && ctx.imageTaskId() == null) {
                 fail(ChatStreamException.invalidRequest("问题不能为空"), 0);
                 return;
             }
 
             //会话 + 6 轮历史 + 存用户消息
             try {
+                // 图片题：先确认任务属于本人且已识别成功，再决定题干与 Prompt
+                AsyncTask imageTask = null;
+                QuestionVisionClient.Recognition recognition = null;
+                if (ctx.imageTaskId() != null) {
+                    imageTask = imageQuestionTaskService.requireSucceededForChat(ctx.userId(), ctx.imageTaskId());
+                    recognition = imageQuestionTaskService.recognitionOf(imageTask);
+                    if (recognition == null) {
+                        fail(ChatStreamException.invalidRequest("图片识别结果缺失，请重新识别"), 0);
+                        return;
+                    }
+                }
+                String effectiveQuestion = resolveQuestion(question, recognition);
+
                 conversation = ctx.conversationId() != null
                         ? chatService.findOwned(ctx.userId(), ctx.conversationId())
-                        : chatService.createConversation(ctx.userId(), ctx.kbId(), question);
+                        : chatService.createConversation(ctx.userId(), ctx.kbId(), effectiveQuestion);
                 Long kbId = ctx.kbId() != null ? ctx.kbId() : conversation.getKbId();
                 String history = chatService.recentHistory(conversation.getId());
-                userMessage = chatService.saveUserMessage(conversation, ctx.userId(), question,
-                        ctx.clientMessageId(), ChatMessage.STATUS_COMPLETED);
+                // 带图片时消息与附件同一事务落库：附件失败不能留下“已发送但没有图”的消息
+                userMessage = imageTask == null
+                        ? chatService.saveUserMessage(conversation, ctx.userId(), effectiveQuestion,
+                        ctx.clientMessageId(), ChatMessage.STATUS_COMPLETED)
+                        : chatAttachmentService.saveUserMessageWithAttachment(conversation, ctx.userId(),
+                        effectiveQuestion, ctx.clientMessageId(), ChatMessage.STATUS_COMPLETED,
+                        imageTask.getId(), imageQuestionTaskService.fileIdOf(imageTask),
+                        recognition.questionText());
                 lifecycle.onStarted(conversation, userMessage, ctx.streamId());
                 publishQuestionAskedEvent(conversation, userMessage);
 
                 emit(ChatStreamEvent.TYPE_META, ChatStreamEvent.payload(
                         "conversationId", conversation.getId(),
                         "userMessageId", userMessage == null ? null : userMessage.getId(),
+                        "imageTaskId", ctx.imageTaskId(),
                         "model", props.getLlm().getModel()));
 
                 // 普通用户不认 kbId；管理员可指定库。视角来自 context，不再读 StpUtil。
-                hits = retrievalService.retrieve(kbId, question, ctx.isAdmin());
+                hits = retrievalPort.retrieve(kbId, effectiveQuestion, ctx.isAdmin());
                 references = toReferences(hits, ctx.isAdmin());
                 emit(ChatStreamEvent.TYPE_REFERENCES, ChatStreamEvent.payload("items", references));
 
                 // 模式只进系统提示，不塞进用户问题文本，避免污染历史与后续检索
                 String personaInstruction = personaInstructionService.instructionFor(ctx.userId());
-                String prompt = promptTemplateLoader.render(
-                        retrievalService.buildContext(hits), history, question, personaInstruction);
+                String context = retrievalPort.buildContext(hits);
+                String prompt = recognition == null
+                        ? promptTemplateLoader.render(context, history, effectiveQuestion, personaInstruction)
+                        : questionTutorPromptLoader.render(context, history, effectiveQuestion,
+                        personaInstruction, recognition.questionText(), recognition.confidence());
                 List<LlmClient.Msg> messages = List.of(
-                        LlmClient.Msg.system(prompt), LlmClient.Msg.user(question));
+                        LlmClient.Msg.system(prompt), LlmClient.Msg.user(effectiveQuestion));
 
                 subscription = llmClient.streamChat(messages).subscribe(
                         this::onDelta,
@@ -360,6 +393,20 @@ public class ChatStreamService {
             list.add(m);
         }
         return list;
+    }
+
+    /**
+     * 用户确认过的题干优先；留空时回落到识别出的原文。
+     * 二者都空说明前端没把题目传上来，返回空串交由 Prompt 层提示学生确认题目。
+     */
+    private static String resolveQuestion(String asked, QuestionVisionClient.Recognition recognition) {
+        if (asked != null && !asked.isBlank()) {
+            return asked.trim();
+        }
+        if (recognition != null && recognition.questionText() != null) {
+            return recognition.questionText().trim();
+        }
+        return "";
     }
 
     static String maskFileName(String name) {

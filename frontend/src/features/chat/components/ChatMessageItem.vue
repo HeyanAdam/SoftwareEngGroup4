@@ -8,6 +8,20 @@
     </div>
 
     <div class="msg__body" :class="{ 'msg__body--md': message.role === 'assistant' }">
+      <!-- 拍照搜题：题目原图缩略图，点击新窗口看大图 -->
+      <div v-if="questionImages.length" class="msg__images">
+        <a
+          v-for="image in questionImages"
+          :key="image.fileId"
+          class="msg__image"
+          :href="image.previewUrl ?? undefined"
+          target="_blank"
+          rel="noopener"
+          title="查看原图"
+        >
+          <img :src="image.previewUrl ?? ''" alt="题目图片" loading="lazy" />
+        </a>
+      </div>
       <div v-if="message.role === 'assistant'" class="msg__content md" v-html="renderedHtml"></div>
       <span v-else class="msg__content">{{ message.content }}</span>
       <span v-if="message.status === 'streaming'" class="msg__cursor">▌</span>
@@ -78,6 +92,13 @@ const renderedHtml = computed(() =>
   props.message.role === 'assistant' ? renderChatMarkdown(props.message.content) : '',
 )
 
+/** 用户消息上的题目图片（后端历史恢复与本地即时插入形状一致） */
+const questionImages = computed(() =>
+  (props.message.attachments ?? []).filter(
+    (item) => item.type === 'QUESTION_IMAGE' && !!item.previewUrl,
+  ),
+)
+
 /** 状态标签：completed 不展示标签，streaming 用动画光标代替 */
 const statusTag = computed<
   { text: string; type: 'info' | 'success' | 'warning' | 'danger' } | null
@@ -134,6 +155,30 @@ const statusTag = computed<
   line-height: 1.65;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* 题目图片缩略图：放在用户气泡里，不撑破 78% 宽度 */
+.msg__images {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.msg__image {
+  display: block;
+  width: 132px;
+  height: 132px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28) inset;
+}
+
+.msg__image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .msg--user .msg__body {

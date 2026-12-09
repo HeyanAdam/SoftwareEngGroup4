@@ -1,0 +1,28 @@
+# 无模型电脑专用 Profile（SPRING_PROFILES_ACTIVE=dev,mock-ai）
+#
+# 只替换三个 AI 端口：LLM / 视觉识别 / 知识检索。
+# 图片上传、MinIO、数据库、RabbitMQ 任务、聊天会话全部使用真实实现，
+# 因此这条链路验证的是业务本身，不是假数据。
+kaoyan:
+  ai:
+    # 默认 mock；接真实大模型时设 AI_PROVIDER=openai（配 LLM_API_KEY），
+    # 视觉仍可用 AI_VISION_PROVIDER=local 走本机 PaddleOCR。
+    provider: ${AI_PROVIDER:mock}
+    # 默认假识别；本机跑了 vision-service 时用 AI_VISION_PROVIDER=local 切真实识别
+    vision-provider: ${AI_VISION_PROVIDER:mock}
+    retrieval-provider: mock
+    vision-scenario: ${AI_VISION_SCENARIO:DataStructureNormal}
+    mock-stream-delay-millis: 120
+    # 留空则使用 MockLlmClient 内置的引导式示例回答
+    mock-answer: ${AI_MOCK_ANSWER:}
+  # 无模型模式下不依赖 Milvus / ES / Kafka
+  search:
+    enabled: ${SEARCH_ENABLED:false}
+  realtime-recommendation:
+    enabled: ${REALTIME_RECOMMENDATION_ENABLED:false}
+  mq:
+    doc-parse-enabled: ${MQ_DOC_PARSE_ENABLED:true}
+
+logging:
+  level:
+    com.group4.kaoyan.platform.ai: INFO

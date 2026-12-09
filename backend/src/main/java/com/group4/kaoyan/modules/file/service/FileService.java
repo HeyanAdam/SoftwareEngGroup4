@@ -46,6 +46,9 @@ public class FileService {
     public static final Set<String> SCENES = Set.of(
             "AVATAR", "QUESTION_IMAGE", "STUDY_MATERIAL", "KNOWLEDGE_DOCUMENT", "CHAT_ATTACHMENT");
 
+    /** 拍照搜题题目图片场景（固定值，不接受前端传别的值）。 */
+    public static final String QUESTION_IMAGE = "QUESTION_IMAGE";
+
     private static final long MAX_DIRECT_SIZE = 50L * 1024 * 1024;
     private static final int DEFAULT_PART_SIZE = 5 * 1024 * 1024;
     private static final int MIN_PART_SIZE = 1024 * 1024;
