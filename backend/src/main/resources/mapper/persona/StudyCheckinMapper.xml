@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.group4.kaoyan.modules.persona.mapper.StudyCheckinMapper">
+
+    <resultMap id="BaseResultMap" type="com.group4.kaoyan.modules.persona.entity.StudyCheckin">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="checkin_date" property="checkinDate"/>
+        <result column="study_minutes" property="studyMinutes"/>
+        <result column="mood" property="mood"/>
+        <result column="note" property="note"/>
+        <result column="current_streak_days" property="currentStreakDays"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, user_id, checkin_date, study_minutes, mood, note,
+        current_streak_days, create_time, update_time
+    </sql>
+
+    <select id="selectByUserAndDate" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM study_checkin
+        WHERE user_id = #{userId}
+          AND checkin_date = #{checkinDate}
+    </select>
+
+    <select id="selectDatesBetween" resultType="java.time.LocalDate">
+        SELECT checkin_date
+        FROM study_checkin
+        WHERE user_id = #{userId}
+          AND checkin_date BETWEEN #{from} AND #{to}
+        ORDER BY checkin_date DESC
+    </select>
+
+    <select id="selectBetween" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM study_checkin
+        WHERE user_id = #{userId}
+          AND checkin_date BETWEEN #{from} AND #{to}
+        ORDER BY checkin_date DESC
+    </select>
+
+    <insert id="insert" parameterType="com.group4.kaoyan.modules.persona.entity.StudyCheckin"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO study_checkin
+            (user_id, checkin_date, study_minutes, mood, note,
+             current_streak_days, create_time, update_time)
+        VALUES
+            (#{userId}, #{checkinDate}, #{studyMinutes}, #{mood}, #{note},
+             #{currentStreakDays}, #{createTime}, #{updateTime})
+    </insert>
+
+    <update id="updateById" parameterType="com.group4.kaoyan.modules.persona.entity.StudyCheckin">
+        UPDATE study_checkin
+        SET study_minutes = #{studyMinutes},
+            mood = #{mood},
+            note = #{note},
+            current_streak_days = #{currentStreakDays},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+    </update>
+</mapper>

@@ -10,6 +10,7 @@ import com.group4.kaoyan.modules.knowledge.service.PromptTemplateLoader;
 import com.group4.kaoyan.modules.knowledge.service.RetrievalService;
 import com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent;
 import com.group4.kaoyan.modules.learning.dto.ChatQuestionAskedEvent;
+import com.group4.kaoyan.modules.persona.service.PersonaInstructionService;
 import com.group4.kaoyan.platform.ai.llm.LlmClient;
 import com.group4.kaoyan.platform.ai.llm.LlmStreamException;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +45,7 @@ public class ChatStreamService {
     private final ChatService chatService;
     private final RetrievalService retrievalService;
     private final PromptTemplateLoader promptTemplateLoader;
+    private final PersonaInstructionService personaInstructionService;
     private final LlmClient llmClient;
     private final AiProperties props;
     private final ObjectMapper objectMapper;
@@ -139,7 +141,10 @@ public class ChatStreamService {
                 references = toReferences(hits, ctx.isAdmin());
                 emit(ChatStreamEvent.TYPE_REFERENCES, ChatStreamEvent.payload("items", references));
 
-                String prompt = promptTemplateLoader.render(retrievalService.buildContext(hits), history, question);
+                // 模式只进系统提示，不塞进用户问题文本，避免污染历史与后续检索
+                String personaInstruction = personaInstructionService.instructionFor(ctx.userId());
+                String prompt = promptTemplateLoader.render(
+                        retrievalService.buildContext(hits), history, question, personaInstruction);
                 List<LlmClient.Msg> messages = List.of(
                         LlmClient.Msg.system(prompt), LlmClient.Msg.user(question));
 

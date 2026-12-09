@@ -110,12 +110,12 @@ public final class PermissionConstants {
     /** 向量库重建：POST /api/v1/admin/knowledge-bases/{kb_id}/vectors/rebuild */
     public static final String ADMIN_VECTOR_MANAGE = "admin:vector:manage";
 
-    // ==================== 数字人（督学陪伴） ====================
+    // ==================== AI 数字人 ====================
 
-    /** 查看数字人配置与伴学概览：GET /api/v1/persona/settings、/overview、/greeting */
+    /** 查看数字人伴学：GET /api/v1/persona/settings、/overview、/checkins */
     public static final String PERSONA_VIEW = "persona:view";
 
-    /** 修改数字人配置与每日打卡：PUT /api/v1/persona/settings、POST /api/v1/persona/checkins */
+    /** 设置数字人和打卡：PUT /api/v1/persona/settings、PUT /api/v1/persona/checkins/today */
     public static final String PERSONA_UPDATE = "persona:update";
 
     /**
@@ -161,8 +161,8 @@ public final class PermissionConstants {
             new PermissionDef(ADMIN_ROLE_UPDATE, "后台角色与授权维护", "后台管理", 53),
             new PermissionDef(ADMIN_VECTOR_MANAGE, "向量库重建", "后台管理", 54),
 
-            new PermissionDef(PERSONA_VIEW, "查看数字人", "数字人", 121),
-            new PermissionDef(PERSONA_UPDATE, "数字人配置与打卡", "数字人", 122)
+            new PermissionDef(PERSONA_VIEW, "查看数字人伴学", "AI 数字人", 60),
+            new PermissionDef(PERSONA_UPDATE, "设置数字人和打卡", "AI 数字人", 61)
     );
 
     /** 全部权限码，按字典顺序。 */

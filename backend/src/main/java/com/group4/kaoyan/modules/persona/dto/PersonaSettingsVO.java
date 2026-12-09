@@ -1,16 +1,17 @@
 package com.group4.kaoyan.modules.persona.dto;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
-import java.time.OffsetDateTime;
+import java.math.BigDecimal;
 
 /**
- * 数字人配置返回。用户从未配置过时返回默认值，不落库。
+ * 数字人设置返回。契约 §4.2，字段名必须是 camelCase，布尔值不能返回 0/1。
+ *
+ * <p>用户从未配置过时返回默认值，不落库、不返回 404。</p>
  */
 public record PersonaSettingsVO(
-        @JsonProperty("persona_mode") String personaMode,
-        @JsonProperty("avatar_key") String avatarKey,
-        @JsonProperty("voice_enabled") boolean voiceEnabled,
-        @JsonProperty("create_time") OffsetDateTime createTime,
-        @JsonProperty("update_time") OffsetDateTime updateTime) {
+        String mode,
+        Boolean voiceEnabled,
+        Boolean autoRead,
+        Boolean autoMoveEnabled,
+        BigDecimal speechRate,
+        String avatarStyle) {
 }

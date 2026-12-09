@@ -8,7 +8,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -53,6 +55,16 @@ public class GlobalExceptionHandler {
                 : ((BindException) e).getBindingResult().getFieldError();
         String msg = fe == null ? "参数校验失败" : fe.getField() + " " + fe.getDefaultMessage();
         return build(ErrorCode.PARAM_INVALID, msg);
+    }
+
+    /**
+     * 请求体解析失败：例如把布尔开关写成字符串、JSON 语法错误。
+     * 属于客户端参数问题，必须回 400 而不是落到兜底的 500。
+     */
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<R<Void>> handleUnreadable(Exception e) {
+        log.info("请求参数解析失败：{}", e.getMessage());
+        return build(ErrorCode.PARAM_INVALID, "请求参数格式不正确");
     }
 
     /** 未登录、Token 缺失或过期 → 401 + 10001。 */

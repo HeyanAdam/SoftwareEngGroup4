@@ -1,14 +1,15 @@
 -- ============================================================
 -- V28: 数字人权限字典 + STUDENT 角色绑定
--- 后端 A 统一维护，其他成员不直接改此文件
+-- 契约：《AI数字人_成员A_后端与交互能力操作文档》第 5.3 节
+-- 说明：RbacInitializer 只补权限字典，不给已有普通角色写新授权，因此绑定不能省
 -- ============================================================
 
 -- 权限字典：不存在则插入，已存在则幂等修正元数据
 INSERT INTO sys_permission
   (perm_code, perm_name, perm_type, parent_id, path, sort)
 VALUES
-  ('persona:view', '查看数字人配置与伴学概览', 'API', 0, NULL, 121),
-  ('persona:update', '修改数字人配置与每日打卡', 'API', 0, NULL, 122)
+  ('persona:view', '查看数字人伴学', 'API', 0, NULL, 60),
+  ('persona:update', '设置数字人和打卡', 'API', 0, NULL, 61)
 AS seed
 ON DUPLICATE KEY UPDATE
   perm_name = seed.perm_name,
