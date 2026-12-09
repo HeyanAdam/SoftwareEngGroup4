@@ -7,6 +7,7 @@ import com.group4.kaoyan.modules.chat.entity.ChatMessage;
 import com.group4.kaoyan.modules.chat.service.ChatService;
 import com.group4.kaoyan.modules.knowledge.service.PromptTemplateLoader;
 import com.group4.kaoyan.modules.knowledge.service.RetrievalService;
+import com.group4.kaoyan.modules.persona.service.PersonaInstructionService;
 import com.group4.kaoyan.platform.ai.llm.LlmClient;
 import com.group4.kaoyan.platform.ai.llm.LlmStreamException;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,6 +51,7 @@ class ChatStreamServiceTest {
     private ChatService chatService;
     private RetrievalService retrievalService;
     private PromptTemplateLoader promptLoader;
+    private PersonaInstructionService personaInstructionService;
     private LlmClient llmClient;
     private ChatCancellationRegistry cancellationRegistry;
     private ApplicationEventPublisher eventPublisher;
@@ -64,6 +66,7 @@ class ChatStreamServiceTest {
         chatService = mock(ChatService.class);
         retrievalService = mock(RetrievalService.class);
         promptLoader = mock(PromptTemplateLoader.class);
+        personaInstructionService = mock(PersonaInstructionService.class);
         llmClient = mock(LlmClient.class);
         cancellationRegistry = new ChatCancellationRegistry();
         eventPublisher = mock(ApplicationEventPublisher.class);
@@ -71,7 +74,8 @@ class ChatStreamServiceTest {
         AiProperties props = new AiProperties();
         props.getLlm().setModel("deepseek-chat");
         service = new ChatStreamService(chatService, retrievalService, promptLoader,
-                llmClient, props, new ObjectMapper(), cancellationRegistry, eventPublisher);
+                personaInstructionService, llmClient, props, new ObjectMapper(),
+                cancellationRegistry, eventPublisher);
 
         conversation = new ChatConversation();
         conversation.setId(10L);
@@ -88,7 +92,10 @@ class ChatStreamServiceTest {
         when(chatService.saveUserMessage(any(), eq(7L), anyString(), any(), anyString())).thenReturn(userMessage);
         when(chatService.saveAssistantMessage(any(), eq(7L), anyString(), anyString(), anyString()))
                 .thenReturn(assistantMessage);
-        when(promptLoader.render(anyString(), anyString(), anyString())).thenReturn("系统提示");
+        when(promptLoader.render(anyString(), anyString(), anyString(), anyString()))
+                .thenReturn("系统提示");
+        when(personaInstructionService.instructionFor(anyLong()))
+                .thenReturn(PersonaInstructionService.GENTLE_INSTRUCTION);
         when(retrievalService.buildContext(any())).thenReturn("（未检索到相关片段）");
     }
 
@@ -173,7 +180,8 @@ class ChatStreamServiceTest {
 
         assertEquals(List.of("meta", "references", "delta", "done"),
                 events.stream().map(ChatStreamEvent::type).toList());
-        verify(promptLoader).render(eq("（未检索到相关片段）"), anyString(), eq("没有资料的问题"));
+        verify(promptLoader).render(eq("（未检索到相关片段）"), anyString(), eq("没有资料的问题"),
+                eq(PersonaInstructionService.GENTLE_INSTRUCTION));
     }
 
     @Test
