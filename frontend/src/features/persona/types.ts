@@ -1,15 +1,14 @@
 /**
  * AI 伴学数字人（persona）前端类型
  *
- * 契约来源：
- * - 《AI数字人_成员B_前端数字人与语音交互操作文档》第 4.2 节（冻结类型）
- * - 《数字人_00_数据表设计与建表规范》4.1 / 4.2（persona_setting / persona_checkin）
+ * 契约来源：已合并的 PersonaController（main @ 171cbca）+ 成员 B 前端操作文档。
  *
- * 与后端对齐的两个决定：
- * 1. persona_mode 在库里存小写 `scholar / gentle / strict`，前端同样用小写，
- *    大小写差异只在 api 层 normalizePersonaMode 里消化，不散落进组件；
- * 2. 后端只有 `avatar_key`，没有 avatarStyle，前端直接叫 avatarKey，
- *    由 live2d/modelMap.ts 映射到 model3.json 路径。
+ * 与后端对齐的三个决定：
+ * 1. 后端 mode 存大写 SCHOLAR / GENTLE / STRICT，前端内部统一小写，
+ *    大小写只在 api 层 normalizePersonaMode / 保存时 toUpperCase 消化；
+ * 2. 后端存 avatarStyle（当前仅 DEFAULT），前端内部按模型目录名 avatarKey 管理资源，
+ *    映射在 api 层 AVATAR_STYLE_TO_KEY 与 live2d/modelMap.ts；
+ * 3. 语速 0.70~1.30（后端会校验），前端 clamp 后再提交。
  */
 
 /** 数字人模式（与 persona_setting.persona_mode 一致，小写） */
@@ -29,9 +28,9 @@ export interface PersonaSettings {
   voiceEnabled: boolean
   autoRead: boolean
   autoMoveEnabled: boolean
-  /** 语速倍率，0.5 ~ 2 */
+  /** 语速倍率，0.70 ~ 1.30（后端校验范围） */
   speechRate: number
-  /** 形象标识，对应 public/live2d/models 下的目录名 */
+  /** 形象标识，对应 public/live2d/models 下的目录名；后端存 avatarStyle */
   avatarKey: string
 }
 
@@ -70,17 +69,6 @@ export interface CheckinDay {
   studyMinutes: number
   mood?: CheckinMood
 }
-
-/**
- * 后端未落库的三个字段（auto_read / auto_move_enabled / speech_rate 在 V27 里没有列）。
- * 在成员 A 补列之前，这三个值本地兜底，避免「关掉自动巡游后刷新又开了」。
- */
-export const PERSONA_LOCAL_FIELDS = ['autoRead', 'autoMoveEnabled', 'speechRate'] as const
-
-export type PersonaLocalField = (typeof PERSONA_LOCAL_FIELDS)[number]
-
-/** 本地兜底存储 key（只存偏好，不存聊天/录音等敏感数据） */
-export const PERSONA_LOCAL_SETTINGS_KEY = 'kaoyan.persona.settings.local.v1'
 
 /** 桌宠位置 key */
 export const PERSONA_PET_POSITION_KEY = 'kaoyan.persona.pet.position.v1'

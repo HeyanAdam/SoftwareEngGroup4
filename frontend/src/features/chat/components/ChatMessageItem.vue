@@ -138,7 +138,7 @@ function toggleRead(): void {
   stopSpeaking()
   markReading(props.message.localId)
   speakText(props.message.content, {
-    rate: personaStore.settings?.speechRate ?? 1,
+    rate: personaStore.settings?.speechRate ?? 0.95,
     onStart: () => personaStore.setSpeechState('speaking'),
     onBoundary: emitMouthPulse,
     onEnd: () => {
@@ -347,3 +347,4 @@ onBeforeUnmount(() => {
   color: var(--el-text-color-secondary);
 }
 </style>
+

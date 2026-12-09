@@ -168,7 +168,7 @@ async function handleToggleVoice(value: boolean | string | number): Promise<void
 function handleReadGreeting(): void {
   const text = greeting.value || meta.value.fallbackGreeting
   speakText(text, {
-    rate: persona.settings?.speechRate ?? 1,
+    rate: persona.settings?.speechRate ?? 0.95,
     onStart: () => persona.setSpeechState('speaking'),
     onBoundary: emitMouthPulse,
     onEnd: () => persona.setSpeechState('idle'),

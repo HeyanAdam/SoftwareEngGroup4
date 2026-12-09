@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   adaptCheckinResult,
   adaptOverview,
@@ -8,15 +8,11 @@ import {
   clampSpeechRate,
   normalizeCheckinMood,
   normalizePersonaMode,
+  toDateKey,
 } from '../api/persona.api'
-import { PERSONA_LOCAL_SETTINGS_KEY } from '../types'
-
-afterEach(() => {
-  localStorage.clear()
-})
 
 describe('枚举归一', () => {
-  it('后端小写与文档大写都能接受，统一成小写', () => {
+  it('后端大写与文档写法都能接受，统一成小写', () => {
     expect(normalizePersonaMode('SCHOLAR')).toBe('scholar')
     expect(normalizePersonaMode('gentle')).toBe('gentle')
     expect(normalizePersonaMode('Strict')).toBe('strict')
@@ -36,60 +32,56 @@ describe('枚举归一', () => {
 })
 
 describe('adaptSettings 字段归一', () => {
-  it('能吃 snake_case（接口总册规定）', () => {
+  it('按 PersonaSettingsVO 的 camelCase 解析', () => {
     const settings = adaptSettings({
-      persona_mode: 'scholar',
-      voice_enabled: 1,
-      avatar_key: 'avatar_02',
-      auto_read: 0,
-      auto_move_enabled: 1,
-      speech_rate: 1.25,
+      mode: 'SCHOLAR',
+      voiceEnabled: true,
+      avatarStyle: 'DEFAULT',
+      autoRead: false,
+      autoMoveEnabled: true,
+      speechRate: 1.25,
     })
     expect(settings.mode).toBe('scholar')
     expect(settings.voiceEnabled).toBe(true)
-    expect(settings.avatarKey).toBe('avatar_02')
     expect(settings.autoRead).toBe(false)
     expect(settings.autoMoveEnabled).toBe(true)
     expect(settings.speechRate).toBe(1.25)
+    expect(settings.avatarKey).toBe('avatar_01')
   })
 
-  it('也能吃 camelCase（B 文档冻结类型）', () => {
-    const settings = adaptSettings({ mode: 'STRICT', voiceEnabled: false, avatarKey: 'avatar_01' })
-    expect(settings.mode).toBe('strict')
-    expect(settings.voiceEnabled).toBe(false)
+  it('avatarStyle 未知取值回落到 avatar_01，不把脏值透给模型层', () => {
+    const settings = adaptSettings({ avatarStyle: 'SOMETHING_NEW' })
+    expect(settings.avatarKey).toBe('avatar_01')
   })
 
-  it('后端缺字段时用本地兜底，保证关掉的自动巡游刷新后仍然关闭', () => {
-    localStorage.setItem(
-      PERSONA_LOCAL_SETTINGS_KEY,
-      JSON.stringify({ autoMoveEnabled: false, autoRead: true, speechRate: 0.8 }),
-    )
-    const settings = adaptSettings({ persona_mode: 'gentle' })
-    expect(settings.autoMoveEnabled).toBe(false)
-    expect(settings.autoRead).toBe(true)
-    expect(settings.speechRate).toBe(0.8)
+  it('语速越界自动夹到 0.70~1.30', () => {
+    expect(adaptSettings({ speechRate: 3 }).speechRate).toBe(1.3)
+    expect(adaptSettings({ speechRate: 0.2 }).speechRate).toBe(0.7)
   })
 
-  it('空数据返回安全默认值', () => {
+  it('空数据返回与服务端一致的默认值', () => {
     const settings = adaptSettings(null)
     expect(settings.mode).toBe('gentle')
     expect(settings.voiceEnabled).toBe(true)
+    expect(settings.autoRead).toBe(false)
+    expect(settings.autoMoveEnabled).toBe(true)
+    expect(settings.speechRate).toBe(0.95)
     expect(settings.avatarKey).toBe('avatar_01')
   })
 })
 
 describe('adaptOverview / adaptCheckinResult', () => {
-  it('概览字段按 snake_case 解析，缺失按 0', () => {
+  it('概览字段按 PersonaOverviewVO 解析，缺失按 0', () => {
     const overview = adaptOverview({
-      settings: { persona_mode: 'scholar' },
+      settings: { mode: 'SCHOLAR' },
       greeting: '早上好',
-      today_checked_in: true,
-      current_streak_days: 4,
-      week_checkin_count: 3,
-      today_task_count: 3,
-      completed_task_count: 1,
-      overdue_task_count: 1,
-      estimated_study_minutes: 135,
+      todayCheckedIn: true,
+      currentStreakDays: 4,
+      weekCheckinCount: 3,
+      todayTaskCount: 3,
+      completedTaskCount: 1,
+      overdueTaskCount: 1,
+      estimatedStudyMinutes: 135,
     })
     expect(overview.greeting).toBe('早上好')
     expect(overview.todayCheckedIn).toBe(true)
@@ -105,18 +97,22 @@ describe('adaptOverview / adaptCheckinResult', () => {
   })
 })
 
-describe('请求体', () => {
-  it('打卡请求体走 snake_case，空字段不下发', () => {
+describe('请求体与日期', () => {
+  it('打卡请求体是 camelCase，mood 大写，空字段不下发', () => {
     expect(buildCheckinBody({ mood: 'good', studyMinutes: 75 })).toEqual({
-      mood: 'good',
-      study_minutes: 75,
+      mood: 'GOOD',
+      studyMinutes: 75,
     })
-    expect(buildCheckinBody({ mood: 'great' })).toEqual({ mood: 'great' })
+    expect(buildCheckinBody({ mood: 'great' })).toEqual({ mood: 'GREAT' })
   })
 
-  it('语速夹在 0.5 ~ 2 之间', () => {
-    expect(clampSpeechRate(5)).toBe(2)
-    expect(clampSpeechRate(0.1)).toBe(0.5)
-    expect(clampSpeechRate(Number.NaN)).toBe(1)
+  it('语速夹在 0.70 ~ 1.30 之间，NaN 回到 0.95', () => {
+    expect(clampSpeechRate(5)).toBe(1.3)
+    expect(clampSpeechRate(0.1)).toBe(0.7)
+    expect(clampSpeechRate(Number.NaN)).toBe(0.95)
+  })
+
+  it('日期键用本地时区，不会因 UTC 跨天错一天', () => {
+    expect(toDateKey(new Date(2026, 11, 9, 0, 30))).toBe('2026-12-09')
   })
 })

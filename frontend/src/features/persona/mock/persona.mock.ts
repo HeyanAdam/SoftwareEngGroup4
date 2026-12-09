@@ -50,7 +50,7 @@ let settings: PersonaSettings = {
   voiceEnabled: true,
   autoRead: false,
   autoMoveEnabled: true,
-  speechRate: 1,
+  speechRate: 0.95,
   avatarKey: 'avatar_01',
 }
 
@@ -90,7 +90,7 @@ export function mockSaveSettings(patch: Partial<PersonaSettings>): PersonaSettin
 
 export function mockCheckin(payload: CheckinPayload): CheckinResult {
   const studyMinutes = payload.studyMinutes ?? 0
-  // 重复打卡：真实后端返回 409，这里交给 api 层抛业务错误
+  // PUT 是 upsert：同一天再提交只更新分钟数与情绪，不加连续天数
   const firstTime = !checkedIn
   checkedIn = true
   if (firstTime) streakDays += 1
@@ -116,7 +116,7 @@ export function resetPersonaMock(): void {
     voiceEnabled: true,
     autoRead: false,
     autoMoveEnabled: true,
-    speechRate: 1,
+    speechRate: 0.95,
     avatarKey: 'avatar_01',
   }
   checkedIn = false
