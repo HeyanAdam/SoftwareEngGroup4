@@ -163,8 +163,8 @@ const dueText = computed(() => formatTaskTime(props.task.dueAt))
 }
 
 .task-item__tag--ai {
-  color: #1659c7;
-  background: #eaf2ff;
+  color: var(--app-color-primary-strong);
+  background: #e8f3dd;
 }
 
 .task-item__hint {

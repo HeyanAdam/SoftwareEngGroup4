@@ -16,6 +16,7 @@ import {
   requiredRule,
 } from './utils/validators'
 import { useAuthStore } from '../../app/stores/auth'
+import { resolveLandingPath } from '../../app/router/access'
 import { ApiError } from '../../shared/api/request'
 import './styles/auth.css'
 
@@ -99,7 +100,7 @@ function redirectTarget(): string {
   if (typeof value === 'string' && value.startsWith('/')) {
     return value
   }
-  return '/dashboard'
+  return resolveLandingPath(authStore.permissions)
 }
 
 function handleError(error: unknown): void {

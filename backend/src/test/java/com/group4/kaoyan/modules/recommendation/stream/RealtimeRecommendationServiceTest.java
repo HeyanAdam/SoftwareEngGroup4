@@ -56,14 +56,43 @@ class RealtimeRecommendationServiceTest {
         when(pointMapper.selectById(18L)).thenReturn(point);
         UserRecommendation rec = new UserRecommendation();
         rec.setId(99L);
-        when(engine.generateREALTIME(eq(7L), eq(point), any(), eq(200L), eq(3)))
+        when(engine.generateREALTIME(eq(7L), eq(point), any(), eq(3)))
                 .thenReturn(List.of(rec));
         when(recommendationService.saveAndPushRealtime(
                 eq(7L), eq(point), any(), eq(200L), eq(List.of(rec))))
                 .thenReturn(List.of(rec));
 
         assertEquals(1, service.recommend(message));
-        verify(engine).generateREALTIME(eq(7L), eq(point), any(), eq(200L), eq(3));
+        verify(engine).generateREALTIME(eq(7L), eq(point), any(), eq(3));
+    }
+
+    @Test
+    void singleQuestionOnlyUpdatesProfileAndDoesNotPushPractice() {
+        ProfileUpdatedMessage message = message();
+        when(repository.load(message)).thenReturn(profile(0.0, 0.05, 1, 0));
+
+        assertEquals(0, service.recommend(message));
+        verifyNoInteractions(engine, recommendationService);
+        verify(values, never()).setIfAbsent(anyString(), anyString(), any());
+    }
+
+    @Test
+    void repeatedQuestionsTriggerPracticeFromProfile() {
+        ProfileUpdatedMessage message = message();
+        when(values.setIfAbsent(anyString(), eq("profile-1"), any())).thenReturn(true);
+        RealtimeProfileView profile = profile(0.0, 0.20, 2, 0);
+        when(repository.load(message)).thenReturn(profile);
+        KnowledgePoint point = new KnowledgePoint();
+        point.setId(18L);
+        point.setStatus(1);
+        when(pointMapper.selectById(18L)).thenReturn(point);
+        UserRecommendation rec = new UserRecommendation();
+        rec.setId(100L);
+        when(engine.generateREALTIME(7L, point, profile, 3)).thenReturn(List.of(rec));
+        when(recommendationService.saveAndPushRealtime(7L, point, profile, 200L, List.of(rec)))
+                .thenReturn(List.of(rec));
+
+        assertEquals(1, service.recommend(message));
     }
 
     @Test
@@ -90,9 +119,14 @@ class RealtimeRecommendationServiceTest {
     }
 
     private RealtimeProfileView profile(double mastery, double confusion) {
+        return profile(mastery, confusion, 2, 2);
+    }
+
+    private RealtimeProfileView profile(double mastery, double confusion,
+                                        int questionCount5m, int wrongCount30m) {
         return new RealtimeProfileView(7L, "MATH1", 18L,
                 BigDecimal.valueOf(mastery), BigDecimal.valueOf(confusion),
-                2, 2, new BigDecimal("0.50"), new BigDecimal("0.30"),
+                questionCount5m, wrongCount30m, new BigDecimal("0.50"), new BigDecimal("0.30"),
                 LocalDateTime.of(2026, 12, 3, 10, 0), 1, 200L);
     }
 }

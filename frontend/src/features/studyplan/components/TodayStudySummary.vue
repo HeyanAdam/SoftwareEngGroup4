@@ -50,7 +50,7 @@ const percent = computed(() => progressPercent(props.summary))
 
 <style scoped>
 .summary {
-  border-radius: 8px;
+  border-radius: 20px;
 }
 
 .summary__head {

@@ -1,5 +1,12 @@
 <template>
-  <div class="chat-page">
+  <div
+    ref="pageRoot"
+    class="chat-page"
+    :class="{
+      'chat-page--stacked': isStacked,
+      'chat-page--with-coach': isCoachWide && canRecommendation,
+    }"
+  >
     <aside class="chat-page__aside">
       <ChatConversationList
         :conversations="chat.conversations"
@@ -22,7 +29,7 @@
           <AppStatusTag :type="statusTag.type">{{ statusTag.text }}</AppStatusTag>
           <!-- 窄屏：推荐栏收进抽屉，用这个按钮打开（>=900 显示右栏，<900 用抽屉） -->
           <el-button
-            v-if="!isWide && canRecommendation"
+            v-if="!isCoachWide && canRecommendation"
             size="small"
             plain
             type="primary"
@@ -30,7 +37,7 @@
             data-test="open-coach-drawer"
             @click="coachDrawerVisible = true"
           >
-            AI 建议
+            小研建议
           </el-button>
         </template>
       </AppPageHeader>
@@ -44,46 +51,48 @@
         :closable="false"
       />
 
-      <div ref="scrollRef" v-loading="chat.loadingMessages" class="chat-page__messages">
-        <AppEmptyState
-          v-if="!chat.messages.length && !chat.loadingMessages"
-          title="开始提问"
-          :description="emptyText"
-        />
-        <ChatMessageItem
-          v-for="message in chat.messages"
-          :key="message.localId"
-          :message="message"
-          :retry-target-id="retryTargetFor(message)"
-          :retry-disabled="chat.sending"
-          @retry="handleRetry"
+      <div class="chat-page__workspace">
+        <div ref="scrollRef" v-loading="chat.loadingMessages" class="chat-page__messages">
+          <AppEmptyState
+            v-if="!chat.messages.length && !chat.loadingMessages"
+            title="开始提问"
+            :description="emptyText"
+          />
+          <ChatMessageItem
+            v-for="message in chat.messages"
+            :key="message.localId"
+            :message="message"
+            :retry-target-id="retryTargetFor(message)"
+            :retry-disabled="chat.sending"
+            @retry="handleRetry"
+          />
+        </div>
+
+        <ChatComposer
+          v-model="draft"
+          :sending="chat.sending"
+          :disabled="chat.status === 'closed'"
+          :kb-id="chat.selectedKbId"
+          @send="handleSend"
+          @stop="chat.stop"
         />
       </div>
-
-      <ChatComposer
-        v-model="draft"
-        :sending="chat.sending"
-        :disabled="chat.status === 'closed'"
-        :kb-id="chat.selectedKbId"
-        @send="handleSend"
-        @stop="chat.stop"
-      />
     </section>
 
     <!-- 宽屏第三栏：答疑侧实时推荐。回答完成前只显示等待态，不显示上一条回答的推荐 -->
-    <aside v-if="isWide && canRecommendation" class="chat-page__coach" data-test="chat-coach-aside">
-      <ChatCoachRail :assistant-message-id="coachMessageId" />
+    <aside v-if="isCoachWide && canRecommendation" class="chat-page__coach" data-test="chat-coach-aside">
+      <ChatCoachRail />
     </aside>
 
     <!-- 窄屏：同一份推荐换抽屉展示 -->
     <el-drawer
       v-model="coachDrawerVisible"
-      title="AI 接着学"
+      title="学习画像推荐"
       direction="rtl"
       :size="coachDrawerSize"
       class="chat-page__coach-drawer"
     >
-      <ChatCoachRail :assistant-message-id="coachMessageId" compact />
+      <ChatCoachRail compact />
     </el-drawer>
   </div>
 </template>
@@ -105,12 +114,7 @@ import ChatCoachRail from './components/ChatCoachRail.vue'
 import { createRealtimeChatClient } from './realtimeClient'
 import {
   attachCoachRealtime,
-  coachContextId,
-  coachItems,
-  loadCoachForMessage,
-  markCoachWaiting,
-  resetCoachForConversation,
-  shouldTriggerRecommendation,
+  loadRealtimeCoach,
 } from './chatCoach'
 import type { ChatViewMessage } from './types'
 
@@ -121,6 +125,7 @@ const canRecommendation = computed(() => hasPermission(PERMISSIONS.RECOMMENDATIO
 
 const draft = ref('')
 const scrollRef = ref<HTMLDivElement | null>(null)
+const pageRoot = ref<HTMLElement | null>(null)
 
 /** 从 AI 伴学页或桌宠快捷问题跳进来时只填草稿，不自动发送 */
 const incomingPrompt = personaStore.consumePendingPrompt()
@@ -141,22 +146,31 @@ watch(
   },
 )
 
-/** 宽屏断点：≥900 出第三栏推荐（960~1180 收窄为 280px），<900 改为顶部按钮 + 抽屉 */
-const WIDE_BREAKPOINT = 900
-const isWide = ref(typeof window !== 'undefined' && window.innerWidth >= WIDE_BREAKPOINT)
+/**
+ * 断点按“聊天页自身可用宽度”计算，而不是浏览器窗口宽度。
+ * 主布局固定侧栏后，窗口 1100px 时聊天区实际上只剩约 820px。
+ */
+const STACKED_BREAKPOINT = 900
+const COACH_BREAKPOINT = 1160
+const pageWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 1440)
+const isStacked = computed(() => pageWidth.value < STACKED_BREAKPOINT)
+const isCoachWide = computed(() => pageWidth.value >= COACH_BREAKPOINT)
 const coachDrawerVisible = ref(false)
 /** 抽屉宽度：桌面 400px，手机 92%（指南第 15 章） */
 const coachDrawerSize = ref('400px')
-/** 当前已经完成的助手消息 ID；推荐只允许绑定这个上下文 */
-const coachMessageId = ref<number | null>(null)
+let resizeObserver: ResizeObserver | null = null
 
 function syncViewport(): void {
-  isWide.value = window.innerWidth >= WIDE_BREAKPOINT
+  pageWidth.value = pageRoot.value?.clientWidth || window.innerWidth
   coachDrawerSize.value = window.innerWidth < 600 ? '92%' : '400px'
 }
 
 onMounted(async () => {
   syncViewport()
+  if (pageRoot.value && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(syncViewport)
+    resizeObserver.observe(pageRoot.value)
+  }
   window.addEventListener('resize', syncViewport)
   // 已登录走真实链路；未登录（如直接打开演示页）继续用 C-1 的 mock
   if (localStorage.getItem(TOKEN_STORAGE_KEY) && getChatPort().kind !== 'realtime') {
@@ -165,9 +179,12 @@ onMounted(async () => {
   await chat.init()
   // Chat Store 已经 connect 过同一个 port；再挂一个监听只收推荐/计划推送
   attachCoachRealtime(getChatPort())
+  await loadRealtimeCoach()
 })
 
 onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  resizeObserver = null
   window.removeEventListener('resize', syncViewport)
 })
 
@@ -232,78 +249,11 @@ watch(
   },
 )
 
-/**
- * 已触发过推荐的那条助手消息签名（localId:serverId）。
- * 只用于避免同一条回答被重复触发；不再用“历史是否加载完成”拦住新回答。
- */
-let lastCoachSignature = ''
-
-/**
- * 一条助手回答完成才触发 MESSAGE 级推荐：
- * - 只看最后一条消息，且必须是 assistant；
- * - status === 'completed' 且 serverId 存在（delta 阶段 status 还是 streaming，绝不会命中）；
- * - 同一个 localId:serverId 只触发一次。
- */
-const completedAssistantSignature = computed(() => {
-  const last = chat.messages[chat.messages.length - 1]
-  if (!last || last.role !== 'assistant') return ''
-  if (last.status !== 'completed' || !last.serverId) return ''
-  return `${last.localId}:${last.serverId}`
-})
-
-/** 当前最后一条已完成回答的推荐入口；新回答和历史会话共用这一条路径 */
-function triggerCoachForLastMessage(): void {
-  const signature = completedAssistantSignature.value
-  if (!signature || !canRecommendation.value) return
-  const last = chat.messages[chat.messages.length - 1]
-  if (!last?.serverId) return
-  // 同一个上下文已经加载/加载中，避免历史加载和新回答 watcher 各请求一次
-  if (coachContextId.value === last.serverId && coachItems.value.length) return
-  if (!shouldTriggerRecommendation(last, lastCoachSignature)) return
-  lastCoachSignature = signature
-  coachMessageId.value = last.serverId
-  void loadCoachForMessage(last.serverId)
-}
-
-watch(completedAssistantSignature, () => {
-  triggerCoachForLastMessage()
-})
-
-/** 开始发送 / 重试：立刻清掉旧推荐，进入等待态，回答完成前不显示任何建议 */
-watch(
-  () => chat.sending,
-  (sending) => {
-    if (!sending) return
-    coachMessageId.value = null
-    markCoachWaiting()
-  },
-)
-
-/** 切换会话：先清空旧推荐，消息加载完成后再恢复最后一条回答的推荐 */
+/** 切换会话只重新读取用户级推荐池，画像推荐不会随会话丢失 */
 watch(
   () => chat.activeConversationId,
   () => {
-    lastCoachSignature = ''
-    coachMessageId.value = null
-    resetCoachForConversation()
-  },
-)
-
-/**
- * 历史消息加载完成后，只为最后一条已完成回答拉一次推荐。
- * 新回答由 completedAssistantSignature 触发，两条路径共用 triggerCoachForLastMessage()，
- * 用 coachContextId 去重，不会重复请求。
- */
-watch(
-  () => chat.loadingMessages,
-  (loading) => {
-    if (loading) return
-    if (!chat.activeConversationId && !chat.isDraftConversation) return
-    const last = chat.messages[chat.messages.length - 1]
-    if (last?.role === 'assistant' && last.status === 'completed') {
-      coachMessageId.value = last.serverId ?? null
-    }
-    triggerCoachForLastMessage()
+    void loadRealtimeCoach()
   },
 )
 
@@ -331,8 +281,6 @@ function handleSend(): void {
   const text = draft.value
   if (!text.trim() || chat.sending) return
   draft.value = ''
-  coachMessageId.value = null
-  markCoachWaiting()
   void chat.send(text)
 }
 </script>
@@ -340,14 +288,14 @@ function handleSend(): void {
 <style scoped>
 .chat-page {
   display: flex;
-  gap: var(--app-space-4);
-  height: calc(100vh - 100px);
+  gap: 18px;
+  height: calc(100vh - var(--app-topbar-height) - var(--app-page-gutter) * 2);
   min-height: 460px;
 }
 
 .chat-page__aside {
-  width: 260px;
-  flex: 0 0 260px;
+  width: 250px;
+  flex: 0 0 250px;
   min-height: 0;
 }
 
@@ -373,12 +321,9 @@ function handleSend(): void {
   overflow-y: auto;
   padding: var(--app-space-3);
   border: var(--app-border-width) solid var(--app-color-border);
-  border-radius: var(--app-radius-lg);
-  background: linear-gradient(
-    180deg,
-    var(--app-color-surface-soft) 0%,
-    var(--app-color-surface) 60%
-  );
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: var(--app-shadow-card);
 }
 
 .chat-page__coach-drawer :deep(.el-drawer__body) {
@@ -389,40 +334,66 @@ function handleSend(): void {
   flex: none;
 }
 
+.chat-page__workspace {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: var(--app-border-width) solid var(--app-color-border);
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: var(--app-shadow-card);
+}
+
 .chat-page__messages {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--app-space-3);
-  border: var(--app-border-width) solid var(--app-color-border);
-  border-radius: var(--app-radius-sm);
-  background: var(--app-color-surface);
+  padding: 20px;
+  border: 0;
+  border-radius: 0;
+  background: #ffffff;
+  box-shadow: none;
 }
 
-/* 900～1180：右栏收窄到 280，主区仍保持可读 */
-@media (max-width: 1180px) {
-  .chat-page__coach {
-    flex-basis: 280px;
-    width: 280px;
-    padding: var(--app-space-2);
-  }
+/* 聊天区实际宽度不足时，优先保证消息和输入框可读，推荐收进抽屉 */
+.chat-page--with-coach .chat-page__coach {
+  flex-basis: 300px;
+  width: 300px;
+  padding: var(--app-space-2);
 }
 
-/* 窄屏：会话列表移到上方，消息区占满；推荐改用顶部按钮 + 抽屉 */
-@media (max-width: 900px) {
+.chat-page--stacked {
+  flex-direction: column;
+  height: auto;
+  min-height: 0;
+}
+
+.chat-page--stacked .chat-page__aside {
+  width: 100%;
+  flex: none;
+  height: 210px;
+}
+
+.chat-page--stacked .chat-page__messages {
+  min-height: 340px;
+}
+
+@media (max-width: 768px) {
   .chat-page {
-    flex-direction: column;
     height: auto;
+    min-height: 0;
   }
 
   .chat-page__aside {
     width: 100%;
     flex: none;
-    height: 200px;
+    height: 210px;
   }
 
   .chat-page__messages {
-    min-height: 320px;
+    min-height: 340px;
   }
 }
 </style>

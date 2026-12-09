@@ -11,6 +11,7 @@ import com.group4.kaoyan.modules.knowledge.mapper.DocumentKnowledgePointMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.DocumentMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.KbMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.KnowledgePointMapper;
+import com.group4.kaoyan.modules.search.sync.SearchIndexSyncProducer;
 import com.group4.kaoyan.platform.ai.vectorstore.VectorStore;
 import com.group4.kaoyan.platform.messaging.service.AsyncTaskService;
 import com.group4.kaoyan.platform.storage.StorageService;
@@ -51,6 +52,7 @@ class KnowledgeServiceUploadValidationTest {
                 knowledgePointMapper,
                 storageService,
                 mock(VectorStore.class),
+                mock(SearchIndexSyncProducer.class),
                 mock(DocumentProcessService.class),
                 mock(AsyncTaskService.class));
     }

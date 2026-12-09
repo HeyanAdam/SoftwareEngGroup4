@@ -6,7 +6,12 @@
     </div>
 
     <div class="filters">
-      <el-select v-model="scene" style="width: 160px" @change="handleSceneChange">
+      <el-select
+        v-model="scene"
+        placeholder="全部场景"
+        style="width: 160px"
+        @change="handleSceneChange"
+      >
         <el-option
           v-for="option in SCENE_OPTIONS"
           :key="option.value"

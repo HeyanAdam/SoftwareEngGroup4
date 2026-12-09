@@ -192,7 +192,7 @@ onBeforeUnmount(() => {
 .msg__body {
   max-width: 78%;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: 18px;
   font-size: 14px;
   line-height: 1.65;
   white-space: pre-wrap;
@@ -200,13 +200,18 @@ onBeforeUnmount(() => {
 }
 
 .msg--user .msg__body {
-  background: var(--el-color-primary);
+  background: var(--app-gradient-primary);
   color: #fff;
+  border-bottom-right-radius: 5px;
+  box-shadow: 0 8px 18px rgb(73 124 78 / 18%);
 }
 
 .msg--assistant .msg__body {
-  background: var(--el-fill-color-light);
+  background: #ffffff;
   color: var(--el-text-color-primary);
+  border: 1px solid #e1ecd8;
+  border-bottom-left-radius: 5px;
+  box-shadow: 0 7px 18px rgb(81 110 75 / 7%);
 }
 
 .msg--failed .msg__body {

@@ -33,8 +33,16 @@ withDefaults(
 .app-section-card {
   border: var(--app-border-width) solid var(--app-color-border);
   border-radius: var(--app-radius-lg);
-  background: var(--app-color-surface);
-  transition: border-color var(--app-motion-fast) var(--app-ease-standard);
+  background: var(--app-gradient-surface);
+  box-shadow: var(--app-shadow-card);
+  transition:
+    border-color var(--app-motion-fast) var(--app-ease-standard),
+    box-shadow var(--app-motion-base) var(--app-ease-standard);
+}
+
+.app-section-card:hover {
+  border-color: #c8dfbb;
+  box-shadow: var(--app-shadow-card-hover);
 }
 
 .app-section-card__header {

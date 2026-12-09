@@ -9,6 +9,8 @@ import com.group4.kaoyan.modules.chat.service.ChatService;
 import com.group4.kaoyan.modules.knowledge.service.PromptTemplateLoader;
 import com.group4.kaoyan.modules.knowledge.service.RetrievalService;
 import com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent;
+import com.group4.kaoyan.modules.learning.dto.ChatQuestionAskedEvent;
+import com.group4.kaoyan.modules.persona.service.PersonaInstructionService;
 import com.group4.kaoyan.platform.ai.llm.LlmClient;
 import com.group4.kaoyan.platform.ai.llm.LlmStreamException;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
-
+//流式生成
 /**
  * 流式问答核心：检索 → 组 Prompt → 模型流式生成 → 统一事件流。
  *
@@ -43,6 +45,7 @@ public class ChatStreamService {
     private final ChatService chatService;
     private final RetrievalService retrievalService;
     private final PromptTemplateLoader promptTemplateLoader;
+    private final PersonaInstructionService personaInstructionService;
     private final LlmClient llmClient;
     private final AiProperties props;
     private final ObjectMapper objectMapper;
@@ -115,6 +118,8 @@ public class ChatStreamService {
                 fail(ChatStreamException.invalidRequest("问题不能为空"), 0);
                 return;
             }
+
+            //会话 + 6 轮历史 + 存用户消息
             try {
                 conversation = ctx.conversationId() != null
                         ? chatService.findOwned(ctx.userId(), ctx.conversationId())
@@ -124,6 +129,7 @@ public class ChatStreamService {
                 userMessage = chatService.saveUserMessage(conversation, ctx.userId(), question,
                         ctx.clientMessageId(), ChatMessage.STATUS_COMPLETED);
                 lifecycle.onStarted(conversation, userMessage, ctx.streamId());
+                publishQuestionAskedEvent(conversation, userMessage);
 
                 emit(ChatStreamEvent.TYPE_META, ChatStreamEvent.payload(
                         "conversationId", conversation.getId(),
@@ -135,7 +141,10 @@ public class ChatStreamService {
                 references = toReferences(hits, ctx.isAdmin());
                 emit(ChatStreamEvent.TYPE_REFERENCES, ChatStreamEvent.payload("items", references));
 
-                String prompt = promptTemplateLoader.render(retrievalService.buildContext(hits), history, question);
+                // 模式只进系统提示，不塞进用户问题文本，避免污染历史与后续检索
+                String personaInstruction = personaInstructionService.instructionFor(ctx.userId());
+                String prompt = promptTemplateLoader.render(
+                        retrievalService.buildContext(hits), history, question, personaInstruction);
                 List<LlmClient.Msg> messages = List.of(
                         LlmClient.Msg.system(prompt), LlmClient.Msg.user(question));
 
@@ -278,6 +287,22 @@ public class ChatStreamService {
             } catch (Exception e) {
                 log.warn("发布答疑完成事件失败，忽略 assistantMessageId={} err={}",
                         saved.getId(), e.getMessage());
+            }
+        }
+
+        /**
+         * 用户问题一旦落库就进入学习行为流。Embedding、检索或回答失败都不能抹掉提问事实。
+         */
+        private void publishQuestionAskedEvent(ChatConversation conversation, ChatMessage userMessage) {
+            if (conversation == null || userMessage == null || userMessage.getId() == null) {
+                return;
+            }
+            try {
+                eventPublisher.publishEvent(new ChatQuestionAskedEvent(
+                        ctx.userId(), conversation.getId(), userMessage.getId(), userMessage.getContent()));
+            } catch (Exception e) {
+                log.warn("发布用户提问行为事件失败，忽略 userMessageId={} err={}",
+                        userMessage.getId(), e.getMessage());
             }
         }
 

@@ -118,9 +118,9 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
     children: [
       {
+        // 兼容旧书签：健康检查占位页已移除，旧地址统一回学生答疑
         path: 'dashboard',
-        name: 'Dashboard',
-        component: () => import('../../features/dashboard/DashboardPage.vue'),
+        redirect: '/chat',
       },
       {
         path: 'persona',
@@ -146,6 +146,7 @@ const routes: RouteRecordRaw[] = [
         meta: { permission: 'file:view' },
       },
       {
+        // 全文搜索（合作契约 §5.1）：无 q 为搜索首页，带 q 为结果页，同一路由切换
         path: 'search',
         name: 'Search',
         component: () => import('../../features/search/SearchPage.vue'),

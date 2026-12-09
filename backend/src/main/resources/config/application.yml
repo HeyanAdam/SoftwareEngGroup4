@@ -190,6 +190,23 @@ kaoyan:
     chunk-size: ${CHUNK_SIZE:400}
     chunk-overlap: ${CHUNK_OVERLAP:80}
     history-rounds: ${HISTORY_ROUNDS:6}
+  # ========== 全文搜索（成员 A）：ES + IK ==========
+  search:
+    enabled: ${SEARCH_ENABLED:true}
+    uris: ${SEARCH_URIS:http://localhost:9200}
+    username: ${SEARCH_USERNAME:}
+    password: ${SEARCH_PASSWORD:}
+    material-alias: ${SEARCH_MATERIAL_ALIAS:kaoyan_material_read}
+    material-write-alias: ${SEARCH_MATERIAL_WRITE_ALIAS:kaoyan_material_write}
+    question-alias: ${SEARCH_QUESTION_ALIAS:kaoyan_question_read}
+    question-write-alias: ${SEARCH_QUESTION_WRITE_ALIAS:kaoyan_question_write}
+    material-index-prefix: kaoyan_material
+    question-index-prefix: kaoyan_question
+    connect-timeout-ms: ${SEARCH_CONNECT_TIMEOUT_MS:1000}
+    socket-timeout-ms: ${SEARCH_SOCKET_TIMEOUT_MS:3000}
+    max-suggestions: 8
+    max-snippet-fragments: 2
+    hot-search-days: ${SEARCH_HOT_SEARCH_DAYS:7}
   # ========== 认证模块（P1）：验证码、锁定、限流、发件人 ==========
   auth:
     captcha-ttl: ${AUTH_CAPTCHA_TTL:5m}

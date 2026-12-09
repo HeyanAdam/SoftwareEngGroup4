@@ -7,6 +7,7 @@ import com.group4.kaoyan.modules.chat.entity.ChatMessage;
 import com.group4.kaoyan.modules.chat.service.ChatService;
 import com.group4.kaoyan.modules.knowledge.service.PromptTemplateLoader;
 import com.group4.kaoyan.modules.knowledge.service.RetrievalService;
+import com.group4.kaoyan.modules.persona.service.PersonaInstructionService;
 import com.group4.kaoyan.platform.ai.llm.LlmClient;
 import com.group4.kaoyan.platform.ai.llm.LlmStreamException;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +36,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -49,6 +51,7 @@ class ChatStreamServiceTest {
     private ChatService chatService;
     private RetrievalService retrievalService;
     private PromptTemplateLoader promptLoader;
+    private PersonaInstructionService personaInstructionService;
     private LlmClient llmClient;
     private ChatCancellationRegistry cancellationRegistry;
     private ApplicationEventPublisher eventPublisher;
@@ -63,6 +66,7 @@ class ChatStreamServiceTest {
         chatService = mock(ChatService.class);
         retrievalService = mock(RetrievalService.class);
         promptLoader = mock(PromptTemplateLoader.class);
+        personaInstructionService = mock(PersonaInstructionService.class);
         llmClient = mock(LlmClient.class);
         cancellationRegistry = new ChatCancellationRegistry();
         eventPublisher = mock(ApplicationEventPublisher.class);
@@ -70,7 +74,8 @@ class ChatStreamServiceTest {
         AiProperties props = new AiProperties();
         props.getLlm().setModel("deepseek-chat");
         service = new ChatStreamService(chatService, retrievalService, promptLoader,
-                llmClient, props, new ObjectMapper(), cancellationRegistry, eventPublisher);
+                personaInstructionService, llmClient, props, new ObjectMapper(),
+                cancellationRegistry, eventPublisher);
 
         conversation = new ChatConversation();
         conversation.setId(10L);
@@ -87,7 +92,10 @@ class ChatStreamServiceTest {
         when(chatService.saveUserMessage(any(), eq(7L), anyString(), any(), anyString())).thenReturn(userMessage);
         when(chatService.saveAssistantMessage(any(), eq(7L), anyString(), anyString(), anyString()))
                 .thenReturn(assistantMessage);
-        when(promptLoader.render(anyString(), anyString(), anyString())).thenReturn("系统提示");
+        when(promptLoader.render(anyString(), anyString(), anyString(), anyString()))
+                .thenReturn("系统提示");
+        when(personaInstructionService.instructionFor(anyLong()))
+                .thenReturn(PersonaInstructionService.GENTLE_INSTRUCTION);
         when(retrievalService.buildContext(any())).thenReturn("（未检索到相关片段）");
     }
 
@@ -172,7 +180,8 @@ class ChatStreamServiceTest {
 
         assertEquals(List.of("meta", "references", "delta", "done"),
                 events.stream().map(ChatStreamEvent::type).toList());
-        verify(promptLoader).render(eq("（未检索到相关片段）"), anyString(), eq("没有资料的问题"));
+        verify(promptLoader).render(eq("（未检索到相关片段）"), anyString(), eq("没有资料的问题"),
+                eq(PersonaInstructionService.GENTLE_INSTRUCTION));
     }
 
     @Test
@@ -270,11 +279,16 @@ class ChatStreamServiceTest {
 
         org.mockito.ArgumentCaptor<Object> captor =
                 org.mockito.ArgumentCaptor.forClass(Object.class);
-        verify(eventPublisher).publishEvent(captor.capture());
-        assertTrue(captor.getValue()
-                instanceof com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent);
+        verify(eventPublisher, times(2)).publishEvent(captor.capture());
+        assertTrue(captor.getAllValues().stream().anyMatch(value ->
+                value instanceof com.group4.kaoyan.modules.learning.dto.ChatQuestionAskedEvent));
         com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent event =
-                (com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent) captor.getValue();
+                (com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent)
+                        captor.getAllValues().stream()
+                                .filter(value -> value instanceof
+                                        com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent)
+                                .findFirst()
+                                .orElseThrow();
         assertEquals(7L, event.userId());
         assertEquals(10L, event.conversationId());
         assertEquals(200L, event.assistantMessageId());
@@ -284,7 +298,7 @@ class ChatStreamServiceTest {
     }
 
     @Test
-    @DisplayName("模型失败：不发布完成事件")
+    @DisplayName("模型失败：保留提问行为，但不发布回答完成事件")
     void shouldNotPublishEventOnFailure() {
         when(retrievalService.retrieve(anyLong(), anyString(), anyBoolean())).thenReturn(List.of());
         when(llmClient.streamChat(any())).thenReturn(Flux.error(
@@ -292,7 +306,11 @@ class ChatStreamServiceTest {
 
         collect(context(false), "问题");
 
-        verify(eventPublisher, never()).publishEvent(any());
+        org.mockito.ArgumentCaptor<Object> captor =
+                org.mockito.ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher).publishEvent(captor.capture());
+        assertTrue(captor.getValue()
+                instanceof com.group4.kaoyan.modules.learning.dto.ChatQuestionAskedEvent);
     }
 
     @Test

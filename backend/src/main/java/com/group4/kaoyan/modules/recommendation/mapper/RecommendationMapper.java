@@ -28,6 +28,15 @@ public interface RecommendationMapper {
                                                      @Param("scene") String scene,
                                                      @Param("now") LocalDateTime now);
 
+    List<UserRecommendation> selectActiveByUserSceneAndKnowledgePoint(
+            @Param("userId") Long userId,
+            @Param("scene") String scene,
+            @Param("knowledgePointId") Long knowledgePointId,
+            @Param("now") LocalDateTime now);
+
+    /** 最近活跃画像的知识点，用于让学生端只显示当前学习上下文对应的实时推荐。 */
+    Long selectLatestRealtimeKnowledgePointId(@Param("userId") Long userId);
+
     /** 只返回当前答疑上下文内的有效推荐，避免不同会话串推荐。 */
     List<UserRecommendation> selectActiveByUserSceneAndContext(
             @Param("userId") Long userId,
@@ -44,6 +53,16 @@ public interface RecommendationMapper {
     /** since 之后推荐过的题目 ID，用于 24 小时曝光去重。 */
     List<Long> selectRecentQuestionIds(@Param("userId") Long userId,
                                        @Param("since") LocalDateTime since);
+
+    /** since 之后某个推荐场景推荐过的题目 ID。 */
+    List<Long> selectRecentQuestionIdsByScene(@Param("userId") Long userId,
+                                              @Param("scene") String scene,
+                                              @Param("since") LocalDateTime since);
+
+    /** 新一批实时推荐成功落库后，将同知识点旧卡片标记过期。 */
+    int expireActiveRealtimeExcept(@Param("userId") Long userId,
+                                   @Param("knowledgePointId") Long knowledgePointId,
+                                   @Param("keepIds") List<Long> keepIds);
 
     int insert(UserRecommendation rec);
 

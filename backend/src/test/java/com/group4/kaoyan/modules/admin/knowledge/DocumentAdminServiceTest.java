@@ -14,6 +14,7 @@ import com.group4.kaoyan.modules.knowledge.mapper.DocumentMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.KbMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.KnowledgePointMapper;
 import com.group4.kaoyan.modules.knowledge.service.KnowledgeService;
+import com.group4.kaoyan.modules.search.sync.SearchIndexSyncProducer;
 import com.group4.kaoyan.platform.ai.embedding.EmbeddingClient;
 import com.group4.kaoyan.platform.ai.vectorstore.VectorStore;
 import com.group4.kaoyan.testsupport.MybatisPlusLambdaSupport;
@@ -66,7 +67,8 @@ class DocumentAdminServiceTest {
         embeddingClient = mock(EmbeddingClient.class);
         props = new AiProperties();
         service = new DocumentAdminService(documentMapper, chunkMapper, kbMapper, docKpMapper,
-                knowledgePointMapper, knowledgeService, vectorStore, embeddingClient, props);
+                knowledgePointMapper, knowledgeService, vectorStore, embeddingClient, props,
+                mock(SearchIndexSyncProducer.class));
     }
 
     private KbDocument doc(String status, String publishStatus, String subject) {

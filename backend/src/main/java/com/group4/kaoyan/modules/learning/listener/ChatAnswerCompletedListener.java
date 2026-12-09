@@ -1,6 +1,7 @@
 package com.group4.kaoyan.modules.learning.listener;
 
 import com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent;
+import com.group4.kaoyan.modules.learning.dto.ChatQuestionAskedEvent;
 import com.group4.kaoyan.modules.learning.dto.KnowledgePointClassification;
 import com.group4.kaoyan.modules.learning.dto.LearningEventCommand;
 import com.group4.kaoyan.modules.learning.service.KnowledgePointResolver;
@@ -43,9 +44,7 @@ public class ChatAnswerCompletedListener {
             return;
         }
         try {
-            if (realtimeEnabled) {
-                recordRealtimeFacts(event);
-            } else {
+            if (!realtimeEnabled) {
                 // 兼容开关关闭时回退到原有答疑完成推荐。
                 recommendationService.generateAndPushChat(
                         event.userId(), event.assistantMessageId(), event.referencedKnowledgePointIds());
@@ -57,26 +56,40 @@ public class ChatAnswerCompletedListener {
     }
 
     /**
-     * 新链路只写后端确认的学习事实；推荐统一由 profile.updated 消费者生成。
+     * 提问落库后立即记录学习事实；推荐统一由 profile.updated 消费者生成。
      */
-    private void recordRealtimeFacts(ChatAnswerCompletedEvent event) {
+    @Async
+    @EventListener
+    public void onChatQuestionAsked(ChatQuestionAskedEvent event) {
+        if (event == null || event.userId() == null || event.userMessageId() == null) {
+            return;
+        }
+        try {
+            recordQuestionFacts(event);
+        } catch (Exception e) {
+            log.warn("记录提问行为失败，忽略 userMessageId={} err={}",
+                    event.userMessageId(), e.getMessage());
+        }
+    }
+
+    private void recordQuestionFacts(ChatQuestionAskedEvent event) {
         Optional<KnowledgePointClassification> resolved = knowledgePointResolver.resolve(
-                event.question(), event.referencedKnowledgePointIds());
+                event.question(), java.util.List.of());
         Long kpId = resolved.map(KnowledgePointClassification::knowledgePointId).orElse(null);
         String intent = resolved.map(KnowledgePointClassification::intent).orElse(null);
         var confidence = resolved.map(KnowledgePointClassification::confidence).orElse(null);
         LocalDateTime now = LocalDateTime.now(studyClock);
         learningEventService.record(new LearningEventCommand(
                 event.userId(), "CHAT_QUESTION_ASKED", "MESSAGE",
-                event.assistantMessageId(), event.assistantMessageId(), kpId,
+                event.userMessageId(), event.userMessageId(), kpId,
                 intent, null, null,
-                event.assistantMessageId() + ":CHAT_QUESTION_ASKED", now));
+                event.userMessageId() + ":CHAT_QUESTION_ASKED", now));
         if (kpId != null) {
             learningEventService.record(new LearningEventCommand(
                     event.userId(), "QUESTION_CLASSIFIED", "MESSAGE",
-                    event.assistantMessageId(), event.assistantMessageId(), kpId,
+                    event.userMessageId(), event.userMessageId(), kpId,
                     intent, confidence, null,
-                    event.assistantMessageId() + ":QUESTION_CLASSIFIED", now));
+                    event.userMessageId() + ":QUESTION_CLASSIFIED", now));
         }
     }
 }
