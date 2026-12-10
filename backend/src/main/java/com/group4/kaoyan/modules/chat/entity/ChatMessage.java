@@ -1,11 +1,14 @@
 package com.group4.kaoyan.modules.chat.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 
 @Data
 @TableName("chat_message")
@@ -58,4 +61,11 @@ public class ChatMessage {
     private Integer completionTokens;
 
     private LocalDateTime createTime;
+
+    /**
+     * 附件（拍照搜题的题目图片）。不是数据库列，查询历史时由
+     * {@code ChatAttachmentService#fill} 补上，前端直接读。
+     */
+    @TableField(exist = false)
+    private List<Map<String, Object>> attachments;
 }

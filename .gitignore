@@ -71,3 +71,15 @@ backend/logs/
 Thumbs.db
 desktop.ini
 *.swp
+
+# ==========================================================================
+#  本地识别服务（vision-service）：依赖/模型缓存不进仓库
+# ==========================================================================
+vision-service/.venv/
+vision-service/.paddle-cache/
+vision-service/.model-cache/
+vision-service/.hf-cache/
+vision-service/.pipcache/
+vision-service/*.log
+vision-service/sample-*.png
+vision-service/__pycache__/

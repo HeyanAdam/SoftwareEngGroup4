@@ -45,6 +45,15 @@ public class RabbitTopologyConfig {
     public static final String SEARCH_DLQ_ROUTING_KEY = "search.index.dead";
     public static final int SEARCH_RETRY_TTL_MILLIS = 30_000;
 
+    // 拍照搜题：图片识别队列（失败 30 秒延迟重试，超限进死信）
+    public static final String IMAGE_QUESTION_QUEUE = "kaoyan.image.question.queue";
+    public static final String IMAGE_QUESTION_ROUTING_KEY = "image.question.task";
+    public static final String IMAGE_QUESTION_RETRY_QUEUE = "kaoyan.image.question.retry.queue";
+    public static final String IMAGE_QUESTION_RETRY_ROUTING_KEY = "image.question.retry";
+    public static final String IMAGE_QUESTION_DLQ = "kaoyan.image.question.dlq";
+    public static final String IMAGE_QUESTION_DLQ_ROUTING_KEY = "image.question.dead";
+    public static final int IMAGE_QUESTION_RETRY_TTL_MILLIS = 30_000;
+
     // 死信
     public static final String DLX_EXCHANGE = "kaoyan.dlx";
     public static final String DLQ_QUEUE = "kaoyan.doc.parse.dlq";
@@ -143,6 +152,49 @@ public class RabbitTopologyConfig {
     @Bean
     public Binding chatAnswerDeadLetterBinding(Queue chatAnswerDeadLetterQueue, DirectExchange kaoyanDlxExchange) {
         return BindingBuilder.bind(chatAnswerDeadLetterQueue).to(kaoyanDlxExchange).with(CHAT_DLQ_ROUTING_KEY);
+    }
+
+    // ---------- 拍照搜题图片识别 ----------
+
+    @Bean
+    public Queue imageQuestionQueue() {
+        return QueueBuilder.durable(IMAGE_QUESTION_QUEUE)
+                .withArgument("x-dead-letter-exchange", DLX_EXCHANGE)
+                .withArgument("x-dead-letter-routing-key", IMAGE_QUESTION_DLQ_ROUTING_KEY)
+                .build();
+    }
+
+    @Bean
+    public Queue imageQuestionDeadLetterQueue() {
+        return new Queue(IMAGE_QUESTION_DLQ);
+    }
+
+    /** 失败 → 停留 30 秒 → 回到 kaoyan.direct/image.question.task。 */
+    @Bean
+    public Queue imageQuestionRetryQueue() {
+        return QueueBuilder.durable(IMAGE_QUESTION_RETRY_QUEUE)
+                .withArgument("x-message-ttl", IMAGE_QUESTION_RETRY_TTL_MILLIS)
+                .withArgument("x-dead-letter-exchange", EXCHANGE)
+                .withArgument("x-dead-letter-routing-key", IMAGE_QUESTION_ROUTING_KEY)
+                .build();
+    }
+
+    @Bean
+    public Binding imageQuestionBinding(Queue imageQuestionQueue, DirectExchange kaoyanExchange) {
+        return BindingBuilder.bind(imageQuestionQueue).to(kaoyanExchange).with(IMAGE_QUESTION_ROUTING_KEY);
+    }
+
+    @Bean
+    public Binding imageQuestionRetryBinding(Queue imageQuestionRetryQueue, DirectExchange kaoyanDlxExchange) {
+        return BindingBuilder.bind(imageQuestionRetryQueue).to(kaoyanDlxExchange)
+                .with(IMAGE_QUESTION_RETRY_ROUTING_KEY);
+    }
+
+    @Bean
+    public Binding imageQuestionDeadLetterBinding(Queue imageQuestionDeadLetterQueue,
+                                                  DirectExchange kaoyanDlxExchange) {
+        return BindingBuilder.bind(imageQuestionDeadLetterQueue).to(kaoyanDlxExchange)
+                .with(IMAGE_QUESTION_DLQ_ROUTING_KEY);
     }
 
     // ---------- 搜索索引同步 ----------

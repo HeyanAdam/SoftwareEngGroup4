@@ -47,6 +47,8 @@ export interface ChatSendCommand
     conversationId: number | null
     kbId: number | null
     content: string
+    /** 拍照搜题：识别任务 ID；普通文字答疑传 null */
+    imageTaskId?: number | null
   }> {
   type: 'chat.send'
   clientMessageId: string
@@ -247,6 +249,8 @@ export interface ChatMessageRecord {
   modelName?: string | null
   promptTokens?: number | null
   completionTokens?: number | null
+  /** 拍照搜题：后端补出的附件（原图缩略图 + 预览地址），仅用户消息有 */
+  attachments?: ChatMessageAttachmentView[] | null
   createTime: string
 }
 
@@ -287,7 +291,20 @@ export interface ChatViewMessage {
   errorMessage?: string
   finishReason?: 'completed' | 'cancelled' | 'failed'
   references?: ReferenceItem[]
+  /** 拍照搜题：本条消息发送时携带的识别任务 */
+  imageTaskId?: number
+  /** 拍照搜题：用户消息上的题目图片缩略图 */
+  attachments?: ChatMessageAttachmentView[]
   createTime?: string
+}
+
+/** 消息附件（后端 chat_message_attachment 的展示形状，不含 bucket/objectKey） */
+export interface ChatMessageAttachmentView {
+  type: 'QUESTION_IMAGE'
+  fileId: number
+  previewUrl: string | null
+  imageTaskId?: number
+  expiresInMinutes?: number
 }
 
 export type RealtimeStatus = 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'closed'
@@ -318,6 +335,8 @@ export interface ChatSendPayload {
   content: string
   clientMessageId: string
   requestId: string
+  /** 拍照搜题：识别任务 ID，非空时后端走引导式解题并写附件 */
+  imageTaskId?: number
 }
 
 /**

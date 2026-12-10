@@ -68,13 +68,26 @@
           />
         </div>
 
+        <QuestionImagePicker
+          v-if="pickerVisible"
+          ref="pickerRef"
+          class="chat-page__picker"
+          :disabled="chat.sending || chat.status === 'closed'"
+          @send="handleImageQuestionSend"
+          @close="pickerVisible = false"
+        />
+
         <ChatComposer
+          ref="composerRef"
           v-model="draft"
           :sending="chat.sending"
           :disabled="chat.status === 'closed'"
           :kb-id="chat.selectedKbId"
           @send="handleSend"
           @stop="chat.stop"
+          @pick-image="pickerVisible = true"
+          @select-file="handleSelectFile"
+          @select-doc="handleSelectDoc"
         />
       </div>
     </section>
@@ -99,6 +112,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 import { getChatPort, setChatPort, useChatStore } from '../../app/stores/chat'
 import { TOKEN_STORAGE_KEY } from '../../shared/api/request'
 import { usePermission } from '../../shared/utils/permission'
@@ -110,6 +124,8 @@ import ChatComposer from './components/ChatComposer.vue'
 import ChatConversationList from './components/ChatConversationList.vue'
 import ChatMessageItem from './components/ChatMessageItem.vue'
 import ChatCoachRail from './components/ChatCoachRail.vue'
+import QuestionImagePicker from './components/QuestionImagePicker.vue'
+import { checkDocFile, parseQuestionFile } from './questionFile.api'
 import { createRealtimeChatClient } from './realtimeClient'
 import {
   attachCoachRealtime,
@@ -122,6 +138,12 @@ const { hasPermission } = usePermission()
 const canRecommendation = computed(() => hasPermission(PERMISSIONS.RECOMMENDATION_VIEW))
 
 const draft = ref('')
+/** 拍照搜题面板：默认收起，点输入框左侧相机按钮展开 */
+const pickerVisible = ref(false)
+/** 识别面板实例：输入框里选好文件后直接喂给它，省一次点击 */
+const pickerRef = ref<InstanceType<typeof QuestionImagePicker> | null>(null)
+/** 输入框实例：文档解析时切按钮 loading */
+const composerRef = ref<InstanceType<typeof ChatComposer> | null>(null)
 const scrollRef = ref<HTMLDivElement | null>(null)
 const pageRoot = ref<HTMLElement | null>(null)
 
@@ -262,6 +284,60 @@ function handleSend(): void {
   draft.value = ''
   void chat.send(text)
 }
+
+/** 拍照搜题：识别结果确认后带 imageTaskId 走同一条流式答疑入口 */
+function handleImageQuestionSend(payload: {
+  imageTaskId: number
+  fileId: number | null
+  question: string
+  previewUrl: string | null
+}): void {
+  if (chat.sending) return
+  pickerVisible.value = false
+  draft.value = ''
+  void chat.send(payload.question, {
+    imageTaskId: payload.imageTaskId,
+    fileId: payload.fileId,
+    previewUrl: payload.previewUrl,
+  })
+}
+
+/** 输入框里选了本地图片：展开识别面板并把文件喂进去，不用再点一次 */
+async function handleSelectFile(file: File): Promise<void> {
+  if (chat.sending || chat.status === 'closed') return
+  pickerVisible.value = true
+  await nextTick()
+  pickerRef.value?.acceptFile(file)
+}
+
+/**
+ * 输入框里选了题目文档（txt / md / docx / pdf）：
+ * 后端抽出纯文本后直接填进输入框，学生确认/微调再发送，
+ * 不产生异步识别任务，也不占图片附件。
+ */
+async function handleSelectDoc(file: File): Promise<void> {
+  if (chat.sending || chat.status === 'closed') return
+  const invalid = checkDocFile(file)
+  if (invalid) {
+    ElMessage.error(invalid)
+    return
+  }
+  composerRef.value?.setDocParsing(true)
+  try {
+    const result = await parseQuestionFile(file)
+    draft.value = result.text
+    await nextTick()
+    if (result.truncated) {
+      ElMessage.warning(`《${result.fileName}》较长，已截取前 ${result.charCount} 字，可自行删减`)
+    } else {
+      ElMessage.success(`已从《${result.fileName}》提取 ${result.charCount} 字，确认后点发送`)
+    }
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '文档解析失败，请换个文件重试')
+  } finally {
+    composerRef.value?.setDocParsing(false)
+  }
+}
 </script>
 
 <style scoped>
@@ -334,6 +410,12 @@ function handleSend(): void {
   border-radius: 0;
   background: #ffffff;
   box-shadow: none;
+}
+
+/* 拍照搜题面板贴在输入框上方，和输入区同宽 */
+.chat-page__picker {
+  flex: none;
+  margin: 0 18px 8px;
 }
 
 /* 聊天区实际宽度不足时，优先保证消息和输入框可读，推荐收进抽屉 */

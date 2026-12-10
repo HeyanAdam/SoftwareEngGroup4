@@ -44,6 +44,7 @@ export function createClientMessageId(): string {
 export function createUserMessage(
   content: string,
   conversationId: number | null = null,
+  imageTask?: { imageTaskId: number; fileId?: number | null; previewUrl: string | null },
 ): ChatViewMessage {
   return {
     localId: createLocalId('user'),
@@ -53,6 +54,17 @@ export function createUserMessage(
     content,
     status: 'queued',
     lastSequence: 0,
+    imageTaskId: imageTask?.imageTaskId,
+    attachments:
+      imageTask && imageTask.previewUrl
+        ? [
+            {
+              type: 'QUESTION_IMAGE' as const,
+              fileId: imageTask.fileId ?? 0,
+              previewUrl: imageTask.previewUrl,
+            },
+          ]
+        : undefined,
     createTime: new Date().toISOString(),
   }
 }
@@ -126,6 +138,7 @@ export function toViewMessage(item: ChatMessageRecord): ChatViewMessage {
     finishReason: failed ? 'failed' : 'completed',
     errorMessage: failed ? (item.errorMessage ?? '生成失败') : undefined,
     references: role === 'assistant' ? parseReferences(item.referencesJson) : undefined,
+    attachments: item.attachments?.length ? item.attachments : undefined,
     createTime: item.createTime,
   }
 }

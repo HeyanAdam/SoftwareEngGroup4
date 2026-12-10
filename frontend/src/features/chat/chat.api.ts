@@ -67,6 +67,7 @@ export function buildSendPayload(
   clientMessageId: string,
   conversationId: number | null,
   kbId: number | null,
+  imageTaskId?: number,
 ): ChatSendPayload {
   return {
     conversationId,
@@ -74,6 +75,7 @@ export function buildSendPayload(
     content,
     clientMessageId,
     requestId: clientMessageId,
+    imageTaskId,
   }
 }
 
@@ -88,6 +90,7 @@ export function buildChatSendCommand(payload: ChatSendPayload): ChatSendCommand 
       conversationId: payload.conversationId,
       kbId: payload.kbId,
       content: payload.content,
+      imageTaskId: payload.imageTaskId ?? null,
     },
   }
 }

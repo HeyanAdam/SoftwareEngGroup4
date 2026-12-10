@@ -24,6 +24,9 @@ public interface AsyncTaskMapper {
 
     int markRunning(@Param("id") Long id, @Param("progress") Integer progress);
 
+    /** 业务对象是任务自身时（如图片题），插入后把 biz_id 补成任务 id。 */
+    int updateBizId(@Param("id") Long id, @Param("bizId") Long bizId);
+
     int finish(@Param("id") Long id,
                @Param("status") String status,
                @Param("resultJson") Object resultJson,

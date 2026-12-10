@@ -20,8 +20,12 @@ public class AsyncTask implements TimedEntity {
 
     public static final String TYPE_DOC_PARSE = "DOC_PARSE";
     public static final String TYPE_AI_CHAT = "AI_CHAT";
+    /** 拍照搜题：题目图片识别 */
+    public static final String TYPE_IMAGE_QUESTION = "IMAGE_QUESTION";
     public static final String BIZ_DOCUMENT = "DOCUMENT";
     public static final String BIZ_CHAT_MESSAGE = "CHAT_MESSAGE";
+    /** 图片题任务的业务对象就是它自己，biz_id = 任务 id */
+    public static final String BIZ_IMAGE_QUESTION = "IMAGE_QUESTION";
 
     private Long id;
     private String taskNo;
