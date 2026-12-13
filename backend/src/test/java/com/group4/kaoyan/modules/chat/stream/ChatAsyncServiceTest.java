@@ -3,7 +3,9 @@ package com.group4.kaoyan.modules.chat.stream;
 import com.group4.kaoyan.dto.ChatAnswerTaskDTO;
 import com.group4.kaoyan.modules.chat.entity.ChatConversation;
 import com.group4.kaoyan.modules.chat.entity.ChatMessage;
+import com.group4.kaoyan.modules.chat.service.ChatAttachmentService;
 import com.group4.kaoyan.modules.chat.service.ChatService;
+import com.group4.kaoyan.modules.imagequestion.service.ImageQuestionTaskService;
 import com.group4.kaoyan.platform.messaging.entity.AsyncTask;
 import com.group4.kaoyan.platform.messaging.service.AsyncTaskService;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,7 +44,8 @@ class ChatAsyncServiceTest {
     void setUp() {
         chatService = mock(ChatService.class);
         asyncTaskService = mock(AsyncTaskService.class);
-        service = new ChatAsyncService(chatService, asyncTaskService);
+        service = new ChatAsyncService(chatService, asyncTaskService,
+                mock(ImageQuestionTaskService.class), mock(ChatAttachmentService.class));
 
         conversation = new ChatConversation();
         conversation.setId(10L);

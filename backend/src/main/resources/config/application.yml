@@ -7,6 +7,12 @@ server:
 spring:
   main:
     allow-bean-definition-overriding: true
+  # 定时任务线程池：默认只有 1 个线程，任一任务阻塞（如 Kafka 元数据超时 60s）
+  # 会把别的 job（图片识别任务投递）一起拖住，这里放宽到 8 个。
+  task:
+    scheduling:
+      pool:
+        size: ${SCHEDULING_POOL_SIZE:8}
   application:
     name: kaoyan-backend
   # 全项目唯一的环境配置文件：deploy/.env（由 deploy/.env.example 复制）。
@@ -158,6 +164,19 @@ springdoc:
     path: /swagger-ui.html
 
 kaoyan:
+  # AI 能力开关：切换模型只改这里，不改源码
+  # provider=openai 走真实 DeepSeek；mock 走固定引导式回答（无模型电脑）
+  # vision-provider=local 走真实视觉模型；mock 走五种确定性场景
+  # retrieval-provider=real 走 Milvus；mock 返回固定资料片段（不连 Milvus）
+  ai:
+    provider: ${AI_PROVIDER:openai}
+    vision-provider: ${AI_VISION_PROVIDER:mock}
+    retrieval-provider: ${AI_RETRIEVAL_PROVIDER:real}
+    vision-scenario: ${AI_VISION_SCENARIO:MathNormal}
+    mock-stream-delay-millis: ${AI_MOCK_STREAM_DELAY_MS:120}
+    # vision-provider=local 时调本机识别服务（vision-service：PaddleOCR + 知识点词典）
+    local-vision-url: ${AI_LOCAL_VISION_URL:http://127.0.0.1:8300/recognize}
+    local-vision-timeout-seconds: ${AI_LOCAL_VISION_TIMEOUT:60}
   # 对话生成：DeepSeek（OpenAI 兼容 /chat/completions，见 OpenAiLlmClient）
   llm:
     base-url: ${LLM_BASE_URL:https://api.deepseek.com/v1}

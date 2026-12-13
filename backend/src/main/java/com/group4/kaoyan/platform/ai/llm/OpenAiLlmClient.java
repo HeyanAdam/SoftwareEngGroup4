@@ -12,6 +12,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientRequestException;
@@ -39,6 +40,7 @@ import java.util.concurrent.TimeoutException;
  */
 @Slf4j
 @Component
+@ConditionalOnProperty(name = "kaoyan.ai.provider", havingValue = "openai", matchIfMissing = true)
 public class OpenAiLlmClient implements LlmClient {
 
     private final AiProperties props;

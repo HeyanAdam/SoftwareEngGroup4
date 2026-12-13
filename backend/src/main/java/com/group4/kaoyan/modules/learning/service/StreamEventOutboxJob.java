@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -18,10 +19,17 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * 每 500ms 发布一批 Outbox。失败事件保留并按指数退避重试。
+ *
+ * <p>离线开发（无 Kafka）时必须关掉：Kafka 的 send().get() 会在元数据缺失时
+ * 阻塞到 max.block.ms（60 秒），而 Spring 默认调度线程只有 1 个，
+ * 会把同一线程上的 {@code OutboxPublisherJob}（图片识别任务投递）一起拖慢，
+ * 表现为「识别超时」。</p>
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
+@ConditionalOnProperty(name = "kaoyan.realtime-recommendation.enabled", havingValue = "true",
+        matchIfMissing = true)
 public class StreamEventOutboxJob {
 
     private static final org.slf4j.Logger RECOMMENDATION =

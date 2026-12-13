@@ -18,6 +18,33 @@ public class AiProperties {
     private Milvus milvus = new Milvus();
     private Storage storage = new Storage();
     private Rag rag = new Rag();
+    private Ai ai = new Ai();
+
+    /**
+     * AI 能力开关：决定注入哪个适配器，切换模型只改配置、不改源码。
+     *
+     * <ul>
+     *   <li>{@code provider}：openai（默认，真实 DeepSeek）/ mock</li>
+     *   <li>{@code visionProvider}：local（真实视觉模型）/ mock（默认，无模型电脑用）</li>
+     *   <li>{@code retrievalProvider}：real（Milvus 检索）/ mock（固定资料片段）</li>
+     * </ul>
+     */
+    @Data
+    public static class Ai {
+        private String provider = "openai";
+        private String visionProvider = "mock";
+        private String retrievalProvider = "real";
+        /** Mock 视觉识别的默认场景：MathNormal / EnglishNormal / LowConfidence / Timeout / Unsupported */
+        private String visionScenario = "MathNormal";
+        /** Mock 流式回答每段之间的间隔（毫秒），用来验证前端流式渲染 */
+        private int mockStreamDelayMillis = 120;
+        /** 无模型模式下的引导式示例回答，按段下发 */
+        private String mockAnswer = "";
+        /** 本地识别服务地址（visionProvider=local 时生效），由 vision-service 提供 */
+        private String localVisionUrl = "http://127.0.0.1:8300/recognize";
+        /** 本地识别超时（秒）：OCR 首张图要加载模型，给足 60 秒 */
+        private int localVisionTimeoutSeconds = 60;
+    }
 
     /**
      * 对话生成模型配置：DeepSeek（OpenAI 兼容 /chat/completions）。
