@@ -217,10 +217,13 @@ export const useChatStore = defineStore('chat', {
     },
 
     /** 发送新问题：本地先插用户消息和助手占位，再流式填充 */
-    async send(content: string): Promise<void> {
+    async send(
+      content: string,
+      attachment?: { imageTaskId: number; fileId?: number | null; previewUrl: string | null },
+    ): Promise<void> {
       const text = content.trim()
       if (!text || this.sending) return
-      const userMessage = createUserMessage(text, this.activeConversationId)
+      const userMessage = createUserMessage(text, this.activeConversationId, attachment)
       this.messages = [...this.messages, userMessage]
       await this.streamAnswer(userMessage)
     },
@@ -268,6 +271,7 @@ export const useChatStore = defineStore('chat', {
         userMessage.clientMessageId,
         this.activeConversationId,
         this.selectedKbId,
+        userMessage.imageTaskId,
       )
 
       try {

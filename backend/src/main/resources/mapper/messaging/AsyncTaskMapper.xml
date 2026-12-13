@@ -95,6 +95,12 @@
           AND status IN ('RUNNING', 'RETRY_WAIT', 'PENDING')
     </update>
 
+    <update id="updateBizId">
+        UPDATE sys_async_task
+        SET biz_id = #{bizId},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
     <update id="scheduleRetry">
         UPDATE sys_async_task
         SET status = 'RETRY_WAIT',

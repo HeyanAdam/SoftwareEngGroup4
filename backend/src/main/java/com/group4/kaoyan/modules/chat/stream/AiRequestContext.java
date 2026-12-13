@@ -22,7 +22,14 @@ public record AiRequestContext(
         Set<String> roles,
         String requestId,
         String streamId,
-        String clientMessageId) {
+        String clientMessageId,
+        Long imageTaskId) {
+
+    /** 兼容旧调用：普通文字答疑没有图片任务。 */
+    public AiRequestContext(Long userId, Long conversationId, Long kbId, boolean adminScope,
+                            Set<String> roles, String requestId, String streamId, String clientMessageId) {
+        this(userId, conversationId, kbId, adminScope, roles, requestId, streamId, clientMessageId, null);
+    }
 
     public AiRequestContext {
         roles = roles == null ? Set.of() : Set.copyOf(new LinkedHashSet<>(roles));
@@ -41,7 +48,8 @@ public record AiRequestContext(
                 roles,
                 command.requestId(),
                 null,
-                command.clientMessageId());
+                command.clientMessageId(),
+                command.imageTaskId());
     }
 
     /** 后台任务专用：不依赖任何登录态，管理员视角来自任务载荷。 */
@@ -54,7 +62,21 @@ public record AiRequestContext(
                                                 String streamId,
                                                 String clientMessageId) {
         return new AiRequestContext(userId, conversationId, kbId, adminScope, roles,
-                requestId, streamId, clientMessageId);
+                requestId, streamId, clientMessageId, null);
+    }
+
+    /** 后台任务专用（带图片题）：异步聊天消费者用它重建完整上下文。 */
+    public static AiRequestContext forBackground(Long userId,
+                                                Long conversationId,
+                                                Long kbId,
+                                                boolean adminScope,
+                                                Set<String> roles,
+                                                String requestId,
+                                                String streamId,
+                                                String clientMessageId,
+                                                Long imageTaskId) {
+        return new AiRequestContext(userId, conversationId, kbId, adminScope, roles,
+                requestId, streamId, clientMessageId, imageTaskId);
     }
 
     public boolean isAdmin() {

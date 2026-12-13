@@ -103,6 +103,8 @@ public class ChatRealtimeCommandHandler implements RealtimeCommandHandler {
         String clientMessageId = envelope.clientMessageId();
         Long conversationId = envelope.number("conversationId");
         Long kbId = envelope.number("kbId");
+        // 拍照搜题：前端确认题目后把识别任务 ID 一起发上来，缺省即普通文字答疑
+        Long imageTaskId = envelope.number("imageTaskId");
 
         try {
             ChatConversation conversation = chatService.getOrCreate(
@@ -124,7 +126,8 @@ public class ChatRealtimeCommandHandler implements RealtimeCommandHandler {
                     Set.copyOf(snapshot.roles()),
                     requestId,
                     streamId,
-                    clientMessageId);
+                    clientMessageId,
+                    imageTaskId);
 
             PersistentChatLifecycle lifecycle = new PersistentChatLifecycle(
                     chatService, chatStreamStore, context.userId());

@@ -6,6 +6,7 @@ import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.common.security.RoleConstants;
 import com.group4.kaoyan.modules.chat.entity.ChatConversation;
 import com.group4.kaoyan.modules.chat.entity.ChatMessage;
+import com.group4.kaoyan.modules.chat.service.ChatAttachmentService;
 import com.group4.kaoyan.modules.chat.service.ChatService;
 import com.group4.kaoyan.modules.chat.stream.AiRequestContext;
 import com.group4.kaoyan.modules.chat.stream.ChatAsyncService;
@@ -55,8 +56,15 @@ public class ChatController {
     private final ChatSseAdapter chatSseAdapter;
     private final ChatAsyncService chatAsyncService;
     private final ChatStreamStore chatStreamStore;
+    private final ChatAttachmentService chatAttachmentService;
 
-    public record ChatReq(Long conversationId, Long kbId, String question, String clientMessageId) {
+    public record ChatReq(Long conversationId, Long kbId, String question, String clientMessageId,
+                                  Long imageTaskId) {
+
+        /** 兼容旧调用：不带图片任务。 */
+        public ChatReq(Long conversationId, Long kbId, String question, String clientMessageId) {
+            this(conversationId, kbId, question, clientMessageId, null);
+        }
     }
 
     /** 会话重命名请求体：仅更新标题 */
@@ -70,7 +78,7 @@ public class ChatController {
     public SseEmitter stream(@PathVariable Long conversationId,
                              @RequestBody ChatReq req,
                              @RequestHeader(value = "X-Request-Id", required = false) String requestId) {
-        ChatReq body = req == null ? new ChatReq(null, null, null, null) : req;
+        ChatReq body = req == null ? new ChatReq(null, null, null, null, null) : req;
         AiRequestContext context = contextOf(conversationId, body, requestId);
         return chatSseAdapter.adapt(chatStreamService.stream(context, body.question()));
     }
@@ -80,7 +88,7 @@ public class ChatController {
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamLegacy(@RequestBody ChatReq req,
                                    @RequestHeader(value = "X-Request-Id", required = false) String requestId) {
-        ChatReq body = req == null ? new ChatReq(null, null, null, null) : req;
+        ChatReq body = req == null ? new ChatReq(null, null, null, null, null) : req;
         AiRequestContext context = contextOf(body.conversationId(), body, requestId);
         return chatSseAdapter.adapt(chatStreamService.stream(context, body.question()));
     }
@@ -99,7 +107,7 @@ public class ChatController {
     public R<ChatAsyncService.ChatSubmission> async(@PathVariable Long conversationId,
                                                     @RequestBody ChatReq req,
                                                     @RequestHeader(value = "X-Request-Id", required = false) String requestId) {
-        ChatReq body = req == null ? new ChatReq(null, null, null, null) : req;
+        ChatReq body = req == null ? new ChatReq(null, null, null, null, null) : req;
         AiRequestContext context = contextOf(conversationId, body, requestId);
         return R.ok(chatAsyncService.submit(context, body.question()));
     }
@@ -109,7 +117,7 @@ public class ChatController {
     @PostMapping("/messages/async")
     public R<ChatAsyncService.ChatSubmission> asyncLegacy(@RequestBody ChatReq req,
                                                          @RequestHeader(value = "X-Request-Id", required = false) String requestId) {
-        ChatReq body = req == null ? new ChatReq(null, null, null, null) : req;
+        ChatReq body = req == null ? new ChatReq(null, null, null, null, null) : req;
         AiRequestContext context = contextOf(body.conversationId(), body, requestId);
         return R.ok(chatAsyncService.submit(context, body.question()));
     }
@@ -129,7 +137,10 @@ public class ChatController {
     @SaCheckPermission("chat:send")
     @GetMapping("/conversations/{id}/messages")
     public R<List<ChatMessage>> messages(@PathVariable Long id) {
-        return R.ok(chatService.messages(StpUtil.getLoginIdAsLong(), id));
+        List<ChatMessage> messages = chatService.messages(StpUtil.getLoginIdAsLong(), id);
+        // 拍照搜题：历史里补上附件预览地址，刷新后原图仍在原地
+        chatAttachmentService.fill(messages);
+        return R.ok(messages);
     }
 
     @SaCheckPermission("chat:send")
@@ -151,7 +162,7 @@ public class ChatController {
         String traceId = requestId == null || requestId.isBlank() ? UUID.randomUUID().toString() : requestId;
         ChatStreamCommand command = new ChatStreamCommand(
                 StpUtil.getLoginIdAsLong(), conversationId, req.kbId(), req.question(),
-                traceId, req.clientMessageId());
+                traceId, req.clientMessageId(), req.imageTaskId());
         return AiRequestContext.fromHttp(command);
     }
 }

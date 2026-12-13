@@ -6,6 +6,10 @@ import com.group4.kaoyan.modules.chat.entity.ChatConversation;
 import com.group4.kaoyan.modules.chat.entity.ChatMessage;
 import com.group4.kaoyan.modules.chat.service.ChatService;
 import com.group4.kaoyan.modules.knowledge.service.PromptTemplateLoader;
+import com.group4.kaoyan.modules.chat.service.ChatAttachmentService;
+import com.group4.kaoyan.modules.imagequestion.service.ImageQuestionTaskService;
+import com.group4.kaoyan.modules.imagequestion.service.QuestionTutorPromptLoader;
+import com.group4.kaoyan.modules.knowledge.service.KnowledgeRetrievalPort;
 import com.group4.kaoyan.modules.knowledge.service.RetrievalService;
 import com.group4.kaoyan.modules.persona.service.PersonaInstructionService;
 import com.group4.kaoyan.platform.ai.llm.LlmClient;
@@ -49,7 +53,7 @@ import static org.mockito.Mockito.when;
 class ChatStreamServiceTest {
 
     private ChatService chatService;
-    private RetrievalService retrievalService;
+    private KnowledgeRetrievalPort retrievalPort;
     private PromptTemplateLoader promptLoader;
     private PersonaInstructionService personaInstructionService;
     private LlmClient llmClient;
@@ -64,7 +68,7 @@ class ChatStreamServiceTest {
     @BeforeEach
     void setUp() {
         chatService = mock(ChatService.class);
-        retrievalService = mock(RetrievalService.class);
+        retrievalPort = mock(KnowledgeRetrievalPort.class);
         promptLoader = mock(PromptTemplateLoader.class);
         personaInstructionService = mock(PersonaInstructionService.class);
         llmClient = mock(LlmClient.class);
@@ -73,9 +77,10 @@ class ChatStreamServiceTest {
 
         AiProperties props = new AiProperties();
         props.getLlm().setModel("deepseek-chat");
-        service = new ChatStreamService(chatService, retrievalService, promptLoader,
-                personaInstructionService, llmClient, props, new ObjectMapper(),
-                cancellationRegistry, eventPublisher);
+        service = new ChatStreamService(chatService, retrievalPort, promptLoader,
+                personaInstructionService, mock(ChatAttachmentService.class),
+                mock(ImageQuestionTaskService.class), mock(QuestionTutorPromptLoader.class),
+                llmClient, props, new ObjectMapper(), cancellationRegistry, eventPublisher);
 
         conversation = new ChatConversation();
         conversation.setId(10L);
@@ -96,7 +101,7 @@ class ChatStreamServiceTest {
                 .thenReturn("系统提示");
         when(personaInstructionService.instructionFor(anyLong()))
                 .thenReturn(PersonaInstructionService.GENTLE_INSTRUCTION);
-        when(retrievalService.buildContext(any())).thenReturn("（未检索到相关片段）");
+        when(retrievalPort.buildContext(any())).thenReturn("（未检索到相关片段）");
     }
 
     private AiRequestContext context(boolean admin) {
@@ -111,7 +116,7 @@ class ChatStreamServiceTest {
     @Test
     @DisplayName("正常生成：meta→references→delta…→done，sequence 从 1 连续递增")
     void shouldEmitOrderedEventsWithContinuousSequence() {
-        when(retrievalService.retrieve(eq(3L), eq("什么是调剂"), eq(false))).thenReturn(List.of(
+        when(retrievalPort.retrieve(eq(3L), eq("什么是调剂"), eq(false))).thenReturn(List.of(
                 new RetrievalService.Retrieved("2026考研调剂手册.pdf", 11L, 22L, "调剂需要满足国家线", 0.82f)));
         when(llmClient.streamChat(any())).thenReturn(Flux.just("调剂", "要过线"));
 
@@ -135,7 +140,7 @@ class ChatStreamServiceTest {
     @DisplayName("普通学生：引用只看脱敏文件名、摘要与相似度，不下发 docId/chunkId")
     @SuppressWarnings("unchecked")
     void shouldDesensitizeReferencesForStudent() {
-        when(retrievalService.retrieve(anyLong(), anyString(), anyBoolean())).thenReturn(List.of(
+        when(retrievalPort.retrieve(anyLong(), anyString(), anyBoolean())).thenReturn(List.of(
                 new RetrievalService.Retrieved("2026考研调剂手册.pdf", 11L, 22L, "调剂需要满足国家线", 0.82f)));
         when(llmClient.streamChat(any())).thenReturn(Flux.just("好"));
 
@@ -156,7 +161,7 @@ class ChatStreamServiceTest {
     @DisplayName("管理员：引用保留文档/切片 ID，便于后台核对")
     @SuppressWarnings("unchecked")
     void shouldKeepFullReferencesForAdmin() {
-        when(retrievalService.retrieve(anyLong(), anyString(), eq(true))).thenReturn(List.of(
+        when(retrievalPort.retrieve(anyLong(), anyString(), eq(true))).thenReturn(List.of(
                 new RetrievalService.Retrieved("2026考研调剂手册.pdf", 11L, 22L, "调剂需要满足国家线", 0.82f)));
         when(llmClient.streamChat(any())).thenReturn(Flux.just("好"));
 
@@ -173,7 +178,7 @@ class ChatStreamServiceTest {
     @Test
     @DisplayName("检索为空：仍然带着占位上下文完成生成，不中断")
     void shouldStillGenerateWhenRetrievalEmpty() {
-        when(retrievalService.retrieve(anyLong(), anyString(), anyBoolean())).thenReturn(List.of());
+        when(retrievalPort.retrieve(anyLong(), anyString(), anyBoolean())).thenReturn(List.of());
         when(llmClient.streamChat(any())).thenReturn(Flux.just("根据常识…"));
 
         List<ChatStreamEvent> events = collect(context(false), "没有资料的问题");
@@ -187,7 +192,7 @@ class ChatStreamServiceTest {
     @Test
     @DisplayName("模型失败：把上游错误映射成 error 事件，并把已生成片段落库")
     void shouldMapModelErrorToErrorEvent() {
-        when(retrievalService.retrieve(anyLong(), anyString(), anyBoolean())).thenReturn(List.of());
+        when(retrievalPort.retrieve(anyLong(), anyString(), anyBoolean())).thenReturn(List.of());
         when(llmClient.streamChat(any())).thenReturn(Flux.concat(
                 Flux.just("半句"),
                 Flux.error(new LlmStreamException(LlmStreamException.RATE_LIMITED, "模型限流（HTTP 429）", true))));
@@ -218,7 +223,7 @@ class ChatStreamServiceTest {
     @Test
     @DisplayName("订阅取消：释放模型订阅，且不产生空回答记录")
     void shouldDisposeOnCancel() {
-        when(retrievalService.retrieve(anyLong(), anyString(), anyBoolean())).thenReturn(List.of());
+        when(retrievalPort.retrieve(anyLong(), anyString(), anyBoolean())).thenReturn(List.of());
         when(llmClient.streamChat(any())).thenReturn(Flux.never());
 
         List<ChatStreamEvent> head = service.stream(context(false), "问题")
@@ -233,7 +238,7 @@ class ChatStreamServiceTest {
     @Test
     @DisplayName("服务端取消：停止生成、保存已生成片段并发出 done(cancelled)")
     void shouldCancelActiveStreamAndEmitCancelledDone() throws Exception {
-        when(retrievalService.retrieve(anyLong(), anyString(), anyBoolean())).thenReturn(List.of());
+        when(retrievalPort.retrieve(anyLong(), anyString(), anyBoolean())).thenReturn(List.of());
         when(llmClient.streamChat(any())).thenReturn(Flux.never());
         ChatStreamLifecycle lifecycle = mock(ChatStreamLifecycle.class);
         when(lifecycle.persistAssistant(any(), eq(7L), anyString(), anyString(), anyString(),
@@ -270,7 +275,7 @@ class ChatStreamServiceTest {
     @Test
     @DisplayName("回答完成：发布 ChatAnswerCompletedEvent，携带命中知识点与文档")
     void shouldPublishCompletedEvent() {
-        when(retrievalService.retrieve(anyLong(), anyString(), anyBoolean())).thenReturn(List.of(
+        when(retrievalPort.retrieve(anyLong(), anyString(), anyBoolean())).thenReturn(List.of(
                 new RetrievalService.Retrieved("x.pdf", 11L, 22L, "内容", 0.8f, 42L, 1, null, null)));
         when(llmClient.streamChat(any())).thenReturn(Flux.just("回答"));
         userMessage.setContent("问题");
@@ -300,7 +305,7 @@ class ChatStreamServiceTest {
     @Test
     @DisplayName("模型失败：保留提问行为，但不发布回答完成事件")
     void shouldNotPublishEventOnFailure() {
-        when(retrievalService.retrieve(anyLong(), anyString(), anyBoolean())).thenReturn(List.of());
+        when(retrievalPort.retrieve(anyLong(), anyString(), anyBoolean())).thenReturn(List.of());
         when(llmClient.streamChat(any())).thenReturn(Flux.error(
                 new LlmStreamException(LlmStreamException.UPSTREAM_ERROR, "失败", false)));
 

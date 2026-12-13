@@ -24,4 +24,6 @@ public class ChatAnswerTaskDTO {
     private Set<String> roles;
     /** 用户消息 ID，消费者据此把 PENDING 收口并建立 reply_to 关系 */
     private Long userMessageId;
+    /** 拍照搜题识别任务 ID；为空表示普通文字答疑 */
+    private Long imageTaskId;
 }

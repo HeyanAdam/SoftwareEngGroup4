@@ -45,7 +45,8 @@ public class ChatAnswerTaskHandler {
 
         AiRequestContext context = AiRequestContext.forBackground(
                 task.getUserId(), conversation.getId(), task.getKbId(), task.isAdminScope(),
-                task.getRoles(), task.getRequestId(), task.getStreamId(), task.getClientMessageId());
+                task.getRoles(), task.getRequestId(), task.getStreamId(), task.getClientMessageId(),
+                task.getImageTaskId());
 
         PersistentChatLifecycle lifecycle = new PersistentChatLifecycle(chatService, streamStore, task.getUserId());
         chatStreamService.stream(context, task.getQuestion(), lifecycle)
