@@ -18,6 +18,7 @@ import type {
   RecommendationUpdatedMessage,
   StudyPlanUpdatedMessage,
 } from './recommendation.types'
+import type { NotificationCreatedEvent } from '../notification/types'
 
 /* ══════════════════════════════════════════════════════════════
  * 一、客户端上行（B-1 RealtimeEnvelope）
@@ -199,6 +200,7 @@ export type ServerMessage =
   | ChatServerEvent
   | RecommendationUpdatedMessage
   | StudyPlanUpdatedMessage
+  | NotificationCreatedEvent
 
 /**
  * 区分聊天级 error 与连接层 error（A 确认的判据）：

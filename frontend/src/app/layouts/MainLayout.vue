@@ -103,10 +103,19 @@ import { STUDY_PLAN_PERMISSIONS } from '../router/access'
 import NotificationBell from '../../features/notification/components/NotificationBell.vue'
 import NotificationDrawer from '../../features/notification/components/NotificationDrawer.vue'
 import PersonaPet from '../../features/persona/components/PersonaPet.vue'
+import type { NotificationCreatedEvent } from '../../features/notification/types'
+import {
+  maybeAutoSpeakReminder,
+  resetSpeechCoordinator,
+} from '../../features/persona/lib/speechCoordinator'
+import { TOKEN_STORAGE_KEY } from '../../shared/api/request'
+import { getChatPort, setChatPort } from '../stores/chat'
+import { createRealtimeChatClient } from '../../features/chat/realtimeClient'
 import { isNotificationMockEnabled } from '../../features/notification/notification.mock'
 import {
   bindNotificationRealtime,
   createWindowRealtimeSource,
+  NOTIFICATION_REALTIME_EVENT,
 } from '../../features/notification/realtime/notificationRealtime'
 import {
   createNotificationMockRealtime,
@@ -167,6 +176,14 @@ let mockRealtime: NotificationMockRealtime | null = null
 /** 真实事件的解绑函数（当前由单连接 owner 往 window 事件里投递，本组件不建连） */
 let unbindRealtime: (() => void) | null = null
 
+/** 所有通知只经这里进入通知 Store 与数字人，保证真实/Mock 两条来源一致。 */
+function handleNotificationCreated(event: NotificationCreatedEvent): void {
+  const accepted = notificationStore.applyNotificationCreated(event)
+  if (!accepted) return
+  const reminder = personaStore.acceptReminder(event.data.notification)
+  if (reminder) maybeAutoSpeakReminder(reminder)
+}
+
 /**
  * 进入主布局只做三件事：
  * 1. 拉一次未读数（契约 7.1，不轮询）；
@@ -174,17 +191,36 @@ let unbindRealtime: (() => void) | null = null
  * 3. 订阅全局实时事件源，为"聊天连接提升为全局连接"留好入口——这里不新建第二条 WebSocket。
  */
 onMounted(() => {
+  if (hasPermission(PERMISSIONS.PERSONA_VIEW)) {
+    // 桌宠可能因路由或隐藏状态不挂载，但通知播报仍需要数字人设置。
+    void personaStore.loadOverview()
+  }
   if (!hasPermission(PERMISSIONS.NOTIFICATION_VIEW)) return
+
+  // 学生端主布局成为实时连接 owner：聊天页复用同一条连接，
+  // notification.created 经 window 事件转发给通知 Store 与桌宠。
+  if (localStorage.getItem(TOKEN_STORAGE_KEY)) {
+    // MainLayout 比子路由先挂载：由这里创建并持有本会话唯一的实时端口，
+    // ChatPage 之后复用同一个对象，不重复建连。
+    setChatPort(createRealtimeChatClient())
+  }
+  const port = getChatPort()
+  if (port.kind === 'realtime' && port.connect) {
+    port.connect((message) => {
+      if (message.type !== 'notification.created') return
+      window.dispatchEvent(new CustomEvent(NOTIFICATION_REALTIME_EVENT, { detail: message }))
+    })
+  }
 
   void notificationStore.loadUnreadCount()
 
   unbindRealtime = bindNotificationRealtime(createWindowRealtimeSource(), {
-    onCreated: (event) => notificationStore.applyNotificationCreated(event),
+    onCreated: handleNotificationCreated,
   })
 
   if (isNotificationMockEnabled()) {
     mockRealtime = createNotificationMockRealtime({
-      onCreated: (event) => notificationStore.applyNotificationCreated(event),
+      onCreated: handleNotificationCreated,
       nextUnreadCount: () => notificationStore.unreadCount + 1,
     })
     mockRealtime.start()
@@ -196,6 +232,8 @@ onBeforeUnmount(() => {
   mockRealtime = null
   unbindRealtime?.()
   unbindRealtime = null
+  getChatPort().dispose?.()
+  resetSpeechCoordinator()
 })
 
 /** 退出登录：调 /auth/logout，无论成败都清本地登录态，然后回登录页 */
@@ -210,7 +248,9 @@ async function handleLogout(): Promise<void> {
   // 换账号必须清通知，否则角标会带着上一个人的未读数进登录页
   notificationStore.reset()
   // 数字人同样要清：模式、打卡概览、待填草稿都不能跨账号残留
+  resetSpeechCoordinator()
   personaStore.reset()
+  getChatPort().dispose?.()
   await router.replace({ name: 'Login' })
 }
 </script>

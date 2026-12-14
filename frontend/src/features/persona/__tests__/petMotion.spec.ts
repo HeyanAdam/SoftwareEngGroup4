@@ -10,6 +10,7 @@ import {
   PET_PAGE_MARGIN,
   PET_SIDEBAR_WIDTH,
   PET_SIZE_DESKTOP,
+  parseTranslateTransform,
   restorePetPosition,
   type PetMotionContext,
 } from '../lib/petMotion'
@@ -62,6 +63,30 @@ describe('petMotion 边界约束', () => {
     )
     expect(point.x).toBe(1024 - PET_SIZE_DESKTOP - PET_PAGE_MARGIN)
     expect(point.y).toBe(700 - PET_SIZE_DESKTOP - PET_PAGE_MARGIN)
+  })
+})
+
+describe('自动巡游中断位置读取', () => {
+  it('读取 2D matrix 的当前位移', () => {
+    expect(parseTranslateTransform('matrix(1, 0, 0, 1, 640.5, 320.25)')).toEqual({
+      x: 640.5,
+      y: 320.25,
+    })
+  })
+
+  it('读取 3D matrix 的当前位移', () => {
+    const values = [
+      1, 0, 0, 0,
+      0, 1, 0, 0,
+      0, 0, 1, 0,
+      720, 410, 0, 1,
+    ]
+    expect(parseTranslateTransform(`matrix3d(${values.join(', ')})`)).toEqual({ x: 720, y: 410 })
+  })
+
+  it('none 或非法 transform 返回 null', () => {
+    expect(parseTranslateTransform('none')).toBeNull()
+    expect(parseTranslateTransform('scale(1)')).toBeNull()
   })
 })
 

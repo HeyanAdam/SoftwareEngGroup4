@@ -2,12 +2,21 @@
   <div class="persona-page">
     <AppPageHeader title="AI 伴学" :description="meta.description">
       <template #actions>
-        <el-switch
-          :model-value="voiceEnabled"
-          active-text="语音"
-          :loading="persona.savingSettings"
-          @update:model-value="handleToggleVoice"
-        />
+        <div class="persona-page__voice-settings">
+          <el-switch
+            :model-value="voiceEnabled"
+            active-text="语音"
+            :loading="persona.savingSettings"
+            @update:model-value="handleToggleVoice"
+          />
+          <el-switch
+            :model-value="autoReadEnabled"
+            active-text="自动朗读"
+            :loading="persona.savingSettings"
+            :disabled="!voiceEnabled"
+            @update:model-value="handleToggleAutoRead"
+          />
+        </div>
       </template>
     </AppPageHeader>
 
@@ -115,6 +124,7 @@ const greeting = computed(() => persona.greeting)
 const avatarKey = computed(() => persona.settings?.avatarKey ?? 'avatar_01')
 const autoMoveEnabled = computed(() => persona.settings?.autoMoveEnabled ?? true)
 const voiceEnabled = computed(() => persona.settings?.voiceEnabled ?? true)
+const autoReadEnabled = computed(() => persona.settings?.autoRead ?? false)
 /** 概览整体失败时才显示错误卡，数字人和模式区继续可用 */
 const overviewError = computed(() =>
   persona.overview ? '' : persona.errorMessage,
@@ -165,6 +175,15 @@ async function handleToggleVoice(value: boolean | string | number): Promise<void
   }
 }
 
+async function handleToggleAutoRead(value: boolean | string | number): Promise<void> {
+  const enabled = Boolean(value)
+  try {
+    await persona.saveSettings({ autoRead: enabled })
+  } catch {
+    ElMessage.error(persona.errorMessage || '自动朗读设置保存失败')
+  }
+}
+
 function handleReadGreeting(): void {
   const text = greeting.value || meta.value.fallbackGreeting
   speakText(text, {
@@ -212,6 +231,12 @@ function handleLowMoodChat(): void {
 
 .persona-page__alert {
   margin-bottom: 4px;
+}
+
+.persona-page__voice-settings {
+  display: flex;
+  align-items: center;
+  gap: 14px;
 }
 
 .persona-page__body {
