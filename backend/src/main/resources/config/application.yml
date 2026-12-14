@@ -159,11 +159,20 @@ sa-token:
 
 springdoc:
   api-docs:
+    # 安全修复（2026-12-14）：接口文档默认关闭，且不在 Sa-Token 拦截范围内，
+    # 开着等于把全部接口结构匿名暴露给公网。本地联调在 deploy/.env 里设 SPRINGDOC_ENABLED=true。
+    enabled: ${SPRINGDOC_ENABLED:false}
     path: /v3/api-docs
   swagger-ui:
+    enabled: ${SPRINGDOC_ENABLED:false}
     path: /swagger-ui.html
 
 kaoyan:
+  # ========== 跨域白名单（安全修复 2026-12-14）==========
+  # 原 WebConfig 为 allowedOriginPatterns("*") + allowCredentials(true)，任意站点可带凭证跨域。
+  # 现在只认这里列出的源，多个用英文逗号分隔；生产用 KAOYAN_CORS_ALLOWED_ORIGINS 注入正式域名。
+  cors:
+    allowed-origins: ${KAOYAN_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   # AI 能力开关：切换模型只改这里，不改源码
   # provider=openai 走真实 DeepSeek；mock 走固定引导式回答（无模型电脑）
   # vision-provider=local 走真实视觉模型；mock 走五种确定性场景
@@ -273,6 +282,8 @@ kaoyan:
 
 minio:
   endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
-  access-key: ${MINIO_ACCESS_KEY:minioadmin}
-  secret-key: ${MINIO_SECRET_KEY:minioadmin}
+  # 安全修复（2026-12-14）：不再内置 minioadmin/minioadmin 默认口令，必须由环境变量注入；
+  # 本地开发在 deploy/.env 里填，缺省为空会让启动期上传直接失败，避免"默认口令上线"。
+  access-key: ${MINIO_ACCESS_KEY:}
+  secret-key: ${MINIO_SECRET_KEY:}
   bucket: ${MINIO_BUCKET:kaoyan-files}
