@@ -2,8 +2,8 @@
  * Live2D 运行时（Pixi Application + Live2DModel 的唯一持有者）
  *
  * 三条硬规则：
- * 1. 全站只有一个 WebGL 实例。完整页和右下角桌宠共用同一张 canvas，
- *    换位置用 moveTo(host) 搬 DOM，不重建模型（重建等于重新下几 MB 纹理）；
+ * 1. 每个当前可见的数字人占一个 WebGL 实例；完整页与桌宠不会同时显示。
+ *    切换路由时组件销毁并释放，避免多实例长期占用 GPU；
  * 2. Cubism Core 必须自托管。Live2D 授权不允许把 core 放公共 CDN，
  *    所以这里按需注入 /live2d/core/live2dcubismcore.js，失败就走降级头像；
  * 3. 没有 core、模型 404、WebGL 不可用，一律抛错给上层，由组件切到 AvatarFallback，
@@ -28,6 +28,7 @@ import {
   resolveMotionPlan,
 } from './motionMap'
 import { createMouthDriver, type MouthDriver } from './lipsync'
+import { gazeFromPointer, smoothGaze, type GazePoint } from './gaze'
 import type { PersonaMode, PersonaSpeechState } from '../types'
 
 export interface RuntimeInitOptions {
@@ -108,12 +109,27 @@ export class PersonaLive2DRuntime {
   private state: PersonaSpeechState = 'idle'
   private groups: string[] = []
   private elapsedMs = 0
+  private gazeTarget: GazePoint = { x: 0, y: 0 }
+  private gazeCurrent: GazePoint = { x: 0, y: 0 }
+  private gazeTrackingAttached = false
   private modelConfig = resolveModelConfig(undefined)
   /** 模型原始画布尺寸（scale = 1 时的 CSS 像素） */
   private modelSize: { width: number; height: number } | null = null
   private disposed = false
   private tickerHandler = (ticker: { deltaMS: number }): void => {
     this.onTick(ticker.deltaMS)
+  }
+  private pointerMoveHandler = (event: PointerEvent): void => {
+    if (event.pointerType === 'touch' || this.prefersReducedMotion()) return
+    const canvas = this.canvas
+    if (!canvas) return
+    this.gazeTarget = gazeFromPointer(event.clientX, event.clientY, canvas.getBoundingClientRect())
+  }
+  private pointerOutHandler = (event: PointerEvent): void => {
+    if (event.relatedTarget === null) this.gazeTarget = { x: 0, y: 0 }
+  }
+  private windowBlurHandler = (): void => {
+    this.gazeTarget = { x: 0, y: 0 }
   }
 
   /** 失败原因，组件据此决定降级文案 */
@@ -182,6 +198,7 @@ export class PersonaLive2DRuntime {
       })
 
       app.ticker.add(this.tickerHandler)
+      this.attachGazeTracking()
       this.applyMode(false)
       this.applyState()
       return true
@@ -250,6 +267,9 @@ export class PersonaLive2DRuntime {
 
   destroy(): void {
     this.disposed = true
+    this.detachGazeTracking()
+    this.gazeTarget = { x: 0, y: 0 }
+    this.gazeCurrent = { x: 0, y: 0 }
     this.mouth?.stop()
     this.mouth = null
     try {
@@ -279,10 +299,32 @@ export class PersonaLive2DRuntime {
     return (coreModel as CoreModelLike) ?? null
   }
 
+  private prefersReducedMotion(): boolean {
+    return typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  }
+
+  private attachGazeTracking(): void {
+    if (this.gazeTrackingAttached || typeof window === 'undefined') return
+    window.addEventListener('pointermove', this.pointerMoveHandler, { passive: true })
+    window.addEventListener('pointerout', this.pointerOutHandler)
+    window.addEventListener('blur', this.windowBlurHandler)
+    this.gazeTrackingAttached = true
+  }
+
+  private detachGazeTracking(): void {
+    if (!this.gazeTrackingAttached || typeof window === 'undefined') return
+    window.removeEventListener('pointermove', this.pointerMoveHandler)
+    window.removeEventListener('pointerout', this.pointerOutHandler)
+    window.removeEventListener('blur', this.windowBlurHandler)
+    this.gazeTrackingAttached = false
+  }
+
   private applyMode(playTransition: boolean): void {
     if (!this.model) return
     if (!playTransition) return
-    // Haru 没有独立表情表，但真实存在 Use 动作组。切换模式时播放一次互动动作，
+    // 当前学生模型没有独立表情表，但真实存在 TapBody/Use 动作组。切换模式时播放一次互动动作，
     // 随后的持续差异由 onTick 中的参数预设维持。
     const actionGroup = pickMotionGroup(this.groups, ACTION_GROUP_CANDIDATES)
     if (actionGroup) void this.model.motion(actionGroup, 0, PRIORITY_NORMAL)
@@ -325,10 +367,21 @@ export class PersonaLive2DRuntime {
     const sway = visual.headAngleZ + swayWave * visual.swayAmplitude
     const bodySway = visual.bodyAngleZ + swayWave * visual.swayAmplitude * 0.7
     const focusBrow = this.state === 'thinking' ? -0.08 : 0
+    let gazeDestination = this.gazeTarget
+    if (this.prefersReducedMotion()) {
+      gazeDestination = { x: 0, y: 0 }
+    } else if (this.state === 'thinking') {
+      gazeDestination = { x: 0.25, y: 0.82 }
+    } else if (this.state === 'listening') {
+      gazeDestination = { x: this.gazeTarget.x * 0.55, y: this.gazeTarget.y * 0.55 }
+    }
+    this.gazeCurrent = smoothGaze(this.gazeCurrent, gazeDestination, deltaMs)
 
-    // thinking：目光与头部上移；参数用 weight 0.6 混入，避免完全盖掉动作
-    coreModel.setParameterValueById(LIVE2D_PARAMS.eyeBallY, plan.eyeBallY, 0.72)
-    coreModel.setParameterValueById(LIVE2D_PARAMS.angleY, nod, 0.68)
+    // 视线以眼球参数为主，头部只轻微跟随，避免整个人物跟着鼠标晃动。
+    coreModel.setParameterValueById(LIVE2D_PARAMS.eyeBallX, this.gazeCurrent.x, 0.94)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.eyeBallY, this.gazeCurrent.y, 0.94)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.angleX, this.gazeCurrent.x * 5, 0.34)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.angleY, nod + this.gazeCurrent.y * 3, 0.68)
     coreModel.setParameterValueById(LIVE2D_PARAMS.angleZ, sway, 0.68)
     coreModel.setParameterValueById(LIVE2D_PARAMS.bodyAngleZ, bodySway, 0.64)
     coreModel.setParameterValueById(LIVE2D_PARAMS.browLeftY, visual.browY + focusBrow, 0.82)

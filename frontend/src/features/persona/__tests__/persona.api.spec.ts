@@ -46,12 +46,12 @@ describe('adaptSettings 字段归一', () => {
     expect(settings.autoRead).toBe(false)
     expect(settings.autoMoveEnabled).toBe(true)
     expect(settings.speechRate).toBe(1.25)
-    expect(settings.avatarKey).toBe('avatar_01')
+    expect(settings.avatarKey).toBe('student_hiyori')
   })
 
-  it('avatarStyle 未知取值回落到 avatar_01，不把脏值透给模型层', () => {
+  it('avatarStyle 未知取值回落到 student_hiyori，不把脏值透给模型层', () => {
     const settings = adaptSettings({ avatarStyle: 'SOMETHING_NEW' })
-    expect(settings.avatarKey).toBe('avatar_01')
+    expect(settings.avatarKey).toBe('student_hiyori')
   })
 
   it('语速越界自动夹到 0.70~1.30', () => {
@@ -66,7 +66,7 @@ describe('adaptSettings 字段归一', () => {
     expect(settings.autoRead).toBe(false)
     expect(settings.autoMoveEnabled).toBe(true)
     expect(settings.speechRate).toBe(0.95)
-    expect(settings.avatarKey).toBe('avatar_01')
+    expect(settings.avatarKey).toBe('student_hiyori')
   })
 })
 

@@ -1,7 +1,7 @@
 # Live2D 静态资源目录
 
-> 当前默认数字人已切换为 `AvatarFallback.vue` 中的校园学生 SVG（轻量、无 WebGL 依赖、更贴近大学生）。
-> 本目录 Live2D 资源保留为可选扩展，不再由 `DigitalAvatar.vue` 首屏默认加载。
+> 当前默认数字人为 `models/student_hiyori` 的官方 Free Material 模型 Hiyori（青春学生气质，支持眨眼、口型、动作与眼神跟随）。
+> `AvatarFallback.vue` 的校园学生 SVG 保留为 WebGL / Cubism Core / 模型加载失败时的降级形象。
 
 数字人只在这里放两样东西，**都不进 npm 包**。
 

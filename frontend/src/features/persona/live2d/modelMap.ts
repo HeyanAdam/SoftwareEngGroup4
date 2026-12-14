@@ -21,17 +21,25 @@ export interface Live2DModelConfig {
 }
 
 const DEFAULT_MODEL: Live2DModelConfig = {
-  key: 'avatar_01',
-  name: 'Haru（Live2D 官方样例）',
-  modelPath: '/live2d/models/avatar_01/haru_greeter_t03.model3.json',
-  // 1 = 整模刚好吃满画框；Haru 的脚贴下沿，略微收一点避免被裁
-  scale: 0.96,
+  key: 'student_hiyori',
+  name: 'Hiyori（青春学生）',
+  modelPath: '/live2d/models/student_hiyori/Hiyori.model3.json',
+  // 整模按正方形画框等比适配，再略微收一点避免头发和肩部被裁切
+  scale: 0.98,
   offsetY: 0,
   hasMouthParam: true,
 }
 
 export const LIVE2D_MODELS: Record<string, Live2DModelConfig> = {
-  avatar_01: DEFAULT_MODEL,
+  student_hiyori: DEFAULT_MODEL,
+  avatar_01: {
+    key: 'avatar_01',
+    name: 'Haru（Live2D 官方样例）',
+    modelPath: '/live2d/models/avatar_01/haru_greeter_t03.model3.json',
+    scale: 0.96,
+    offsetY: 0,
+    hasMouthParam: true,
+  },
 }
 
 export function resolveModelConfig(avatarKey: string | undefined): Live2DModelConfig {

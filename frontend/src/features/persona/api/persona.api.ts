@@ -43,10 +43,14 @@ export const PERSONA_PATHS = {
   checkins: '/persona/checkins',
 } as const
 
-/** 后端当前只认 DEFAULT；前端内部仍按模型目录名 avatar_01 管理资源 */
+/** 后端当前只认 DEFAULT；前端将 DEFAULT 映射为校园青春学生 Hiyori */
 export const DEFAULT_AVATAR_STYLE = 'DEFAULT'
-const AVATAR_STYLE_TO_KEY: Record<string, string> = { DEFAULT: 'avatar_01' }
-const KEY_TO_AVATAR_STYLE: Record<string, string> = { avatar_01: DEFAULT_AVATAR_STYLE }
+const DEFAULT_AVATAR_KEY = 'student_hiyori'
+const AVATAR_STYLE_TO_KEY: Record<string, string> = { DEFAULT: DEFAULT_AVATAR_KEY }
+const KEY_TO_AVATAR_STYLE: Record<string, string> = {
+  [DEFAULT_AVATAR_KEY]: DEFAULT_AVATAR_STYLE,
+  avatar_01: DEFAULT_AVATAR_STYLE,
+}
 
 /** 语速合法区间，与 PersonaSettingsService.MIN/MAX_SPEECH_RATE 保持一致 */
 export const MIN_SPEECH_RATE = 0.7
@@ -110,7 +114,7 @@ export function clampSpeechRate(rate: number): number {
 
 function avatarStyleToKey(style: unknown): string {
   const text = typeof style === 'string' ? style.toUpperCase() : ''
-  return AVATAR_STYLE_TO_KEY[text] ?? 'avatar_01'
+  return AVATAR_STYLE_TO_KEY[text] ?? DEFAULT_AVATAR_KEY
 }
 
 /* ══════════════════════════════════════════════════════════════

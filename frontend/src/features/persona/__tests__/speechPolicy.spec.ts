@@ -18,7 +18,7 @@ const settings: PersonaSettings = {
   autoRead: true,
   autoMoveEnabled: true,
   speechRate: 0.95,
-  avatarKey: 'avatar_01',
+  avatarKey: 'student_hiyori',
 }
 
 const env: SpeechEnvironment = {

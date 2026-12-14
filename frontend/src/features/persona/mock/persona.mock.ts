@@ -51,7 +51,7 @@ let settings: PersonaSettings = {
   autoRead: false,
   autoMoveEnabled: true,
   speechRate: 0.95,
-  avatarKey: 'avatar_01',
+  avatarKey: 'student_hiyori',
 }
 
 let checkedIn = false
@@ -117,7 +117,7 @@ export function resetPersonaMock(): void {
     autoRead: false,
     autoMoveEnabled: true,
     speechRate: 0.95,
-    avatarKey: 'avatar_01',
+    avatarKey: 'student_hiyori',
   }
   checkedIn = false
   streakDays = 4

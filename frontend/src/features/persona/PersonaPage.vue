@@ -122,7 +122,7 @@ const ttsSupported = isSpeechSynthesisSupported()
 
 const meta = computed(() => getModeMeta(persona.mode))
 const greeting = computed(() => persona.greeting)
-const avatarKey = computed(() => persona.settings?.avatarKey ?? 'avatar_01')
+const avatarKey = computed(() => persona.settings?.avatarKey ?? 'student_hiyori')
 const autoMoveEnabled = computed(() => persona.settings?.autoMoveEnabled ?? true)
 const voiceEnabled = computed(() => persona.settings?.voiceEnabled ?? true)
 const autoReadEnabled = computed(() => persona.settings?.autoRead ?? false)
