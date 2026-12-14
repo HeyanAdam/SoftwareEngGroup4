@@ -1,0 +1,867 @@
+# 408 题库 · 计算机组成原理（50 题：单选 40 + 综合/计算 10）
+# 字段规范见 knowledge/408/README.md
+items:
+  # ================= KP_408_CO_001 数据表示与运算（8：单选 6 + 综合 2） =================
+  - questionCode: Q_408_CO_001
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "8 位补码所能表示的整数范围是（ ）。"
+    options:
+      A: "-127 ~ +127"
+      B: "-128 ~ +127"
+      C: "-128 ~ +128"
+      D: "-127 ~ +128"
+    answer: "B"
+    explanation: "n 位补码表示范围为 -2^(n-1) ~ 2^(n-1)-1，n=8 即 -128 ~ +127。补码的 0 只有一种编码，因此负数端比正数端多一个，-128 的补码为 10000000。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_001]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_002
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "十进制数 -13.25 用 IEEE 754 单精度浮点数表示，其十六进制编码是（ ）。"
+    options:
+      A: "0xC1500000"
+      B: "0xC1540000"
+      C: "0xC1520000"
+      D: "0x41540000"
+    answer: "B"
+    explanation: "13.25 = 1101.01B = 1.10101×2³，符号 1、阶码 127+3=130=10000010、尾数 10101 后补 18 个 0。拼接：1 10000010 10101000000000000000000 → 1100 0001 0101 0100 0000… = 0xC1540000。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_001]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_003
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "同一个真值的移码与补码之间的关系是（ ）。"
+    options:
+      A: "两者完全相同"
+      B: "符号位相反，数值位相同"
+      C: "数值位相反，符号位相同"
+      D: "全部按位取反"
+    answer: "B"
+    explanation: "移码 = 补码的符号位取反，数值位不变。例如 +0 的补码 00000000、移码 10000000。移码的特点是整个编码按无符号数比较时大小顺序与真值一致，因此常用于浮点数的阶码。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_001]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_004
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "采用双符号位（变形补码）进行加减运算时，判断溢出的依据是（ ）。"
+    options:
+      A: "两个符号位相同则溢出"
+      B: "两个符号位不同则溢出"
+      C: "最高位进位为 1 则溢出"
+      D: "结果全 0 则溢出"
+    answer: "B"
+    explanation: "双符号位 00 表示正、11 表示负；出现 01 为上溢（正溢出）、10 为下溢（负溢出），即两符号位不同即溢出。双符号位法的优点是可以区分上溢和下溢，且结果仍保留正确的符号。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_001]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_005
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "某机按字节编址、按边界对齐存放、采用小端方式，int 型变量 a 的值为 0x12345678，其首地址为 2020FE00H，则字节 0x12 所在单元的地址是（ ）。"
+    options:
+      A: "2020FE00H"
+      B: "2020FE01H"
+      C: "2020FE02H"
+      D: "2020FE03H"
+    answer: "D"
+    explanation: "小端方式下低位字节存放在低地址：FE00H 存 78、FE01H 存 56、FE02H 存 34、FE03H 存 12。故 0x12 在 FE03H。若为大端方式则 0x12 在 FE00H，这是本题最常见的陷阱。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_001]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_006
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "某编码的码距 d=3，则该编码能（ ）。"
+    options:
+      A: "检 2 位错、纠 1 位错"
+      B: "检 3 位错、纠 3 位错"
+      C: "只检错不能纠错"
+      D: "检 1 位错、纠 2 位错"
+    answer: "A"
+    explanation: "码距 d 的编码可检出 d-1 位错、纠正 ⌊(d-1)/2⌋ 位错。d=3 时检 2 位错、纠 1 位错。海明码要纠 1 位错需满足 2^k ≥ n+k+1。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_001]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_007
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: CALCULATION
+    difficulty: HARD
+    stem: "将十进制数 -0.375 表示为 IEEE 754 单精度浮点数，写出其二进制编码与十六进制表示，并说明阶码的偏移量取值。"
+    answer: "0.375 = 0.011B = 1.1×2⁻²；符号位 1，阶码 = 127-2 = 125 = 01111101，尾数 100…0。编码为 1 01111101 10000000000000000000000 = 0xBEC00000。"
+    explanation: "单精度格式为 1 位符号 + 8 位阶码（偏移 127 的移码） + 23 位尾数（隐含最高位 1）。拼接后按 4 位一组：1011 1110 1100 0000 …，即 0xBEC00000。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_001]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_008
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: CALCULATION
+    difficulty: HARD
+    stem: "用 8 位补码计算 [x+y]补 与 [x-y]补，其中 x = -100，y = -50，并判断是否溢出。"
+    answer: "[x]补 = 10011100，[y]补 = 11001110，[-y]补 = 00110010。[x+y]补 = 10011100+11001110 = 1 01101010，丢掉最高进位得 01101010 = +106，溢出（-150 超出 -128~127）。[x-y]补 = 10011100+00110010 = 11001110 = -50，无溢出。"
+    explanation: "补码加减统一用加法器实现，符号位与数值位一起参与运算，最高位的进位自然丢弃。溢出判断可用双符号位：x+y 的 11+11 得到 011（01）即上溢，说明结果不合法；x-y 结果为 11001110（11 符号位一致），无溢出。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_001]
+    verifiedBy: ["待人工复核"]
+
+  # ================= KP_408_CO_002 存储系统（10：单选 8 + 综合 2） =================
+  - questionCode: Q_408_CO_009
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "某 Cache 容量 32KB，主存块大小 64B，采用 8 路组相联映射，则 Cache 的组数是（ ）。"
+    options:
+      A: "32"
+      B: "64"
+      C: "128"
+      D: "512"
+    answer: "B"
+    explanation: "组数 = Cache 容量 /(块大小 × 路数) = 32KB/(64B×8) = 64 组。组数为 2⁶，故组号占 6 位，块内地址占 6 位（64B=2⁶）。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_002]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_010
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: HARD
+    stem: "某 Cache 共 1024 行、4 路组相联、主存块大小 32B、按字节编址。主存地址 1028 所在主存块映射到的 Cache 组号是（ ）。"
+    options:
+      A: "4"
+      B: "8"
+      C: "32"
+      D: "1028"
+    answer: "C"
+    explanation: "组数 = 1024/4 = 256 = 2⁸；块大小 32B = 2⁵，块内地址 5 位。主存块号 = ⌊1028/32⌋ = 32。组号 = 块号 mod 组数 = 32 mod 256 = 32。"
+    sourceType: REAL_EXAM
+    sourceYear: 2026
+    sourceQuestionNo: "18"
+    sourceName: "2026 年 408 统考真题·第 18 题"
+    sourceUrl: "https://noobdream.com/Practice/exam_solution/42490/"
+    knowledgePointCodes: [KP_408_CO_002]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_011
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "与 SRAM 相比，DRAM 需要定时刷新的根本原因是（ ）。"
+    options:
+      A: "DRAM 用触发器存储信息"
+      B: "DRAM 用电容存储电荷，电荷会泄漏"
+      C: "DRAM 容量太大"
+      D: "DRAM 速度太慢"
+    answer: "B"
+    explanation: "DRAM 用 MOS 管栅极电容存电荷表示 1/0，电容会漏电，必须每隔一定时间（通常 2ms 内）刷新一次；SRAM 用双稳态触发器，只要不断电就能保持，无需刷新但单元面积大、集成度低。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_002]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_012
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "存储器的存取周期大于存取时间，主要原因是（ ）。"
+    options:
+      A: "地址译码需要时间"
+      B: "读出是破坏性的，读后需要重写恢复"
+      C: "CPU 主频太低"
+      D: "总线宽度不够"
+    answer: "B"
+    explanation: "DRAM 读出时电容电荷被破坏，必须把读出的数据重新写回才能进行下一次访问，因此存取周期 = 存取时间 + 恢复时间。这也是 DRAM 速度慢于 SRAM 的原因之一。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_002]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_013
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "采用多体交叉存储器的主要目的是（ ）。"
+    options:
+      A: "扩大存储容量"
+      B: "提高存储器的带宽"
+      C: "降低功耗"
+      D: "实现非易失存储"
+    answer: "B"
+    explanation: "多体交叉存储把地址按低位分配给不同存储体，使多个体并行工作，连续地址访问时各体轮流启动，从而在不提高单体速度的前提下提高整体带宽。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_002]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_014
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "关于 Cache 的写策略，下列说法正确的是（ ）。"
+    options:
+      A: "写回法每次写都同时写主存，速度快"
+      B: "全写法每次写都同时写 Cache 和主存，需设写缓冲"
+      C: "写回法不需要修改位"
+      D: "全写法在替换时才写回主存"
+    answer: "B"
+    explanation: "全写（写直达）每次写 Cache 的同时写主存，保证一致但写开销大，通常配写缓冲减少等待；写回法只写 Cache 并置修改位，替换时才写回主存，写开销小但可能短时不一致，需要修改位。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_002]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_015
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "某系统虚拟地址 32 位、页大小 4KB，则虚拟地址中虚页号占（ ）位。"
+    options:
+      A: "10"
+      B: "12"
+      C: "20"
+      D: "22"
+    answer: "C"
+    explanation: "页大小 4KB = 2¹²，页内地址占 12 位；虚页号 = 32-12 = 20 位。物理地址长度由页框号位数决定，与虚拟地址长度不一定相同。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_002]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_016
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "用 4 片 1K×8 位的芯片构成 4K×8 位的存储器，需要增加的地址线数是（ ）。"
+    options:
+      A: "0"
+      B: "1"
+      C: "2"
+      D: "4"
+    answer: "C"
+    explanation: "1K 需 10 位地址，4K 需 12 位地址，故需增加 2 位高位地址，经 2-4 译码器产生 4 个片选信号。这是字扩展；若做位扩展（如 8 片 1K×1 位），地址线不变、数据线加宽。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_002]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_017
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: CALCULATION
+    difficulty: HARD
+    stem: "某 Cache 容量 32KB、主存块 64B、8 路组相联、LRU 替换、全写法。主存地址 32 位。请给出主存地址的字段划分，并说明每行需要几位 LRU 位、是否需要修改位。"
+    answer: "块内地址 6 位（64B=2⁶），组号 6 位（64 组），标记 20 位（32-6-6）。每行需 3 位 LRU 位（8 路，log₂8=3）；全写法不需修改位。"
+    explanation: "组相联地址三段：标记｜组号｜块内地址。LRU 位记录组内 8 行的使用次序，需 3 位即可编码 8 种顺序。写回法才需要 1 位修改位，全写法每次写都同步主存，无需脏位。"
+    sourceType: REAL_EXAM
+    sourceYear: 2020
+    sourceQuestionNo: "43"
+    sourceName: "2020 年 408 统考真题·第 43 题"
+    sourceUrl: "https://static.kaoyan.cn/file/question/2024/11/01/4ac258c89c617e8140a59e89b1df44ae.pdf"
+    knowledgePointCodes: [KP_408_CO_002]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_018
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: CALCULATION
+    difficulty: MEDIUM
+    stem: '某系统 Cache 命中率 95%，Cache 访问时间 1ns，主存访问时间 100ns。若采用"先访问 Cache，不命中再访问主存"的方式，求平均访问时间。'
+    answer: "EAT = 0.95×1 + 0.05×(1+100) = 0.95 + 5.05 = 6ns"
+    explanation: '不命中时既要花 1ns 访问 Cache（失败），又要花 100ns 访问主存，故不命中代价为 101ns。若题目改为"同时访问 Cache 与主存"，则不命中代价为 100ns，结果不同，审题时注意。'
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_002]
+    verifiedBy: ["待人工复核"]
+
+  # ================= KP_408_CO_003 指令系统（8：单选 6 + 综合 2） =================
+  - questionCode: Q_408_CO_019
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "若指令中操作码字段占 6 位，采用定长操作码，则最多可定义的操作种类数为（ ）。"
+    options:
+      A: "6"
+      B: "32"
+      C: "64"
+      D: "128"
+    answer: "C"
+    explanation: "n 位操作码可表示 2ⁿ 种编码，6 位即 64 种。若采用扩展操作码，通过让部分编码作为扩展标志，可突破 64 条的限制，但译码更复杂。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_003]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_020
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "直接寻址方式下，有效地址 EA 等于（ ）。"
+    options:
+      A: "形式地址 A 本身"
+      B: "(A)"
+      C: "(PC) + A"
+      D: "(R) + A"
+    answer: "A"
+    explanation: "直接寻址 EA = A，操作数在主存中；间接寻址 EA = (A)；相对寻址 EA = (PC) + A；基址/变址 EA = (R) + A。直接寻址的寻址范围受地址码位数限制。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_003]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_021
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "变长指令格式对指令流水线的主要影响是（ ）。"
+    options:
+      A: "提高取指效率"
+      B: "下一条指令地址不固定，取指与译码对齐困难"
+      C: "减少指令条数"
+      D: "无需地址译码"
+    answer: "B"
+    explanation: "变长指令导致每次取指长度不同、下一条指令起始位置不定，取指需要多周期，容易出现结构冒险，流水线设计复杂。RISC 采用定长指令正是为了让流水线简单高效。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_003]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_022
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "下列特征中，不属于 RISC 的是（ ）。"
+    options:
+      A: "指令长度固定、格式少"
+      B: "只有 load/store 指令访问存储器"
+      C: "寻址方式种类多、指令功能复杂"
+      D: "通用寄存器数量多"
+    answer: "C"
+    explanation: "RISC 追求简单规整：指令定长、格式少、寻址方式少、只有 load/store 访存、大量通用寄存器、以硬布线控制为主、便于流水。复杂指令与多寻址方式是 CISC 的特征。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_003]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_023
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "相对寻址方式中，操作数的有效地址是（ ）。"
+    options:
+      A: "程序计数器内容加上形式地址"
+      B: "指令寄存器内容加上形式地址"
+      C: "形式地址本身"
+      D: "基址寄存器内容加上形式地址"
+    answer: "A"
+    explanation: '相对寻址 EA = (PC) + A，其中 PC 的值是"取指后"指向下一条指令的地址，因此转移目标相对于当前指令可前后浮动，便于程序浮动装配与位置无关代码。'
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_003]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_024
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "关于机器字长、指令字长、存储字长，下列说法正确的是（ ）。"
+    options:
+      A: "三者必须相等"
+      B: "指令字长通常等于机器字长，存储字长可以不同"
+      C: "存储字长一定大于指令字长"
+      D: "机器字长指主存容量"
+    answer: "B"
+    explanation: "机器字长是 CPU 一次能处理的二进制位数（与寄存器、ALU 宽度相关）；指令字长是一条指令的位数，可以是机器字长的整数倍；存储字长是一个存储单元的位数。三者可以不同。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_003]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_025
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: CALCULATION
+    difficulty: HARD
+    stem: "某机指令字长 16 位，采用定长操作码与三地址格式（每个地址码 4 位）。若该机需要支持 8 种操作，则操作码至少需要几位？此时是否还有空闲位？若改为二地址格式，地址码位数不变，最多可支持多少种操作？"
+    answer: "三地址时 3×4=12 位地址码，剩 4 位可作操作码，支持 8 种操作只需 3 位，还剩 1 位空闲。二地址时地址码 8 位，操作码可占 8 位，最多支持 2⁸=256 种操作。"
+    explanation: '操作码位数 = 指令字长 - 地址码总位数。地址数越少，留给操作码的位数越多，可支持的操作越丰富，这正是"扩展操作码"的设计动机：让地址少的指令拥有更长的操作码。'
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_003]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_026
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: CALCULATION
+    difficulty: HARD
+    stem: "设某指令的形式地址 A = 20，程序计数器 PC 当前值（取指后）= 100，变址寄存器 IX = 50，内存 120 单元内容为 300。分别写出立即寻址、直接寻址、间接寻址、相对寻址、变址寻址的操作数或有效地址。"
+    answer: "立即寻址：操作数 = 20。直接寻址：EA = 20，操作数 = 内存[20]。间接寻址：EA = 内存[20]，操作数 = 内存[内存[20]]。相对寻址：EA = 100+20 = 120，操作数 = 300。变址寻址：EA = 50+20 = 70。"
+    explanation: '区分"给出操作数"（立即）、"给出地址"（直接/相对/变址）、"地址的地址"（间接）。相对寻址用取指后的 PC，这一点最易错；间接寻址要访问两次主存，速度最慢。'
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_003]
+    verifiedBy: ["待人工复核"]
+
+  # ================= KP_408_CO_004 CPU与流水线（10：单选 8 + 综合 2） =================
+  - questionCode: Q_408_CO_027
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "经典五段流水线的各段依次是（ ）。"
+    options:
+      A: "取指、译码、执行、访存、写回"
+      B: "取指、执行、译码、写回、访存"
+      C: "译码、取指、执行、写回、访存"
+      D: "取指、译码、访存、执行、写回"
+    answer: "A"
+    explanation: "IF（取指）、ID（译码/读寄存器）、EX（执行/ALU）、MEM（访存）、WB（写回寄存器）。流水线时钟周期取决于最慢的一段。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_004]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_028
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "k 段流水线每段耗时 t，连续执行 n 条指令，其吞吐率（单位时间完成指令数）为（ ）。"
+    options:
+      A: "n/(k·t)"
+      B: "n/((k+n-1)·t)"
+      C: "1/(k·t)"
+      D: "n·k/t"
+    answer: "B"
+    explanation: "总时间 = (k+n-1)·t，吞吐率 = n/总时间。当 n→∞ 时吞吐率趋于 1/t。加速比 = n·k/(k+n-1)，n 很大时趋于 k。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_004]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_029
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "流水线中，后一条指令需要用到前一条指令刚算出的结果而引起的冲突属于（ ）。"
+    options:
+      A: "结构冒险"
+      B: "数据冒险"
+      C: "控制冒险"
+      D: "不属于冒险"
+    answer: "B"
+    explanation: "数据冒险（数据相关）源于数据依赖，可用转发（旁路）技术让结果直接从 EX/MEM 段送给需要的指令，必要时插入气泡（阻塞）。结构冒险是资源冲突，控制冒险源于转移指令。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_004]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_030
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "流水线中处理条件转移指令引起的控制冒险，常用方法是（ ）。"
+    options:
+      A: "增加 Cache 容量"
+      B: "分支预测与延迟槽"
+      C: "提高主频"
+      D: "增加寄存器数量"
+    answer: "B"
+    explanation: "控制冒险源于转移地址或转移条件未确定，可采用静态/动态分支预测、延迟槽、提前在 ID 段计算转移目标等方法减少气泡。预测失败时需要冲刷流水线。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_004]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_031
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "下列关于时钟周期、机器周期、指令周期的关系，正确的是（ ）。"
+    options:
+      A: "时钟周期 > 机器周期 > 指令周期"
+      B: "指令周期包含若干机器周期，机器周期包含若干时钟周期"
+      C: "三者相等"
+      D: "机器周期包含指令周期"
+    answer: "B"
+    explanation: "时钟周期是最小时间单位；一个机器周期完成一步基本操作（如一次访存）；一个指令周期完成一条指令，包含若干机器周期。不同指令的指令周期长度可能不同。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_004]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_032
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "与硬布线控制器相比，微程序控制器的特点是（ ）。"
+    options:
+      A: "速度快、不易修改"
+      B: "速度较慢、易于修改和扩展"
+      C: "不需要控制存储器"
+      D: "只能实现定长指令"
+    answer: "B"
+    explanation: "微程序控制把控制信号编成微指令存放在控制存储器中，修改控制逻辑只需改微程序，灵活但需逐条取微指令，速度慢；硬布线用组合逻辑直接产生控制信号，速度快但设计复杂、难修改。RISC 多用硬布线。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_004]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_033
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "中断服务程序的入口地址通常由（ ）提供。"
+    options:
+      A: "用户程序的 call 指令"
+      B: "中断向量表"
+      C: "通用寄存器"
+      D: "程序计数器 PC"
+    answer: "B"
+    explanation: "CPU 响应中断后，根据中断类型号查中断向量表取得服务程序入口地址并送入 PC。向量表使不同设备的中断能跳到各自的处理程序，无需软件逐层判断。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_004]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_034
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "CPU 主要由（ ）组成。"
+    options:
+      A: "运算器和控制器"
+      B: "主存和辅存"
+      C: "输入设备和输出设备"
+      D: "总线和接口"
+    answer: "A"
+    explanation: "CPU = 运算器（ALU、寄存器组）+ 控制器（PC、IR、指令译码、时序与控制信号生成）。主存、辅存、I/O 属于主机或外设，不属于 CPU。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_004]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_035
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: CALCULATION
+    difficulty: HARD
+    stem: "某 5 段流水线每段耗时 1 个时钟周期，连续执行 100 条指令。求流水线实际执行时间、吞吐率，以及相对于非流水线的加速比。"
+    answer: "流水线时间 = (5+100-1)×1 = 104 个周期；吞吐率 = 100/104 ≈ 0.96 条/周期；非流水线时间 = 5×100 = 500 个周期；加速比 = 500/104 ≈ 4.81。"
+    explanation: "流水线填满需 k 个周期，之后每个周期完成一条指令，故总时间为 k+(n-1)。加速比上限为 k=5，本题 4.81 已接近上限，说明当 n 远大于 k 时流水线效率接近理想。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_004]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_036
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SHORT_ANSWER
+    difficulty: HARD
+    stem: "写出取指周期（公共操作）的微操作序列，并说明各步用到的控制信号含义。"
+    answer: "①PC→MAR（PCout, MARin）②M(MAR)→MDR（MemR）③MDR→IR（MDRout, IRin）④(PC)+1→PC（PC+1）。"
+    explanation: "取指只需访问一次主存：先把 PC 送地址寄存器，发读命令，把读出的指令送指令寄存器，最后 PC 自增指向下一条指令。这四步是所有指令共有的公共操作，之后才按操作码译码进入各自的执行周期。"
+    sourceType: REAL_EXAM
+    sourceYear: 2009
+    sourceQuestionNo: "43"
+    sourceName: "2009 年 408 统考真题·第 43 题"
+    sourceUrl: "https://weiyihong007.github.io/xjtu-cshonor-assets/utils/xjtu-cshonor-utils/%E5%8D%87%E5%AD%A6/%E8%80%83%E7%A0%94%E7%9B%B8%E5%85%B3/%E7%AD%94%E6%A1%88/2009%E7%AD%94%E6%A1%88.pdf"
+    knowledgePointCodes: [KP_408_CO_004]
+    verifiedBy: ["待人工复核"]
+
+  # ================= KP_408_CO_005 总线与IO（7：单选 6 + 综合 1） =================
+  - questionCode: Q_408_CO_037
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "总线带宽的计算公式是（ ）。"
+    options:
+      A: "总线宽度（字节）× 总线频率"
+      B: "总线宽度（位）× 总线频率"
+      C: "总线长度 × 总线频率"
+      D: "总线宽度（字节）/ 总线频率"
+    answer: "A"
+    explanation: "带宽 = 每次传送的字节数 × 每秒传送次数。若总线宽度以位给出，需除以 8 换算为字节。例如 32 位、66MHz、每周期传一次：4B×66M = 264MB/s。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_005]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_038
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "PCIe 总线相比传统 PCI 总线的主要变化是（ ）。"
+    options:
+      A: "由串行改为并行"
+      B: "由并行共享改为串行点对点、多通道叠加带宽"
+      C: "取消了所有控制信号"
+      D: "带宽降低但成本更低"
+    answer: "B"
+    explanation: "高速下并行总线存在时钟偏斜与串扰，PCIe 改用串行差分信号、点对点连接，通过 x1/x4/x16 多通道叠加带宽，可扩展性好，支持热插拔。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_005]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_039
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "硬件方式确定中断优先级通常采用（ ）。"
+    options:
+      A: "软件轮询各设备状态"
+      B: "中断排队器（优先编码器）"
+      C: "随机分配"
+      D: "按设备容量分配"
+    answer: "B"
+    explanation: "硬件排队器对所有同时请求的中断源按固定优先级编码，选出最高优先级者，速度快；软件查询方式灵活但需逐個检查状态，速度慢。还可通过中断屏蔽字动态改变优先级以实现多重中断。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_005]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_040
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "DMA 方式传送数据的全过程可分为（ ）三个阶段。"
+    options:
+      A: "预处理、数据传送、后处理"
+      B: "取指、译码、执行"
+      C: "建立连接、传输、释放"
+      D: "编码、调制、解调"
+    answer: "A"
+    explanation: "预处理阶段 CPU 初始化 DMA 控制器的源/目的地址、传送长度与方向并启动；数据传送阶段由 DMA 控制器直接在主存与外设间搬运，CPU 可并行工作；后处理阶段传送完成后 DMA 发中断，CPU 校验结果。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_005]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_041
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "某磁盘有 8 个盘面、每面 1024 个柱面、每柱面 64 个扇区、每扇区 512B，其容量为（ ）。"
+    options:
+      A: "128MB"
+      B: "256MB"
+      C: "512MB"
+      D: "1GB"
+    answer: "B"
+    explanation: "容量 = 8 × 1024 × 64 × 512B = 268435456B = 256MB。柱面数等于单个盘面的磁道数，注意不要重复乘以盘面数两次。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_005]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_042
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "比较程序查询、中断、DMA 三种 I/O 方式，CPU 开销从大到小依次是（ ）。"
+    options:
+      A: "程序查询 > 中断 > DMA"
+      B: "DMA > 中断 > 程序查询"
+      C: "中断 > 程序查询 > DMA"
+      D: "三者相同"
+    answer: "A"
+    explanation: "程序查询方式 CPU 全程忙等，开销最大；中断方式每个数据（或一批）都要打断 CPU，有保存/恢复现场开销；DMA 只在传送开始与结束时占用 CPU，数据搬运由硬件完成，开销最小、速度最高。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_005]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_043
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: CALCULATION
+    difficulty: HARD
+    stem: "某同步总线宽度 32 位，总线时钟频率 66MHz，每个时钟周期传送一次数据。求总线带宽；若要通过该总线传送 1KB 数据，至少需要多少时间？"
+    answer: "带宽 = 4B × 66MHz = 264MB/s；传送 1KB 约需 1024/264×10⁶ s ≈ 3.88μs。"
+    explanation: "带宽单位换算：32 位 = 4 字节，66MHz = 66×10⁶ 次/秒，故 264×10⁶ B/s。传 1024B 的时间 = 1024/(264×10⁶) ≈ 3.88×10⁻⁶ s。实际还要加上总线请求、仲裁与地址传输开销。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_005]
+    verifiedBy: ["待人工复核"]
+
+  # ================= KP_408_CO_006 系统概述与性能（7：单选 6 + 综合 1） =================
+  - questionCode: Q_408_CO_044
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "冯·诺依曼计算机的核心思想是（ ）。"
+    options:
+      A: "并行计算"
+      B: "存储程序、程序控制"
+      C: "流水线执行"
+      D: "虚拟存储"
+    answer: "B"
+    explanation: '冯·诺依曼结构把程序与数据一同存放在存储器中，计算机按地址顺序自动取指、执行，即"存储程序、程序控制"。其五大部件为运算器、控制器、存储器、输入设备、输出设备。'
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_006]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_045
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "某程序共 100 条指令，其中 60 条 CPI=1、20 条 CPI=2、20 条 CPI=4，则该程序的平均 CPI 为（ ）。"
+    options:
+      A: "1.6"
+      B: "1.8"
+      C: "2.0"
+      D: "2.4"
+    answer: "B"
+    explanation: "总时钟周期 = 60×1 + 20×2 + 20×4 = 60+40+80 = 180，平均 CPI = 180/100 = 1.8。注意按各类指令的条数加权，而不是简单算术平均。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_006]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_046
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "某 CPU 主频 2GHz，平均 CPI 为 4，则其 MIPS 值为（ ）。"
+    options:
+      A: "250"
+      B: "500"
+      C: "800"
+      D: "2000"
+    answer: "B"
+    explanation: "MIPS = 主频/(CPI×10⁶) = 2×10⁹/(4×10⁶) = 500。也可先算每秒指令数 = 2×10⁹/4 = 5×10⁸ = 500M。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_006]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_047
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "存储层次结构中，Cache—主存层次与主存—辅存层次分别主要解决（ ）。"
+    options:
+      A: "容量问题、速度问题"
+      B: "速度问题、容量问题"
+      C: "都解决速度问题"
+      D: "都解决容量问题"
+    answer: "B"
+    explanation: "Cache—主存由硬件自动管理，解决 CPU 与主存的速度差距，对所有程序员透明；主存—辅存由操作系统与硬件共同管理（虚拟存储），解决存储容量不足，对应用程序员透明。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_006]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_048
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: HARD
+    stem: "某程序中可并行化部分占 75%，若把这部分加速 5 倍，根据 Amdahl 定律，整体加速比约为（ ）。"
+    options:
+      A: "1.67"
+      B: "2.5"
+      C: "4.0"
+      D: "5.0"
+    answer: "B"
+    explanation: "加速比 = 1/[(1-f) + f/S] = 1/[0.25 + 0.75/5] = 1/(0.25+0.15) = 1/0.4 = 2.5。可见即便把可并行部分加速 5 倍，整体也只有 2.5 倍，串行部分是加速上限。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_006]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_049
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "机器字长是指（ ）。"
+    options:
+      A: "CPU 一次能处理的二进制位数"
+      B: "主存的容量"
+      C: "总线的宽度"
+      D: "指令的条数"
+    answer: "A"
+    explanation: "机器字长通常等于 CPU 中通用寄存器、ALU 的宽度，决定一次运算能处理的位数，也影响寻址空间。它与指令字长、存储字长不一定相同。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_006]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_CO_050
+    subject: "408"
+    subjectArea: "计算机组成原理"
+    type: CALCULATION
+    difficulty: HARD
+    stem: "某 CPU 主频 2GHz，程序共 10⁸ 条指令，平均 CPI 为 4。求程序执行时间；若把主频提高到 3GHz、CPI 不变，执行时间变为多少？加速比是多少？"
+    answer: "执行时间 = 指令数×CPI/主频 = 10⁸×4/2×10⁹ = 0.2s；主频 3GHz 时 = 10⁸×4/3×10⁹ ≈ 0.133s；加速比 = 0.2/0.133 = 1.5。"
+    explanation: "CPU 时间 = 指令数 × CPI × 时钟周期 = 指令数 × CPI / 主频。主频提高 1.5 倍而 CPI 不变时，时间按比例缩短，加速比等于主频之比；实际中提高主频往往伴随 CPI 上升（访存跟不上），加速比会低于 1.5。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_CO_006]
+    verifiedBy: ["待人工复核"]

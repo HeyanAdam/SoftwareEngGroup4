@@ -1,0 +1,883 @@
+# 408 题库 · 数据结构（50 题：单选 40 + 综合/计算 10）
+# 字段规范见 knowledge/408/README.md 与《408 题库采集与 GitHub 提交操作文档》第 7 节
+# 注意：sourceType 只允许 REAL_EXAM / OPEN_COURSE / LICENSED_BOOK / TEAM_ORIGINAL，不得出现 AI_GENERATED
+items:
+  # ================= KP_408_DS_001 线性表（8：单选 6 + 综合 2） =================
+  - questionCode: Q_408_DS_001
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "已知指针 h 指向一个带头结点的非空单循环链表，要删除链表的第一个数据元素并释放其空间，正确的语句序列是（ ）。"
+    options:
+      A: "h->next = h->next->next; free(h);"
+      B: "q = h->next; h->next = q->next; free(q);"
+      C: "q = h->next; h->next = q; free(q);"
+      D: "h->next = q->next; free(h);"
+    answer: "B"
+    explanation: "删除第一个数据元素时，被删结点是 h->next，必须先用 q 保住它，再让头结点跳过它（h->next = q->next），最后释放 q。A 释放的是头结点，C 让头结点指向自己形成自环，D 释放头结点且 q 未定义。"
+    sourceType: REAL_EXAM
+    sourceYear: 2021
+    sourceQuestionNo: "01"
+    sourceName: "2021 年 408 统考真题·第 1 题"
+    sourceUrl: "https://kaoyan.eol.cn/shiti/zhuanyeke/202508/t20250828_2687027.shtml"
+    knowledgePointCodes: [KP_408_DS_001]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_002
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "在长度为 n 的顺序表中等概率地在第 i（1≤i≤n+1）个位置插入一个元素，平均需要移动的元素个数是（ ）。"
+    options:
+      A: "n/2"
+      B: "(n+1)/2"
+      C: "(n-1)/2"
+      D: "n"
+    answer: "A"
+    explanation: "在第 i 个位置插入需移动 n-i+1 个元素，共 n+1 个可插入位置，故平均移动次数 = [Σ(i=1..n+1)(n-i+1)]/(n+1) = [n(n+1)/2]/(n+1) = n/2。注意插入是 n/2、删除是 (n-1)/2。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_001]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_003
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "将 10 阶对称矩阵的下三角部分（含主对角线）按行优先存入一维数组 a 中，a[0] 存放 m[1][1]。若每个元素占 1 个单元，则 m[7][2] 存放在 a 中的下标是（ ）。"
+    options:
+      A: "20"
+      B: "21"
+      C: "22"
+      D: "23"
+    answer: "C"
+    explanation: "对称矩阵按上三角存储时 m[7][2] 对应 m[2][7]。其前有第 1 行 1 个、第 2 行 2 个……第 6 行 6 个，再加第 7 行前 1 个（即 m[2][7] 本身之前的 1 个），共 1+2+3+4+5+6+1 = 22 个元素，故下标为 22。"
+    sourceType: REAL_EXAM
+    sourceYear: 2020
+    sourceQuestionNo: "01"
+    sourceName: "2020 年 408 统考真题·第 1 题"
+    sourceUrl: "http://vedio.koolearn.com/upload/vedio/material/kaoyanzt/2020kyjsj_da.pdf"
+    knowledgePointCodes: [KP_408_DS_001]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_004
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "在长度为 n 的单链表中查找倒数第 k（1≤k≤n）个结点，最优做法的时间复杂度是（ ）。"
+    options:
+      A: "O(1)"
+      B: "O(k)"
+      C: "O(n)"
+      D: "O(nk)"
+    answer: "C"
+    explanation: "用快慢双指针：快指针先走 k 步，然后两指针同步前进，快指针到尾时慢指针即倒数第 k 个结点，只遍历一次链表，时间 O(n)、空间 O(1)。先求长度再走也是 O(n)，但需两趟。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_001]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_005
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "静态链表中每个结点的 next 域存放的是（ ）。"
+    options:
+      A: "下一个结点的内存地址"
+      B: "下一个结点在数组中的下标"
+      C: "下一个结点的关键字"
+      D: "本结点的下标"
+    answer: "B"
+    explanation: "静态链表用数组模拟链表，next 存的是后继结点的数组下标（游标），0 表示空指针。这是它与动态链表最本质的区别：没有真实指针，靠下标串联。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_001]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_006
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "在长度为 n 的顺序表中删除第 i（1≤i≤n）个元素，平均需要移动的元素个数是（ ）。"
+    options:
+      A: "n/2"
+      B: "(n+1)/2"
+      C: "(n-1)/2"
+      D: "n-1"
+    answer: "C"
+    explanation: "删除第 i 个元素需把其后 n-i 个元素前移，等概率下平均移动次数 = [Σ(i=1..n)(n-i)]/n = [n(n-1)/2]/n = (n-1)/2。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_001]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_007
+    subject: "408"
+    subjectArea: "数据结构"
+    type: CALCULATION
+    difficulty: HARD
+    stem: "给定两个长度均为 n 的升序序列 A 和 B，设计一个在时间与空间两方面都尽可能高效的算法，找出两个序列的中位数（即长度为 2n 的升序序列中第 n 小的元素）。要求：给出算法基本设计思想、时间复杂度与空间复杂度，并用 C 或伪代码描述。"
+    answer: "采用折半删除法：分别取 A、B 的中位数 a、b，每次比较后各舍弃一半元素（共 n 个），使问题规模减半，重复直到两个序列各剩 1 个元素，较小者即为中位数。时间复杂度 O(log n)，空间复杂度 O(1)。"
+    explanation: "设 A 的中位数为 a、B 的中位数为 b。若 a = b，则 a 即所求；若 a < b，则可舍弃 A 的前半部分与 B 的后半部分（两者各 ⌈n/2⌉ 个，合计正好 n 个），中位数不变；若 a > b 则对称处理。每轮规模减半，共 O(log n) 轮。"
+    sourceType: REAL_EXAM
+    sourceYear: 2011
+    sourceQuestionNo: "42"
+    sourceName: "2011 年 408 统考真题·第 42 题"
+    sourceUrl: "https://kaoyan.eol.cn/shiti/zhuanyeke/202508/t20250828_2687027.shtml"
+    knowledgePointCodes: [KP_408_DS_001]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_008
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SHORT_ANSWER
+    difficulty: MEDIUM
+    stem: "编写算法将带头结点的单链表就地逆置，要求空间复杂度为 O(1)，并说明核心步骤。"
+    answer: "用头插法重建链表：p 指向第一个数据结点，令头结点 next 置空；依次取 p 的每个结点，将其插入到头结点之后，直到 p 为空。"
+    explanation: "核心三步：①保存 p 的后继 q；②把 p 头插到头结点后（p->next = h->next; h->next = p）；③p = q 继续。整个过程只改了指针指向，没有申请新结点，故空间 O(1)、时间 O(n)。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_001]
+    verifiedBy: ["待人工复核"]
+
+  # ================= KP_408_DS_002 栈和队列（8：单选 6 + 综合 2） =================
+  - questionCode: Q_408_DS_009
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "元素 1、2、3、4 依次进栈，允许进栈与出栈交替进行，则下列出栈序列中不可能出现的是（ ）。"
+    options:
+      A: "1,2,3,4"
+      B: "2,3,4,1"
+      C: "4,3,1,2"
+      D: "3,2,1,4"
+    answer: "C"
+    explanation: "要 4 先出栈，必须先把 1、2、3、4 全部压栈，此时栈内自底向上为 1,2,3,4，出栈顺序只能是 4,3,2,1，无法在 4、3 之后先出 1 再出 2，故 C 不可能。其余三个序列均可通过合理的入出栈交替实现。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_002]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_010
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: HARD
+    stem: "元素 1、2、3、4 依次从双端队列的同一端（后端）进入，允许从前端或后端出队。下列出队序列中不可能得到的是（ ）。"
+    options:
+      A: "1,2,3,4"
+      B: "2,1,4,3"
+      C: "4,2,3,1"
+      D: "4,3,2,1"
+    answer: "C"
+    explanation: "输入受限（只能从后端入）的双端队列，4 要第一个出队，必须先入 1、2、3、4，此时队内为 1,2,3,4，只能从两端取：4 出队后剩下 1,2,3，接着要出 2，但 2 在中间，两端分别是 1 和 3，取不到 2，故 C 不可能。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_002]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_011
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "循环队列存放在数组 Q[0..MaxSize-1] 中，front 指向队头元素、rear 指向队尾元素的下一个位置，牺牲一个单元区分队空队满，则队满的条件是（ ）。"
+    options:
+      A: "front == rear"
+      B: "(rear + 1) % MaxSize == front"
+      C: "rear == MaxSize - 1"
+      D: "front == (rear + 1) % MaxSize"
+    answer: "B"
+    explanation: "队空是 front == rear；队满是 rear 再前进一格就追上 front，即 (rear+1)%MaxSize == front。牺牲一个单元后最多存 MaxSize-1 个元素。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_002]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_012
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "中缀表达式 a*(b+c)-d 对应的后缀表达式是（ ）。"
+    options:
+      A: "abc+*d-"
+      B: "abc*+d-"
+      C: "ab+c*d-"
+      D: "abc+d*-"
+    answer: "A"
+    explanation: "先算括号内 b+c 得 bc+，再与 a 相乘得 abc+*，最后减 d 得 abc+*d-。转换时注意运算符优先级与括号，乘法在括号之后、减法之前。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_002]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_013
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "图的广度优先遍历（BFS）必须借助的辅助数据结构是（ ）。"
+    options:
+      A: "栈"
+      B: "队列"
+      C: "散列表"
+      D: "堆"
+    answer: "B"
+    explanation: "BFS 按层次由近及远访问，先访问的结点其邻接点也要先入队先处理，符合先进先出，故用队列；DFS 用栈（或递归）。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_002]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_014
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "设有两个栈 S1、S2 共享一个数组空间，采用栈底分别设在数组两端、向中间增长的方式。判断共享栈已满的条件是（ ）。"
+    options:
+      A: "top1 == top2"
+      B: "top1 + 1 == top2"
+      C: "top1 == 0 且 top2 == MaxSize-1"
+      D: "top1 - 1 == top2"
+    answer: "B"
+    explanation: "S1 从低地址向高地址增长、S2 从高地址向低地址增长，两栈顶指针相邻（top1+1 == top2）时空间已用尽。共享栈的好处是两栈空间互补，减少上溢概率。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_002]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_015
+    subject: "408"
+    subjectArea: "数据结构"
+    type: CALCULATION
+    difficulty: MEDIUM
+    stem: "用两个栈 S1、S2 模拟一个队列，请说明入队与出队的实现思路，并分析连续 n 次入队和出队操作的总时间复杂度。"
+    answer: "入队：元素一律压入 S1。出队：若 S2 为空，则把 S1 中全部元素依次弹出并压入 S2，再从 S2 弹出一个；若 S2 非空，直接从 S2 弹出。总时间复杂度 O(n)，摊还每次 O(1)。"
+    explanation: '每个元素最多被压入 S1 一次、压入 S2 一次、弹出二次，总操作次数与元素个数成线性关系，故 n 次操作总计 O(n)，平均到每次为 O(1)。注意不能"S2 非空时仍倒栈"，否则会破坏先进先出顺序。'
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_002]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_016
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SHORT_ANSWER
+    difficulty: MEDIUM
+    stem: "简述利用栈判断表达式中圆括号、方括号、花括号是否配对的基本过程。"
+    answer: "从左到右扫描表达式：遇左括号则入栈；遇右括号则与栈顶比较，若类型匹配则弹出栈顶，不匹配或栈空则判定为不合法；扫描结束时栈空则合法，否则不合法。"
+    explanation: '关键在于"最后出现的左括号最先被匹配"，正是后进先出，因此必须用栈而不是队列。时间 O(n)、空间 O(n)。'
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_002]
+    verifiedBy: ["待人工复核"]
+
+  # ================= KP_408_DS_003 树与二叉树（10：单选 8 + 综合 2） =================
+  - questionCode: Q_408_DS_017
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "一棵完全二叉树采用顺序存储，只存结点数据、用下标表示父子关系，已知树中有 5 层，则该数组至少需要的存储单元数是（ ）。"
+    options:
+      A: "15"
+      B: "16"
+      C: "31"
+      D: "32"
+    answer: "C"
+    explanation: "只用下标表示父子关系时，必须按满二叉树的下标编号存放，5 层满二叉树共 1+2+4+8+16 = 31 个结点，故至少需要 31 个单元。"
+    sourceType: REAL_EXAM
+    sourceYear: 2020
+    sourceQuestionNo: "03"
+    sourceName: "2020 年 408 统考真题·第 3 题"
+    sourceUrl: "http://vedio.koolearn.com/upload/vedio/material/kaoyanzt/2020kyjsj_da.pdf"
+    knowledgePointCodes: [KP_408_DS_003]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_018
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: HARD
+    stem: "已知一棵二叉树的先序遍历序列为 a,b,d,c,e,f，中序遍历序列为 d,b,a,e,c,f，则其后序遍历序列是（ ）。"
+    options:
+      A: "d,b,e,f,c,a"
+      B: "d,b,f,e,c,a"
+      C: "b,d,e,f,c,a"
+      D: "d,b,e,c,f,a"
+    answer: "A"
+    explanation: '先序首元素 a 为根；中序中 a 之前是 d,b（左子树），之后是 e,c,f（右子树）。左子树先序 b,d、中序 d,b：b 为根、d 为左孩子。右子树先序 c,e,f、中序 e,c,f：c 为根、e 为左孩子、f 为右孩子。按"左—右—根"输出：d,b,e,f,c,a。'
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_003]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_019
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "已知某哈夫曼树有 5 个叶结点，其权值分别为 10、12、16、21、30，则该树的带权路径长度（WPL）是（ ）。"
+    options:
+      A: "169"
+      B: "200"
+      C: "208"
+      D: "289"
+    answer: "B"
+    explanation: "按哈夫曼算法：10+12=22；16+21=37；22+30=52；37+52=89。WPL 等于所有合并值之和 = 22+37+52+89 = 200。"
+    sourceType: REAL_EXAM
+    sourceYear: 2021
+    sourceQuestionNo: "05"
+    sourceName: "2021 年 408 统考真题·第 5 题"
+    sourceUrl: "https://kaoyan.eol.cn/shiti/zhuanyeke/202508/t20250828_2687027.shtml"
+    knowledgePointCodes: [KP_408_DS_003]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_020
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "一棵有 1000 个结点的完全二叉树，其叶结点的个数是（ ）。"
+    options:
+      A: "499"
+      B: "500"
+      C: "501"
+      D: "无法确定"
+    answer: "B"
+    explanation: "完全二叉树中 n0 = n2 + 1，且结点总数为偶数时 n1 = 1，故 n0 = (1000 + 1 - 1)/2 = 500。也可用叶子数 = ⌈n/2⌉ = 500。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_003]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_021
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "对二叉排序树进行（ ）遍历，可得到一个递增有序序列。"
+    options:
+      A: "先序"
+      B: "中序"
+      C: "后序"
+      D: "层序"
+    answer: "B"
+    explanation: '二叉排序树的性质是左子树所有结点小于根、右子树所有结点大于根，中序遍历按"左—根—右"访问，恰好得到递增序列。这是判断一棵二叉树是否为二叉排序树的常用方法。'
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_003]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_022
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "含有 n 个结点的二叉树采用二叉链表存储，其中空指针域的个数是（ ）。"
+    options:
+      A: "n-1"
+      B: "n"
+      C: "n+1"
+      D: "2n"
+    answer: "C"
+    explanation: "每个结点有 2 个指针域，共 2n 个；除根结点外每个结点被一个指针指向，即非空指针数为 n-1，故空指针域 = 2n-(n-1) = n+1。线索二叉树正是利用这 n+1 个空域存放前驱后继线索。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_003]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_023
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "将一棵树转换为二叉树后，该树的后根遍历序列对应转换后二叉树的（ ）。"
+    options:
+      A: "先序遍历序列"
+      B: "中序遍历序列"
+      C: "后序遍历序列"
+      D: "层序遍历序列"
+    answer: "B"
+    explanation: '树转二叉树采用"左孩子右兄弟"表示法。树的后根遍历（先访问所有孩子再访问根）等价于二叉树的中序遍历；树的先根遍历等价于二叉树的先序遍历。'
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_003]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_024
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "一棵高度为 h 的满二叉树（h≥1）的结点总数是（ ）。"
+    options:
+      A: "2^h"
+      B: "2^h - 1"
+      C: "2^(h-1)"
+      D: "2h - 1"
+    answer: "B"
+    explanation: "满二叉树每层结点数依次为 1,2,4,…,2^(h-1)，等比数列求和得 2^h - 1。叶结点数为 2^(h-1)。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_003]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_025
+    subject: "408"
+    subjectArea: "数据结构"
+    type: CALCULATION
+    difficulty: HARD
+    stem: "设计算法求二叉树中所有叶结点权值与其到根路径长度乘积之和（即二叉树的带权路径长度 WPL），要求给出设计思想与时间复杂度。"
+    answer: "采用先序遍历，递归时携带当前深度 depth：若结点为叶子，则累加 weight×depth；否则对左右子树递归，depth 加 1。时间复杂度 O(n)，空间复杂度 O(h)（递归栈深度）。"
+    explanation: '核心是"深度随递归参数传递"，不需要额外的父指针或回溯。叶子判定为左右孩子均为空。若用层次遍历也可（队列中同时存深度），同样 O(n)。'
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_003]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_026
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SHORT_ANSWER
+    difficulty: MEDIUM
+    stem: "简述判断一棵二叉树是否为完全二叉树的方法。"
+    answer: "采用层次遍历：把所有结点（含空结点）依次入队。遇到第一个空结点后，若其后仍有非空结点，则不是完全二叉树；若其后全为空，则是完全二叉树。"
+    explanation: '完全二叉树的定义要求前 n 个位置与满二叉树一一对应，层次序列中"空结点之后不能再出现实结点"正好刻画这一点。时间 O(n)。'
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_003]
+    verifiedBy: ["待人工复核"]
+
+  # ================= KP_408_DS_004 图（9：单选 7 + 综合 2） =================
+  - questionCode: Q_408_DS_027
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "使用邻接表存储一个含 n 个顶点、e 条边的无向图，需要建立的边结点总数是（ ）。"
+    options:
+      A: "e"
+      B: "2e"
+      C: "n+e"
+      D: "n+2e"
+    answer: "B"
+    explanation: "无向图中每条边 (u,v) 既出现在 u 的邻接表中，也出现在 v 的邻接表中，故边结点数为 2e。有向图（邻接表只存出边）为 e。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_004]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_028
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "对于含 n 个顶点、e 条边的稀疏图，希望以 O(n+e) 的空间完成存储，且便于求顶点的入度和出度，最合适的存储结构是（ ）。"
+    options:
+      A: "十字链表"
+      B: "邻接矩阵"
+      C: "二叉链表"
+      D: "三元组表"
+    answer: "A"
+    explanation: "邻接矩阵空间 O(n²)，稀疏图浪费；二叉链表是树的存储结构，不能存图；三元组表用于稀疏矩阵。十字链表空间 O(n+e)，且同时保留出边表与入边表，可快速求入度和出度，适合有向图。"
+    sourceType: REAL_EXAM
+    sourceYear: 2017
+    sourceQuestionNo: "02"
+    sourceName: "2017 年 408 统考真题·第 2 题"
+    sourceUrl: "https://noobdream.com/Practice/exam_solution/41101/"
+    knowledgePointCodes: [KP_408_DS_004]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_029
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "含 n 个顶点的无向完全图的边数是（ ）。"
+    options:
+      A: "n(n-1)/2"
+      B: "n(n-1)"
+      C: "n²"
+      D: "n(n+1)/2"
+    answer: "A"
+    explanation: "任意两顶点之间有一条边，共 C(n,2) = n(n-1)/2 条。有向完全图为 n(n-1) 条（两个方向各一条）。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_004]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_030
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "使用 Dijkstra 算法求单源最短路径，其前提条件是（ ）。"
+    options:
+      A: "图中不能有环"
+      B: "图中所有边的权值非负"
+      C: "图必须是连通图"
+      D: "图必须是有向无环图"
+    answer: "B"
+    explanation: "Dijkstra 基于贪心，每次选当前距离最小的顶点并认为其最短路径已确定，若存在负权边，后续可能出现更短路径，贪心前提被破坏。带负权边应使用 Bellman-Ford。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_004]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_031
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "对有向图进行拓扑排序，若排序结果中所有顶点都能输出，则说明该图（ ）。"
+    options:
+      A: "是强连通图"
+      B: "存在回路"
+      C: "是有向无环图"
+      D: "是完全图"
+    answer: "C"
+    explanation: "拓扑排序每次输出入度为 0 的顶点，若存在回路，环上顶点入度永远不为 0，无法全部输出。能全部输出等价于图中无环，即 DAG。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_004]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_032
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "关于 Prim 算法与 Kruskal 算法，下列说法正确的是（ ）。"
+    options:
+      A: "Prim 适合稀疏图，Kruskal 适合稠密图"
+      B: "两者都是贪心算法，Prim 按顶点扩展、Kruskal 按边选权"
+      C: "Kruskal 算法一定能得到唯一的最小生成树"
+      D: "Prim 算法要求图中不能有环"
+    answer: "B"
+    explanation: "Prim 从某顶点出发不断加入连接已选集合的最小边，复杂度 O(n²)，适合稠密图；Kruskal 全局按权值升序选边并用并查集判环，复杂度 O(e log e)，适合稀疏图。最小生成树在边权互不相同时唯一。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_004]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_033
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "在 AOE 网中，关键路径是（ ）。"
+    options:
+      A: "从源点到汇点边数最多的路径"
+      B: "从源点到汇点权值之和最大的路径"
+      C: "所有边权值之和最小的路径"
+      D: "经过顶点最多的路径"
+    answer: "B"
+    explanation: "AOE 网中边表示活动、权表示持续时间，完成整个工程的最短时间等于最长路径长度，这条最长路径即关键路径，其上活动的时间余量（松弛时间）为 0。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_004]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_034
+    subject: "408"
+    subjectArea: "数据结构"
+    type: CALCULATION
+    difficulty: HARD
+    stem: "已知有向图 G 的邻接矩阵，请说明如何用邻接矩阵实现图的深度优先遍历（DFS），并分析时间复杂度；若改用邻接表，复杂度又是多少？"
+    answer: "DFS：从起始顶点 v 出发，访问 v 并标记 visited[v]=true，然后按顶点编号从小到大扫描矩阵第 v 行，对所有满足 A[v][j]=1 且未访问的 j 递归 DFS(j)。邻接矩阵时间 O(n²)，邻接表时间 O(n+e)。"
+    explanation: "邻接矩阵每访问一个顶点都要扫描一整行 n 个元素，共 n 个顶点，故 O(n²)，与边数无关；邻接表只需遍历每个顶点的边表，所有边表长度之和为 2e（无向）或 e（有向），加上 n 个顶点，故 O(n+e)。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_004]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_035
+    subject: "408"
+    subjectArea: "数据结构"
+    type: CALCULATION
+    difficulty: HARD
+    stem: "简述求 AOE 网关键路径的步骤，并说明为什么关键路径上的活动时间余量为 0。"
+    answer: "①从源点出发按拓扑序求各顶点最早发生时间 ve；②从汇点逆拓扑序求各顶点最迟发生时间 vl；③对每条边 a=<u,v>，求活动最早开始 e(a)=ve(u)、最迟开始 l(a)=vl(v)-w(u,v)；④l(a)-e(a)=0 的活动即关键活动，由关键活动构成的从源点到汇点的路径就是关键路径。"
+    explanation: "关键路径长度等于工程最短工期，任何关键活动延迟都会直接推迟整个工程，因此其机动时间为 0。注意关键路径可能不唯一，缩短非关键活动不能缩短工期。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_004]
+    verifiedBy: ["待人工复核"]
+
+  # ================= KP_408_DS_005 查找（7：单选 6 + 综合 1） =================
+  - questionCode: Q_408_DS_036
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "对有序顺序表进行折半查找，其判定树一定是（ ）。"
+    options:
+      A: "完全二叉树"
+      B: "平衡二叉树"
+      C: "满二叉树"
+      D: "二叉排序树但不平衡"
+    answer: "B"
+    explanation: "折半查找每次取中间元素为根，左右子表元素个数相差不超过 1，因此判定树左右子树高度差不超过 1，是平衡二叉树；同时它中序有序，也是二叉排序树。但它不一定满，也不一定完全。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_005]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_037
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "下列关于 m 阶 B 树的说法，正确的是（ ）。"
+    options:
+      A: "根结点至少含 ⌈m/2⌉-1 个关键字"
+      B: "除根外的非叶结点至少含 ⌈m/2⌉-1 个关键字"
+      C: "所有结点最多含 m 个关键字"
+      D: "叶结点之间不能相互链接"
+    answer: "B"
+    explanation: "m 阶 B 树：每个结点最多 m-1 个关键字、m 棵子树；除根外的非叶结点至少 ⌈m/2⌉-1 个关键字；根结点若不为叶至少 1 个关键字。B+ 树的叶结点才用指针串成链表。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_005]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_038
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "散列表的装填因子 α 定义为（ ），它直接影响（ ）。"
+    options:
+      A: "已存元素数 / 表长；查找效率"
+      B: "表长 / 已存元素数；插入效率"
+      C: "冲突次数 / 表长；删除效率"
+      D: "关键字总数 / 冲突次数；空间利用率"
+    answer: "A"
+    explanation: "α = n/m（n 为已存记录数，m 为表长）。α 越大冲突越多、平均查找长度越长；α 越小空间浪费越多。开放定址法要求 α<1，链地址法 α 可大于 1。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_005]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_039
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "对长度为 n 的顺序表进行顺序查找，若各元素查找概率相等，则查找成功的平均查找长度 ASL 为（ ）。"
+    options:
+      A: "n/2"
+      B: "(n+1)/2"
+      C: "n"
+      D: "log₂n"
+    answer: "B"
+    explanation: "查第 i 个元素需比较 i 次，等概率下 ASL = (1+2+…+n)/n = (n+1)/2。顺序查找对表是否有序没有要求。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_005]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_040
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "分块查找（索引顺序查找）要求数据满足的条件是（ ）。"
+    options:
+      A: "块内有序、块间无序"
+      B: "块间有序、块内可无序"
+      C: "整体必须完全有序"
+      D: "无需任何有序性"
+    answer: "B"
+    explanation: '分块查找把表分成若干块，要求"块间有序"（后一块所有关键字大于前一块的最大关键字），块内可以无序，块内用顺序查找。索引表存放各块最大关键字与起始地址。'
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_005]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_041
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "采用除留余数法构造散列函数时，模数 p 通常取（ ）。"
+    options:
+      A: "小于等于表长的最大质数"
+      B: "表长本身"
+      C: "2 的整数次幂"
+      D: "任意偶数"
+    answer: "A"
+    explanation: "取质数可使关键字对 p 取余后分布更均匀，减少冲突；若 p 取 2 的幂，则只用到关键字的低位，冲突概率显著增大。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_005]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_042
+    subject: "408"
+    subjectArea: "数据结构"
+    type: CALCULATION
+    difficulty: HARD
+    stem: "关键字序列 {19, 14, 23, 1, 68, 20, 84, 27, 55, 11}，散列表长为 11，散列函数 H(key)=key mod 11，采用线性探测法处理冲突，请构造散列表并求查找成功时的平均查找长度。"
+    answer: "ASL = 1.9"
+    explanation: "逐个插入：19%11=8；14%11=3；23%11=1；1%11=1 冲突→2（比较 2 次）；68%11=2 冲突→3、4（比较 3 次）；20%11=9；84%11=7；27%11=5；55%11=0；11%11=0 冲突，连续探测 1、2、3、4、5、6，比较 7 次后落位 6。查找成功比较次数依次为 1,1,1,2,3,1,1,1,1,7，ASL = 19/10 = 1.9。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_005]
+    verifiedBy: ["待人工复核"]
+
+  # ================= KP_408_DS_006 排序（8：单选 7 + 综合 1） =================
+  - questionCode: Q_408_DS_043
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "下列排序算法中，元素的移动次数与关键字的初始排列次序无关的是（ ）。"
+    options:
+      A: "直接插入排序"
+      B: "快速排序"
+      C: "简单选择排序"
+      D: "基数排序"
+    answer: "D"
+    explanation: "基数排序按位分配与收集，每趟固定做 n 次分配和 n 次收集，移动次数只与元素个数和位数有关，与初始次序无关。插入、快排、选择、冒泡、堆排序的移动或交换次数都与初始序列相关。"
+    sourceType: REAL_EXAM
+    sourceYear: 2015
+    sourceQuestionNo: "09"
+    sourceName: "2015 年 408 统考真题·第 9 题"
+    sourceUrl: "http://datastructure.ouxinyu.cn/PastPapers/Answer2015.pdf"
+    knowledgePointCodes: [KP_408_DS_006]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_044
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "希尔排序的每一趟采用的排序方法是（ ）。"
+    options:
+      A: "直接插入排序"
+      B: "冒泡排序"
+      C: "简单选择排序"
+      D: "归并排序"
+    answer: "A"
+    explanation: "希尔排序按增量把序列分成若干子序列，对每个子序列做直接插入排序，然后缩小增量重复，最后增量取 1 时整体做一次直接插入排序。它是不稳定的排序。"
+    sourceType: REAL_EXAM
+    sourceYear: 2015
+    sourceQuestionNo: "11"
+    sourceName: "2015 年 408 统考真题·第 11 题"
+    sourceUrl: "http://datastructure.ouxinyu.cn/PastPapers/Answer2015.pdf"
+    knowledgePointCodes: [KP_408_DS_006]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_045
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "对 n 个元素进行快速排序，最坏情况下的时间复杂度是（ ）。"
+    options:
+      A: "O(n)"
+      B: "O(n log n)"
+      C: "O(n²)"
+      D: "O(n³)"
+    answer: "C"
+    explanation: "当每次划分枢轴都取到最大或最小元素（如序列已有序且取首元素为枢轴）时，划分极不均衡，递归深度 n，比较次数约 n²/2，退化为 O(n²)。平均情况为 O(n log n)。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_006]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_046
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "下列排序算法中，属于稳定排序的是（ ）。"
+    options:
+      A: "快速排序"
+      B: "堆排序"
+      C: "归并排序"
+      D: "简单选择排序"
+    answer: "C"
+    explanation: "稳定排序：插入、冒泡、归并、基数。不稳定排序：希尔、快速、简单选择、堆。归并排序合并时若相等取左半部分元素，可保持相对次序不变。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_006]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_047
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "对 n 个元素建堆（自底向上筛选）的时间复杂度是（ ）。"
+    options:
+      A: "O(n)"
+      B: "O(n log n)"
+      C: "O(n²)"
+      D: "O(log n)"
+    answer: "A"
+    explanation: "建堆从最后一个非叶结点开始向前逐个向下调整，越靠近底层的结点越多但调整高度越小，总代价 Σ(n/2^(h+1))·h 收敛于 O(n)。而逐个插入建堆才是 O(n log n)。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_006]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_048
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: MEDIUM
+    stem: "对已基本有序的序列进行排序，为达到最好效果应优先选择（ ）。"
+    options:
+      A: "快速排序"
+      B: "直接插入排序"
+      C: "简单选择排序"
+      D: "堆排序"
+    answer: "B"
+    explanation: '直接插入排序在序列基本有序时比较与移动次数都接近 n，时间复杂度接近 O(n)；而快排在有序序列上反而退化为 O(n²)。这是"最好/最坏情况"的经典对比。'
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_006]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_049
+    subject: "408"
+    subjectArea: "数据结构"
+    type: SINGLE_CHOICE
+    difficulty: EASY
+    stem: "归并排序（二路归并）的空间复杂度是（ ）。"
+    options:
+      A: "O(1)"
+      B: "O(log n)"
+      C: "O(n)"
+      D: "O(n log n)"
+    answer: "C"
+    explanation: "归并过程需要与原数组等长的辅助数组存放合并结果，故空间 O(n)。时间 O(n log n)，且稳定。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_006]
+    verifiedBy: ["待人工复核"]
+
+  - questionCode: Q_408_DS_050
+    subject: "408"
+    subjectArea: "数据结构"
+    type: CALCULATION
+    difficulty: HARD
+    stem: "对关键字序列 {49, 38, 65, 97, 76, 13, 27, 49} 进行快速排序（取第一个元素为枢轴），写出第一趟划分后的结果，并说明该趟中关键字 49 的最终位置。"
+    answer: "第一趟划分结果为 {27, 38, 13, 49, 76, 97, 65, 49}，枢轴 49 最终落在下标 3（第 4 个位置）。"
+    explanation: "以首元素 49 为枢轴，设 i=0、j=7 双向扫描：j 从右往左找小于 49 的 27，填入 i 处；i 从左往右找大于 49 的 65，填入 j 处；继续 j 找到 13 填入 i，i 找到 97 填入 j；此时 i=j 停止，把枢轴放入该位置（下标 3）。左段 27,38,13 均小于 49，右段 76,97,65,49 均不小于 49。注意末尾那个等于枢轴的 49 落在右侧，体现了快排的不稳定性。"
+    sourceType: TEAM_ORIGINAL
+    sourceName: "团队原创练习（AI 辅助起草，待人工复核）"
+    knowledgePointCodes: [KP_408_DS_006]
+    verifiedBy: ["待人工复核"]
