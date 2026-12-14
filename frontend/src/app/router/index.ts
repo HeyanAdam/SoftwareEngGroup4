@@ -123,6 +123,12 @@ const routes: RouteRecordRaw[] = [
         redirect: '/chat',
       },
       {
+        path: 'persona',
+        name: 'Persona',
+        component: () => import('../../features/persona/PersonaPage.vue'),
+        meta: { permission: 'persona:view' },
+      },
+      {
         path: 'study-plans',
         name: 'StudyPlan',
         component: () => import('../../features/studyplan/StudyPlanPage.vue'),
