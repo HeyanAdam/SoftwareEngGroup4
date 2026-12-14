@@ -17,6 +17,8 @@ import com.group4.kaoyan.platform.messaging.entity.AsyncTask;
 import com.group4.kaoyan.modules.learning.dto.ChatAnswerCompletedEvent;
 import com.group4.kaoyan.modules.learning.dto.ChatQuestionAskedEvent;
 import com.group4.kaoyan.modules.persona.service.PersonaInstructionService;
+import com.group4.kaoyan.modules.questionbank.dto.QuestionBankMatch;
+import com.group4.kaoyan.modules.questionbank.service.QuestionBankMatchService;
 import com.group4.kaoyan.platform.ai.llm.LlmClient;
 import com.group4.kaoyan.platform.ai.llm.LlmStreamException;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +33,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 //流式生成
@@ -55,6 +58,7 @@ public class ChatStreamService {
     private final ChatAttachmentService chatAttachmentService;
     private final ImageQuestionTaskService imageQuestionTaskService;
     private final QuestionTutorPromptLoader questionTutorPromptLoader;
+    private final QuestionBankMatchService questionBankMatchService;
     private final LlmClient llmClient;
     private final AiProperties props;
     private final ObjectMapper objectMapper;
@@ -91,6 +95,10 @@ public class ChatStreamService {
         private ChatMessage userMessage;
         private List<RetrievalService.Retrieved> hits = List.of();
         private List<Map<String, Object>> references = List.of();
+        /** 题库命中时带出的知识点，用于学习画像；走大模型时为空。 */
+        private List<Long> bankKpIds = List.of();
+        /** 回答来源的模型名：题库直出时为 question-bank，其余为配置的模型名。 */
+        private String answerModel;
         private final StringBuilder answer = new StringBuilder();
 
         private Session(AiRequestContext ctx, String question, FluxSink<ChatStreamEvent> sink,
@@ -160,11 +168,23 @@ public class ChatStreamService {
                 lifecycle.onStarted(conversation, userMessage, ctx.streamId());
                 publishQuestionAskedEvent(conversation, userMessage);
 
+                // 第一跳：先查题库。命中就用人工核验过的题干/答案/解析，
+                // 不检索、不调模型；未命中才走后面的 RAG + 大模型。
+                Optional<QuestionBankMatch> bankMatch = lookupQuestionBank(effectiveQuestion);
+
                 emit(ChatStreamEvent.TYPE_META, ChatStreamEvent.payload(
                         "conversationId", conversation.getId(),
                         "userMessageId", userMessage == null ? null : userMessage.getId(),
                         "imageTaskId", ctx.imageTaskId(),
-                        "model", props.getLlm().getModel()));
+                        "model", bankMatch.isPresent()
+                                ? QuestionBankMatchService.MODEL : props.getLlm().getModel(),
+                        "answerSource", bankMatch.isPresent() ? "QUESTION_BANK" : "AI",
+                        "questionCode", bankMatch.map(QuestionBankMatch::questionCode).orElse(null)));
+
+                if (bankMatch.isPresent()) {
+                    answerFromQuestionBank(bankMatch.get());
+                    return;
+                }
 
                 // 普通用户不认 kbId；管理员可指定库。视角来自 context，不再读 StpUtil。
                 hits = retrievalPort.retrieve(kbId, effectiveQuestion, ctx.isAdmin());
@@ -188,6 +208,92 @@ public class ChatStreamService {
             } catch (Exception e) {
                 fail(e, 0);
             }
+        }
+
+        /**
+         * 题库匹配失败不能拖垮答疑：查库异常、快照加载失败都按「未命中」处理，
+         * 后续照常检索 + 调模型。
+         */
+        private Optional<QuestionBankMatch> lookupQuestionBank(String question) {
+            try {
+                return questionBankMatchService.match(question);
+            } catch (Exception e) {
+                log.warn("题库匹配异常，回落大模型：{}", e.getMessage());
+                return Optional.empty();
+            }
+        }
+
+        /**
+         * 命中题库：把人工核验的答案直接作为最终回答下发。
+         *
+         * <p>事件顺序与走模型时一致（meta → references → delta → done），
+         * 前端不需要区分两条链路；meta 里的 {@code answerSource} 与 done 里的
+         * {@code finishReason=question_bank} 用于打「题库直出」标记。</p>
+         */
+        private void answerFromQuestionBank(QuestionBankMatch match) {
+            bankKpIds = match.knowledgePointIds() == null ? List.of() : match.knowledgePointIds();
+            answerModel = QuestionBankMatchService.MODEL;
+            references = List.of(bankReference(match));
+            emit(ChatStreamEvent.TYPE_REFERENCES, ChatStreamEvent.payload("items", references));
+
+            String content = composeBankAnswer(match);
+            answer.append(content);
+            emit(ChatStreamEvent.TYPE_DELTA, ChatStreamEvent.payload("content", content));
+
+            if (!finished.compareAndSet(false, true)) {
+                return;
+            }
+            closeCancellationRegistration();
+            ChatMessage saved = persistAssistantIfPossible(null, "COMPLETED", null);
+            publishCompletedEvent(saved);
+
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("messageId", saved == null ? null : saved.getId());
+            data.put("model", QuestionBankMatchService.MODEL);
+            data.put("promptTokens", 0);
+            data.put("completionTokens", 0);
+            data.put("finishReason", "question_bank");
+            data.put("answerSource", "QUESTION_BANK");
+            data.put("questionCode", match.questionCode());
+            emit(ChatStreamEvent.TYPE_DONE, data);
+            sink.complete();
+        }
+
+        /** 题库命中也要给前端一条「引用」，样式与资料引用一致，只是 type 标成 QUESTION_BANK。 */
+        private Map<String, Object> bankReference(QuestionBankMatch match) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("index", 1);
+            item.put("type", "QUESTION_BANK");
+            item.put("questionCode", match.questionCode());
+            item.put("fileName", match.sourceName() == null || match.sourceName().isBlank()
+                    ? "题库" : match.sourceName());
+            item.put("score", Math.round(match.score() * 100) / 100.0);
+            item.put("summary", "题库命中：" + match.questionCode());
+            return item;
+        }
+
+        /** 把题库里的结构化字段拼成学生可读的 Markdown 回答。 */
+        private String composeBankAnswer(QuestionBankMatch match) {
+            StringBuilder sb = new StringBuilder();
+            if (match.options() != null && !match.options().isEmpty()) {
+                sb.append("**选项**\n\n");
+                match.options().forEach((key, text) ->
+                        sb.append(key).append(". ").append(text).append('\n'));
+                sb.append('\n');
+            }
+            sb.append("**答案：**").append(match.answer()).append("\n\n");
+            sb.append("**解析**\n\n").append(match.explanation()).append("\n\n");
+            sb.append("**来源：**").append(match.sourceName() == null || match.sourceName().isBlank()
+                    ? "题库（人工复核）" : match.sourceName()).append('\n');
+            sb.append("题库直出，题目与解析均经人工复核。\n\n");
+            sb.append("> 需要更细的讲解可以继续追问，助教会接着展开。");
+            return sb.toString();
+        }
+
+        /** 落库时记录真实来源：题库直出记 question-bank，模型生成记配置的模型名。 */
+        private String effectiveModel() {
+            return answerModel == null || answerModel.isBlank()
+                    ? props.getLlm().getModel() : answerModel;
         }
 
         private void onDelta(String delta) {
@@ -282,13 +388,13 @@ public class ChatStreamService {
             try {
                 String referencesJson = toJson(references);
                 ChatMessage fromLifecycle = lifecycle.persistAssistant(conversation, ctx.userId(),
-                        answer.toString(), referencesJson, props.getLlm().getModel(),
+                        answer.toString(), referencesJson, effectiveModel(),
                         ctx.streamId(), status, errorMessage, sequence.get());
                 if (fromLifecycle != null) {
                     return fromLifecycle;
                 }
                 return chatService.saveAssistantMessage(conversation, ctx.userId(),
-                        answer.toString(), referencesJson, props.getLlm().getModel());
+                        answer.toString(), referencesJson, effectiveModel());
             } catch (Exception saveError) {
                 log.warn("保存回答失败（不影响流关闭）：{}", saveError.getMessage());
                 return null;
@@ -309,14 +415,16 @@ public class ChatStreamService {
                         .filter(id -> id > 0)
                         .distinct()
                         .toList();
-                List<Long> kpIds = hits.stream()
+                List<Long> kpIds = new ArrayList<>(hits.stream()
                         .map(RetrievalService.Retrieved::knowledgePointId)
                         .filter(id -> id > 0)
-                        .distinct()
-                        .toList();
+                        .toList());
+                // 题库命中时没有检索片段，知识点来自题目的关联关系
+                bankKpIds.stream().filter(id -> id != null && id > 0).forEach(kpIds::add);
+                List<Long> distinctKpIds = kpIds.stream().distinct().toList();
                 eventPublisher.publishEvent(new ChatAnswerCompletedEvent(
                         ctx.userId(), conversation.getId(), userMessage.getId(), saved.getId(),
-                        userMessage.getContent(), saved.getContent(), docIds, kpIds));
+                        userMessage.getContent(), saved.getContent(), docIds, distinctKpIds));
             } catch (Exception e) {
                 log.warn("发布答疑完成事件失败，忽略 assistantMessageId={} err={}",
                         saved.getId(), e.getMessage());

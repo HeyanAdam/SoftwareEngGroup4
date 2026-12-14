@@ -45,7 +45,8 @@ class QuestionAdminServiceTest {
         questionKpMapper = mock(QuestionKnowledgePointMapper.class);
         knowledgePointMapper = mock(KnowledgePointMapper.class);
         service = new QuestionAdminService(questionMapper, questionKpMapper,
-                knowledgePointMapper, new ObjectMapper(), mock(SearchIndexSyncProducer.class));
+                knowledgePointMapper, new ObjectMapper(), mock(SearchIndexSyncProducer.class),
+                mock(com.group4.kaoyan.modules.questionbank.service.QuestionBankMatchService.class));
     }
 
     private Question question(Long id, String review, String publish) {

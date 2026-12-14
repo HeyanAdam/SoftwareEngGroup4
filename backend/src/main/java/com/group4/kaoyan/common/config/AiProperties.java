@@ -19,6 +19,7 @@ public class AiProperties {
     private Storage storage = new Storage();
     private Rag rag = new Rag();
     private Ai ai = new Ai();
+    private QuestionBank questionBank = new QuestionBank();
 
     /**
      * AI 能力开关：决定注入哪个适配器，切换模型只改配置、不改源码。
@@ -107,5 +108,21 @@ public class AiProperties {
         private int chunkSize = 400;
         private int chunkOverlap = 80;
         private int historyRounds = 6;
+    }
+
+    /**
+     * 题库精确匹配（拍照搜题第一跳）：先查题库，命中就用人工核验的答案与解析，
+     * 未命中再调大模型。阈值过低会误命中相似题型，过高则命不中 OCR 噪声较大的题干。
+     */
+    @Data
+    public static class QuestionBank {
+        /** 关闭后所有问题都直接走大模型，便于对比效果 */
+        private boolean enabled = true;
+        /** 命中阈值（0–1）：3-gram Dice 相似度，默认 0.86 */
+        private double matchThreshold = 0.86;
+        /** 每次最多加载多少道已发布题目参与匹配 */
+        private int maxCandidates = 5000;
+        /** 候选快照缓存秒数；0 表示每次都重新查库 */
+        private long cacheSeconds = 60;
     }
 }
