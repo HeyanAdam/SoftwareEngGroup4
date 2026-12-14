@@ -321,21 +321,21 @@ export class PersonaLive2DRuntime {
     const seconds = (this.elapsedMs / 1000) * visual.speed
     const breathWave = Math.sin(seconds * Math.PI * 2 * visual.breathHz)
     const swayWave = Math.sin(seconds * Math.PI * 2 * visual.breathHz * 0.5)
-    const nod = visual.headAngleY + breathWave * visual.nodAmplitude + plan.angleY * 0.12
+    const nod = visual.headAngleY + breathWave * visual.nodAmplitude + plan.angleY * 8
     const sway = visual.headAngleZ + swayWave * visual.swayAmplitude
     const bodySway = visual.bodyAngleZ + swayWave * visual.swayAmplitude * 0.7
     const focusBrow = this.state === 'thinking' ? -0.08 : 0
 
     // thinking：目光与头部上移；参数用 weight 0.6 混入，避免完全盖掉动作
-    coreModel.setParameterValueById(LIVE2D_PARAMS.eyeBallY, plan.eyeBallY, 0.6)
-    coreModel.setParameterValueById(LIVE2D_PARAMS.angleY, nod, 0.48)
-    coreModel.setParameterValueById(LIVE2D_PARAMS.angleZ, sway, 0.48)
-    coreModel.setParameterValueById(LIVE2D_PARAMS.bodyAngleZ, bodySway, 0.42)
-    coreModel.setParameterValueById(LIVE2D_PARAMS.browLeftY, visual.browY + focusBrow, 0.62)
-    coreModel.setParameterValueById(LIVE2D_PARAMS.browRightY, visual.browY + focusBrow, 0.62)
-    coreModel.setParameterValueById(LIVE2D_PARAMS.eyeLeftSmile, visual.eyeSmile, 0.58)
-    coreModel.setParameterValueById(LIVE2D_PARAMS.eyeRightSmile, visual.eyeSmile, 0.58)
-    coreModel.setParameterValueById(LIVE2D_PARAMS.mouthForm, visual.mouthForm, 0.48)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.eyeBallY, plan.eyeBallY, 0.72)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.angleY, nod, 0.68)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.angleZ, sway, 0.68)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.bodyAngleZ, bodySway, 0.64)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.browLeftY, visual.browY + focusBrow, 0.82)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.browRightY, visual.browY + focusBrow, 0.82)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.eyeLeftSmile, visual.eyeSmile, 0.82)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.eyeRightSmile, visual.eyeSmile, 0.82)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.mouthForm, visual.mouthForm, 0.76)
     this.mouth?.tick(deltaMs)
   }
 

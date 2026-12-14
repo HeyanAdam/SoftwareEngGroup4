@@ -16,7 +16,9 @@ describe('数字人三种真实模式参数', () => {
     expect(strict.browY).toBeLessThan(scholar.browY)
     expect(scholar.browY).toBeLessThan(gentle.browY)
     expect(gentle.eyeSmile).toBeGreaterThan(scholar.eyeSmile)
-    expect(gentle.headAngleZ).toBeGreaterThan(0)
+    expect(gentle.headAngleZ).toBeGreaterThan(3)
+    expect(gentle.bodyAngleZ).toBeGreaterThan(1)
+    expect(strict.headAngleY).toBeGreaterThan(scholar.headAngleY)
     expect(gentle.swayAmplitude).toBeGreaterThan(strict.swayAmplitude)
   })
 

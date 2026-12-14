@@ -1,7 +1,7 @@
 <template>
   <section class="mode">
     <h3 class="mode__title">伴学风格</h3>
-    <p class="mode__tip">切换后下一次 AI 答疑会直接换风格，不需要重新登录。</p>
+    <p class="mode__tip">切换后数字人的姿态、光环和下一次 AI 答疑会立即变化。</p>
 
     <div class="mode__list" role="radiogroup" aria-label="伴学风格">
       <button
@@ -29,7 +29,7 @@
     <div class="mode__switch">
       <div>
         <p class="mode__switch-title">自动巡游</p>
-        <p class="mode__switch-desc">空闲时让桌宠在页面安全区域间缓慢移动</p>
+        <p class="mode__switch-desc">在 AI 伴学完整页之外，悬浮桌宠会空闲时缓慢巡游</p>
       </div>
       <el-switch
         :model-value="autoMoveEnabled"
