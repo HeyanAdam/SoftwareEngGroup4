@@ -4,10 +4,12 @@ import {
   createRecognizer,
   isSpeechRecognitionSupported,
   isSpeechSynthesisSupported,
+  pickYouthChineseVoice,
   speakText,
   SPEECH_TEXT_LIMIT,
   stopSpeaking,
   stripForSpeech,
+  YOUTH_SPEECH_PITCH,
 } from '../lib/speech'
 
 describe('stripForSpeech 朗读文本清理', () => {
@@ -62,14 +64,15 @@ describe('speakText 有 speechSynthesis 时', () => {
     vi.restoreAllMocks()
   })
 
-  function stubSynthesis() {
+  function stubSynthesis(voices: Partial<SpeechSynthesisVoice>[] = []) {
     const cancel = vi.fn()
     const speak = vi.fn()
-    vi.stubGlobal('speechSynthesis', { cancel, speak, getVoices: () => [] })
+    vi.stubGlobal('speechSynthesis', { cancel, speak, getVoices: () => voices })
     class FakeUtterance {
       text: string
       lang = ''
       rate = 1
+      pitch = 1
       voice: unknown = null
       onstart: (() => void) | null = null
       onend: (() => void) | null = null
@@ -103,6 +106,20 @@ describe('speakText 有 speechSynthesis 时', () => {
     speakText('   ', { rate: 1, onError })
     expect(speak).not.toHaveBeenCalled()
     expect(onError).toHaveBeenCalled()
+  })
+
+  it('优先选择青春自然中文声线并设置青春音高', () => {
+    const voices = [
+      { name: 'Microsoft Huihui - Chinese', lang: 'zh-CN', localService: true },
+      { name: 'Microsoft Yunxi Online (Natural) - Chinese', lang: 'zh-CN', localService: false },
+      { name: 'Microsoft Xiaoxiao Online (Natural) - Chinese', lang: 'zh-CN', localService: false },
+    ] as SpeechSynthesisVoice[]
+    expect(pickYouthChineseVoice(voices)?.name).toContain('Xiaoxiao')
+    const { speak } = stubSynthesis(voices)
+    speakText('你好，我是你的考研学习搭子', { rate: 0.95 })
+    const utterance = speak.mock.calls[0][0] as { pitch: number; voice?: { name: string } }
+    expect(utterance.pitch).toBe(YOUTH_SPEECH_PITCH)
+    expect(utterance.voice?.name).toContain('Xiaoxiao')
   })
 
   it('stopSpeaking 在没有 API 时不抛错', () => {

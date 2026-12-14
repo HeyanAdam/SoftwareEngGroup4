@@ -12,6 +12,8 @@
 
 /** 单次朗读上限，超出截断（超长内容念十分钟没有意义） */
 export const SPEECH_TEXT_LIMIT = 1200
+/** 青春学生声线的基础音高；用户语速仍由设置控制 */
+export const YOUTH_SPEECH_PITCH = 1.14
 
 /** 语音识别的最小类型声明（TS 标准库不含 SpeechRecognition） */
 interface SpeechRecognitionAlternativeLike {
@@ -54,6 +56,7 @@ type SpeechRecognitionCtor = new () => SpeechRecognitionLike
 
 interface SpeakOptions {
   rate: number
+  pitch?: number
   lang?: string
   onStart?: () => void
   onEnd?: () => void
@@ -63,7 +66,16 @@ interface SpeakOptions {
 }
 
 export function isSpeechSynthesisSupported(): boolean {
-  return typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window
+  if (typeof window === 'undefined' || !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
+    return false
+  }
+  try {
+    // 提前触发浏览器加载本地/在线声线列表，首次朗读就能选到更年轻的中文声音。
+    window.speechSynthesis.getVoices()
+  } catch {
+    // 某些嵌入式 WebView 只提供最小接口，不影响后续 speak 兜底
+  }
+  return true
 }
 
 function getRecognitionCtor(): SpeechRecognitionCtor | null {
@@ -101,12 +113,47 @@ export function stripForSpeech(text: string): string {
     .trim()
 }
 
+const YOUTH_VOICE_PRIORITY = [
+  'xiaoxiao',
+  'xiaoyi',
+  'xiaomo',
+  'xiaorui',
+  'xiaohan',
+  'xiaomeng',
+  'yunxi',
+  'yunyang',
+  'yunye',
+] as const
+
+function voiceScore(voice: SpeechSynthesisVoice): number {
+  const lang = voice.lang?.toLowerCase() ?? ''
+  const name = voice.name?.toLowerCase() ?? ''
+  if (!lang.startsWith('zh')) return -1
+  let score = lang === 'zh-cn' || lang === 'zh_cn' ? 100 : 55
+  if (/(natural|neural|online)/.test(name)) score += 42
+  const priority = YOUTH_VOICE_PRIORITY.findIndex((keyword) => name.includes(keyword))
+  if (priority >= 0) score += 60 - priority * 4
+  if (voice.localService) score += 8
+  return score
+}
+
+/**
+ * 从浏览器可选声线里优先挑自然、年轻的中文声音。
+ * 不同系统暴露的名称不同：Edge 常见 Xiaoxiao / Xiaoyi / Yunxi，Chrome/Android 可能只有通用 zh-CN；
+ * 找不到优先名称时会稳定回落到得分最高的中文声线。
+ */
+export function pickYouthChineseVoice(
+  voices: readonly SpeechSynthesisVoice[],
+): SpeechSynthesisVoice | null {
+  const candidates = voices
+    .map((voice) => ({ voice, score: voiceScore(voice) }))
+    .filter((item) => item.score >= 0)
+    .sort((left, right) => right.score - left.score)
+  return candidates[0]?.voice ?? null
+}
+
 function pickChineseVoice(): SpeechSynthesisVoice | null {
-  const voices = window.speechSynthesis.getVoices()
-  if (!voices.length) return null
-  return voices.find((voice) => voice.lang?.toLowerCase().startsWith('zh-cn'))
-    ?? voices.find((voice) => voice.lang?.toLowerCase().startsWith('zh'))
-    ?? null
+  return pickYouthChineseVoice(window.speechSynthesis.getVoices())
 }
 
 /** 浏览器原始错误码不直接弹给用户，统一转中文 */
@@ -154,6 +201,7 @@ export function speakText(text: string, options: SpeakOptions): void {
   const utterance = new SpeechSynthesisUtterance(cleaned)
   utterance.lang = options.lang ?? 'zh-CN'
   utterance.rate = options.rate
+  utterance.pitch = options.pitch ?? YOUTH_SPEECH_PITCH
   const voice = pickChineseVoice()
   if (voice) utterance.voice = voice
 

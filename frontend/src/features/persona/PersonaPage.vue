@@ -5,7 +5,8 @@
         <div class="persona-page__voice-settings">
           <el-switch
             :model-value="voiceEnabled"
-            active-text="语音"
+            active-text="青春语音"
+            title="优先使用年轻自然的中文声线，并提高音高以增强学生感"
             :loading="persona.savingSettings"
             @update:model-value="handleToggleVoice"
           />

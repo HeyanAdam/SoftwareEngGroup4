@@ -1,5 +1,8 @@
 # Live2D 静态资源目录
 
+> 当前默认数字人已切换为 `AvatarFallback.vue` 中的校园学生 SVG（轻量、无 WebGL 依赖、更贴近大学生）。
+> 本目录 Live2D 资源保留为可选扩展，不再由 `DigitalAvatar.vue` 首屏默认加载。
+
 数字人只在这里放两样东西，**都不进 npm 包**。
 
 ## 1. Cubism Core（必须自己下载）
