@@ -200,3 +200,34 @@ export function restorePetPosition(
   }
   return clampPetPosition({ x: saved.x, y: saved.y }, context)
 }
+
+/**
+ * 读取浏览器计算后的 translate 位移。自动巡游中途被打断时，用它把逻辑坐标
+ * 冻结在“当前真正画出来的位置”，而不是跳到已经写入的动画目标点。
+ */
+export function parseTranslateTransform(transform: string | null | undefined): PetPoint | null {
+  if (!transform || transform === 'none') return null
+  const matrix3d = transform.match(/^matrix3d\((.+)\)$/i)
+  if (matrix3d) {
+    const values = matrix3d[1].split(',').map((item) => Number(item.trim()))
+    if (values.length >= 16 && Number.isFinite(values[12]) && Number.isFinite(values[13])) {
+      return { x: values[12], y: values[13] }
+    }
+    return null
+  }
+  const matrix = transform.match(/^matrix\((.+)\)$/i)
+  if (matrix) {
+    const values = matrix[1].split(',').map((item) => Number(item.trim()))
+    if (values.length >= 6 && Number.isFinite(values[4]) && Number.isFinite(values[5])) {
+      return { x: values[4], y: values[5] }
+    }
+    return null
+  }
+  const translate3d = transform.match(/^translate3d\(([^,]+),([^,]+),/i)
+  if (translate3d) {
+    const x = Number.parseFloat(translate3d[1])
+    const y = Number.parseFloat(translate3d[2])
+    if (Number.isFinite(x) && Number.isFinite(y)) return { x, y }
+  }
+  return null
+}

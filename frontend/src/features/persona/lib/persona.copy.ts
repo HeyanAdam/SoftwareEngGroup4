@@ -12,12 +12,8 @@ export interface PersonaModeMeta {
   description: string
   /** 主色，直接写 CSS 变量值 */
   color: string
-  /** Live2D 表情名（模型没有该表情时由 motionMap 静默跳过） */
-  expression: string
   /** 待机动作组名 */
   idleMotion: string
-  /** 待机动作播放速度倍率：学霸节奏快、温柔更舒缓 */
-  motionSpeed: number
   /** 没有后端问候时的兜底文案 */
   fallbackGreeting: string
 }
@@ -28,9 +24,7 @@ export const PERSONA_MODES: readonly PersonaModeMeta[] = [
     name: '学霸模式',
     description: '高密度任务 / 强化练习 / 原理追问',
     color: '#3f9c5a',
-    expression: 'scholar',
     idleMotion: 'Idle',
-    motionSpeed: 1.4,
     fallbackGreeting: '今天先把最难的原理啃下来：先做题，再回头看定义。',
   },
   {
@@ -38,9 +32,7 @@ export const PERSONA_MODES: readonly PersonaModeMeta[] = [
     name: '温柔模式',
     description: '情绪安抚 / 小步推进 / 鼓励式反馈',
     color: '#e6a23c',
-    expression: 'gentle',
     idleMotion: 'Idle',
-    motionSpeed: 0.8,
     fallbackGreeting: '慢慢来，今天只要完成最小的一步，也算往前走。',
   },
   {
@@ -48,9 +40,7 @@ export const PERSONA_MODES: readonly PersonaModeMeta[] = [
     name: '严管模式',
     description: '明确截止 / 逾期优先 / 执行复盘',
     color: '#e05a4f',
-    expression: 'strict',
     idleMotion: 'Idle',
-    motionSpeed: 1,
     fallbackGreeting: '逾期任务优先，今天先清掉最晚的那一个。',
   },
 ]
