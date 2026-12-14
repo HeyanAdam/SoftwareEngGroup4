@@ -18,6 +18,8 @@
     "katex": "^0.18.11",
     "marked": "^18.3.0",
     "pinia": "^4.1.0",
+    "pixi.js": "^8.23.0",
+    "untitled-pixi-live2d-engine": "^1.5.1",
     "vue": "^3.5.44",
     "vue-router": "^5.5.1"
   },

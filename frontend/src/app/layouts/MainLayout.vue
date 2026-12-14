@@ -1,6 +1,6 @@
 <template>
   <el-container class="layout">
-    <el-header class="layout__header" height="64px">
+<el-header class="layout__header" height="64px">
       <div class="layout__brand">
         <span class="layout__brand-mark" aria-hidden="true">研</span>
         <span class="layout__brand-text">
@@ -33,6 +33,11 @@
         <p class="layout__nav-caption">学习空间</p>
         <!-- 当前菜单按路由高亮：默认值随 route.path 变化，刷新后也能保持 -->
         <el-menu router :default-active="activeMenu" class="layout__menu">
+          <!-- AI 伴学：入口页，需 persona:view；与「AI 答疑」是两个动作，不合并 -->
+          <el-menu-item v-if="hasPermission(PERMISSIONS.PERSONA_VIEW)" index="/persona">
+            <span class="layout__nav-dot" aria-hidden="true"></span>
+            <span>AI 伴学</span>
+          </el-menu-item>
           <!-- 学习计划：没有 study-plan:* 权限时不渲染（v-if 响应式，权限变化后自动恢复） -->
           <el-menu-item
             v-if="hasAnyPermission(STUDY_PLAN_PERMISSIONS)"
@@ -80,6 +85,8 @@
         <router-view />
       </el-main>
     </el-container>
+    <!-- 全局桌宠：只在这里挂一次，router-view 之外，路由切换不重建 -->
+    <PersonaPet v-if="showPersonaPet" />
     <NotificationDrawer v-model="drawerVisible" />
   </el-container>
 </template>
@@ -89,11 +96,13 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationStore } from '../stores/notification'
+import { usePersonaStore } from '../stores/persona'
 import { usePermission } from '../../shared/utils/permission'
 import { PERMISSIONS } from '../../shared/constants/permissions'
 import { STUDY_PLAN_PERMISSIONS } from '../router/access'
 import NotificationBell from '../../features/notification/components/NotificationBell.vue'
 import NotificationDrawer from '../../features/notification/components/NotificationDrawer.vue'
+import PersonaPet from '../../features/persona/components/PersonaPet.vue'
 import { isNotificationMockEnabled } from '../../features/notification/notification.mock'
 import {
   bindNotificationRealtime,
@@ -110,9 +119,24 @@ const route = useRoute()
 const activeMenu = computed(() => route.path)
 const authStore = useAuthStore()
 const notificationStore = useNotificationStore()
+const personaStore = usePersonaStore()
 const { hasAnyPermission, hasPermission } = usePermission()
 const APP_SIDEBAR_WIDTH = 232
 const STUDENT_RETURN_PATH_KEY = 'student_return_path'
+
+/**
+ * 桌宠显隐：
+ * - 有 persona:view 权限才挂；
+ * - 完整 AI 伴学页隐藏，避免同屏两个数字人；
+ * - 用户点过「暂时隐藏」后本次不再出现（菜单入口仍可进完整页）。
+ * 登录页/后台不在 MainLayout 下，天然不会出现。
+ */
+const showPersonaPet = computed(
+  () =>
+    hasPermission(PERMISSIONS.PERSONA_VIEW)
+    && !personaStore.petHidden
+    && route.name !== 'Persona',
+)
 
 /**
  * 管理后台入口所需权限码（数组为「或」逻辑）。
@@ -185,6 +209,8 @@ async function handleLogout(): Promise<void> {
   }
   // 换账号必须清通知，否则角标会带着上一个人的未读数进登录页
   notificationStore.reset()
+  // 数字人同样要清：模式、打卡概览、待填草稿都不能跨账号残留
+  personaStore.reset()
   await router.replace({ name: 'Login' })
 }
 </script>
