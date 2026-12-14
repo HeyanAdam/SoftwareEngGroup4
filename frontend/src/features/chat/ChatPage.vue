@@ -115,6 +115,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getChatPort, setChatPort, useChatStore } from '../../app/stores/chat'
 import { usePersonaStore } from '../../app/stores/persona'
+import { maybeAutoReadAssistant } from '../persona/lib/speechCoordinator'
 import { TOKEN_STORAGE_KEY } from '../../shared/api/request'
 import { usePermission } from '../../shared/utils/permission'
 import { PERMISSIONS } from '../../shared/constants/permissions'
@@ -159,12 +160,21 @@ if (incomingPrompt) draft.value = incomingPrompt
  */
 watch(
   () => chat.sending,
-  (sending) => {
+  (sending, wasSending) => {
     if (sending) {
       if (personaStore.speechState === 'idle') personaStore.setSpeechState('thinking')
       return
     }
     if (personaStore.speechState === 'thinking') personaStore.setSpeechState('idle')
+    if (!wasSending) return
+    void nextTick(() => {
+      const latestAssistant = [...chat.messages]
+        .reverse()
+        .find((item) => item.role === 'assistant')
+      if (latestAssistant?.status === 'completed') {
+        maybeAutoReadAssistant(latestAssistant, draft.value.trim().length > 0)
+      }
+    })
   },
 )
 

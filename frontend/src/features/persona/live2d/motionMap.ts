@@ -13,18 +13,79 @@ import type { PersonaMode, PersonaSpeechState } from '../types'
 export const LIVE2D_PARAMS = {
   mouthOpen: 'ParamMouthOpenY',
   mouthForm: 'ParamMouthForm',
+  browLeftY: 'ParamBrowLY',
+  browRightY: 'ParamBrowRY',
+  eyeLeftSmile: 'ParamEyeLSmile',
+  eyeRightSmile: 'ParamEyeRSmile',
   eyeBallY: 'ParamEyeBallY',
   angleY: 'ParamAngleY',
   angleZ: 'ParamAngleZ',
+  bodyAngleZ: 'ParamBodyAngleZ',
   breath: 'ParamBreath',
 } as const
+
+export interface ModeVisualProfile {
+  /** 参数型待机动作的速度倍率。Haru 只有 Idle/Use 两组动作，没有可切换的表情文件。 */
+  speed: number
+  browY: number
+  eyeSmile: number
+  mouthForm: number
+  headAngleY: number
+  headAngleZ: number
+  bodyAngleZ: number
+  nodAmplitude: number
+  swayAmplitude: number
+  breathHz: number
+}
+
+const MODE_VISUALS: Record<PersonaMode, ModeVisualProfile> = {
+  scholar: {
+    speed: 1.35,
+    browY: -0.14,
+    eyeSmile: 0.05,
+    mouthForm: 0.05,
+    headAngleY: 0.03,
+    headAngleZ: 0,
+    bodyAngleZ: 0,
+    nodAmplitude: 0.045,
+    swayAmplitude: 0.02,
+    breathHz: 0.3,
+  },
+  gentle: {
+    speed: 0.78,
+    browY: 0.08,
+    eyeSmile: 0.8,
+    mouthForm: 0.55,
+    headAngleY: -0.02,
+    headAngleZ: 0.12,
+    bodyAngleZ: 0.06,
+    nodAmplitude: 0.025,
+    swayAmplitude: 0.075,
+    breathHz: 0.22,
+  },
+  strict: {
+    speed: 1.12,
+    browY: -0.28,
+    eyeSmile: 0,
+    mouthForm: -0.15,
+    headAngleY: 0.05,
+    headAngleZ: 0,
+    bodyAngleZ: 0.025,
+    nodAmplitude: 0.035,
+    swayAmplitude: 0.015,
+    breathHz: 0.34,
+  },
+}
+
+export function resolveModeVisual(mode: PersonaMode): ModeVisualProfile {
+  return MODE_VISUALS[mode] ?? MODE_VISUALS.gentle
+}
 
 export interface MotionPlan {
   /** 待机动作组名，null 表示让模型自己保持当前动作 */
   idleGroup: string | null
   /** 一次性动作组名（说话、倾听时用） */
   actionGroup: string | null
-  expression: string | null
   /** 播放优先级：0 None / 1 Idle / 2 Normal / 3 Force */
   priority: number
   /** 是否开启口型驱动 */
@@ -34,28 +95,30 @@ export interface MotionPlan {
   /** 视线/头部偏移（thinking 时目光上移） */
   eyeBallY: number
   angleY: number
+  visual: ModeVisualProfile
 }
 
 export function resolveMotionPlan(mode: PersonaMode, state: PersonaSpeechState): MotionPlan {
   const meta = getModeMeta(mode)
+  const visual = resolveModeVisual(mode)
   const base: MotionPlan = {
     idleGroup: meta.idleMotion,
     actionGroup: null,
-    expression: meta.expression,
     priority: 1,
     mouth: false,
-    speed: meta.motionSpeed,
+    speed: visual.speed,
     eyeBallY: 0,
     angleY: 0,
+    visual,
   }
 
   switch (state) {
     case 'listening':
-      return { ...base, actionGroup: 'TapBody', expression: 'listening', priority: 2, eyeBallY: 0.2 }
+      return { ...base, actionGroup: 'Use', priority: 2, eyeBallY: 0.2 }
     case 'thinking':
       return { ...base, actionGroup: null, priority: 1, eyeBallY: 0.7, angleY: 0.4 }
     case 'speaking':
-      return { ...base, actionGroup: 'TapBody', priority: 2, mouth: true }
+      return { ...base, actionGroup: 'Use', priority: 2, mouth: true }
     default:
       return base
   }
@@ -75,18 +138,7 @@ export function pickMotionGroup(
   return null
 }
 
-/** 表情同理：模型没这个表情时不设，避免 setExpression 抛错 */
-export function pickExpression(
-  availableExpressions: readonly string[],
-  preferred: string | null,
-): string | null {
-  if (!preferred) return null
-  const normalized = availableExpressions.map((name) => name.toLowerCase())
-  const index = normalized.indexOf(preferred.toLowerCase())
-  return index >= 0 ? availableExpressions[index] : null
-}
-
 /** 动作名候选：不同来源的模型差异很大，按可能性从高到低排 */
 export const IDLE_GROUP_CANDIDATES = ['Idle', 'idle', 'Idle_00', 'Daiji'] as const
 /** Use 是 Cubism 官方样例（Haru 等）里「互动动作」的组名，没有 TapBody 的模型靠它 */
-export const ACTION_GROUP_CANDIDATES = ['TapBody', 'Use', 'Flick', 'Tap', 'Idle'] as const
+export const ACTION_GROUP_CANDIDATES = ['Use', 'TapBody', 'Flick', 'Tap', 'Idle'] as const

@@ -29,6 +29,8 @@ import {
   type PersonaSettings,
   type PersonaSpeechState,
 } from '../../features/persona/types'
+import type { UserNotification } from '../../features/notification/types'
+import { isPersonaReminder } from '../../features/persona/lib/speechPolicy'
 
 function readPetHidden(): boolean {
   if (typeof localStorage === 'undefined') return false
@@ -47,6 +49,9 @@ export const usePersonaStore = defineStore('persona', () => {
   /** 从 AI 伴学跳到聊天时带过去的问题，不自动发送 */
   const pendingChatPrompt = ref('')
   const petHidden = ref(readPetHidden())
+  /** 当前由实时通知触发、仍在桌宠上展示的提醒 */
+  const activeReminder = ref<UserNotification | null>(null)
+  const acceptedReminderIds = new Set<number>()
   /** 已加载过一次，避免每个组件挂载都重复请求 */
   const loaded = ref(false)
 
@@ -144,6 +149,19 @@ export const usePersonaStore = defineStore('persona', () => {
     else localStorage.removeItem(PERSONA_PET_HIDDEN_KEY)
   }
 
+  /** 只接受适合桌宠展示的实时通知；同一条通知只接收一次。 */
+  function acceptReminder(notification: UserNotification | null | undefined): UserNotification | null {
+    if (!isPersonaReminder(notification) || acceptedReminderIds.has(notification.id)) return null
+    acceptedReminderIds.add(notification.id)
+    activeReminder.value = notification
+    return notification
+  }
+
+  function dismissReminder(id?: number): void {
+    if (!activeReminder.value || (id !== undefined && activeReminder.value.id !== id)) return
+    activeReminder.value = null
+  }
+
   function reset(): void {
     overview.value = null
     checkins.value = []
@@ -154,6 +172,8 @@ export const usePersonaStore = defineStore('persona', () => {
     speechState.value = 'idle'
     petMotionState.value = 'idle'
     pendingChatPrompt.value = ''
+    activeReminder.value = null
+    acceptedReminderIds.clear()
     loaded.value = false
   }
 
@@ -168,6 +188,7 @@ export const usePersonaStore = defineStore('persona', () => {
     petMotionState,
     pendingChatPrompt,
     petHidden,
+    activeReminder,
     loaded,
     settings,
     mode,
@@ -183,6 +204,8 @@ export const usePersonaStore = defineStore('persona', () => {
     setSpeechState,
     setPetMotionState,
     setPetHidden,
+    acceptReminder,
+    dismissReminder,
     reset,
   }
 })

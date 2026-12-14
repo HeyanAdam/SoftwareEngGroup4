@@ -24,7 +24,6 @@ import {
   ACTION_GROUP_CANDIDATES,
   IDLE_GROUP_CANDIDATES,
   LIVE2D_PARAMS,
-  pickExpression,
   pickMotionGroup,
   resolveMotionPlan,
 } from './motionMap'
@@ -108,7 +107,7 @@ export class PersonaLive2DRuntime {
   private mode: PersonaMode = 'gentle'
   private state: PersonaSpeechState = 'idle'
   private groups: string[] = []
-  private expressions: string[] = []
+  private elapsedMs = 0
   private modelConfig = resolveModelConfig(undefined)
   /** 模型原始画布尺寸（scale = 1 时的 CSS 像素） */
   private modelSize: { width: number; height: number } | null = null
@@ -174,7 +173,6 @@ export class PersonaLive2DRuntime {
       this.modelSize = this.measureModel(model)
       this.layout(options.width, options.height)
       this.groups = this.readGroups(model)
-      this.expressions = this.readExpressions(model)
 
       this.mouth = createMouthDriver({
         apply: (value) => this.applyMouth(value),
@@ -184,7 +182,7 @@ export class PersonaLive2DRuntime {
       })
 
       app.ticker.add(this.tickerHandler)
-      this.applyMode()
+      this.applyMode(false)
       this.applyState()
       return true
     } catch (error) {
@@ -195,9 +193,10 @@ export class PersonaLive2DRuntime {
   }
 
   setMode(mode: PersonaMode): void {
+    const changed = this.mode !== mode
     this.mode = mode
-    this.applyMode()
-    this.applyState()
+    if (changed) this.elapsedMs = 0
+    this.applyMode(changed)
   }
 
   setState(state: PersonaSpeechState): void {
@@ -264,7 +263,6 @@ export class PersonaLive2DRuntime {
     this.app = null
     this.model = null
     this.groups = []
-    this.expressions = []
   }
 
   private readGroups(model: Live2DModelType): string[] {
@@ -276,27 +274,18 @@ export class PersonaLive2DRuntime {
     return Object.keys(definitions)
   }
 
-  private readExpressions(model: Live2DModelType): string[] {
-    const manager = (model.internalModel as unknown as {
-      motionManager?: { expressionManager?: { definitions?: { Name?: string; name?: string }[] } }
-    }).motionManager
-    const definitions = manager?.expressionManager?.definitions
-    if (!Array.isArray(definitions)) return []
-    return definitions
-      .map((item) => item.Name ?? item.name ?? '')
-      .filter((name): name is string => Boolean(name))
-  }
-
   private coreModel(): CoreModelLike | null {
     const coreModel = (this.model?.internalModel as unknown as { coreModel?: unknown })?.coreModel
     return (coreModel as CoreModelLike) ?? null
   }
 
-  private applyMode(): void {
+  private applyMode(playTransition: boolean): void {
     if (!this.model) return
-    const plan = resolveMotionPlan(this.mode, 'idle')
-    const expression = pickExpression(this.expressions, plan.expression)
-    if (expression) void this.model.expression(expression)
+    if (!playTransition) return
+    // Haru 没有独立表情表，但真实存在 Use 动作组。切换模式时播放一次互动动作，
+    // 随后的持续差异由 onTick 中的参数预设维持。
+    const actionGroup = pickMotionGroup(this.groups, ACTION_GROUP_CANDIDATES)
+    if (actionGroup) void this.model.motion(actionGroup, 0, PRIORITY_NORMAL)
   }
 
   private applyState(): void {
@@ -325,10 +314,28 @@ export class PersonaLive2DRuntime {
   private onTick(deltaMs: number): void {
     const coreModel = this.coreModel()
     if (!coreModel) return
+    this.elapsedMs += deltaMs
     const plan = resolveMotionPlan(this.mode, this.state)
+    const visual = plan.visual
+    // speed 是真实的待机节奏：三种模式使用不同参数频率，而不只是换标签颜色。
+    const seconds = (this.elapsedMs / 1000) * visual.speed
+    const breathWave = Math.sin(seconds * Math.PI * 2 * visual.breathHz)
+    const swayWave = Math.sin(seconds * Math.PI * 2 * visual.breathHz * 0.5)
+    const nod = visual.headAngleY + breathWave * visual.nodAmplitude + plan.angleY * 0.12
+    const sway = visual.headAngleZ + swayWave * visual.swayAmplitude
+    const bodySway = visual.bodyAngleZ + swayWave * visual.swayAmplitude * 0.7
+    const focusBrow = this.state === 'thinking' ? -0.08 : 0
+
     // thinking：目光与头部上移；参数用 weight 0.6 混入，避免完全盖掉动作
     coreModel.setParameterValueById(LIVE2D_PARAMS.eyeBallY, plan.eyeBallY, 0.6)
-    coreModel.setParameterValueById(LIVE2D_PARAMS.angleY, plan.angleY, 0.6)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.angleY, nod, 0.48)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.angleZ, sway, 0.48)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.bodyAngleZ, bodySway, 0.42)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.browLeftY, visual.browY + focusBrow, 0.62)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.browRightY, visual.browY + focusBrow, 0.62)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.eyeLeftSmile, visual.eyeSmile, 0.58)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.eyeRightSmile, visual.eyeSmile, 0.58)
+    coreModel.setParameterValueById(LIVE2D_PARAMS.mouthForm, visual.mouthForm, 0.48)
     this.mouth?.tick(deltaMs)
   }
 
