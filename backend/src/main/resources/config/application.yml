@@ -222,6 +222,12 @@ kaoyan:
     chunk-size: ${CHUNK_SIZE:400}
     chunk-overlap: ${CHUNK_OVERLAP:80}
     history-rounds: ${HISTORY_ROUNDS:6}
+  # 题库精确匹配（拍照搜题第一跳）：命中就用人工核验的答案与解析，未命中再调大模型
+  question-bank:
+    enabled: ${QUESTION_BANK_ENABLED:true}
+    match-threshold: ${QUESTION_BANK_MATCH_THRESHOLD:0.86}
+    max-candidates: ${QUESTION_BANK_MAX_CANDIDATES:5000}
+    cache-seconds: ${QUESTION_BANK_CACHE_SECONDS:60}
   # ========== 全文搜索（成员 A）：ES + IK ==========
   search:
     enabled: ${SEARCH_ENABLED:true}

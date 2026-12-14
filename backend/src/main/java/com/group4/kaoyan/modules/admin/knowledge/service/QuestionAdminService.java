@@ -14,6 +14,7 @@ import com.group4.kaoyan.modules.knowledge.entity.QuestionKnowledgePoint;
 import com.group4.kaoyan.modules.knowledge.mapper.KnowledgePointMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.QuestionKnowledgePointMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.QuestionMapper;
+import com.group4.kaoyan.modules.questionbank.service.QuestionBankMatchService;
 import com.group4.kaoyan.modules.search.sync.SearchIndexSyncProducer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -46,6 +47,7 @@ public class QuestionAdminService {
     private final KnowledgePointMapper knowledgePointMapper;
     private final ObjectMapper objectMapper;
     private final SearchIndexSyncProducer searchIndexSyncProducer;
+    private final QuestionBankMatchService questionBankMatchService;
 
     public record KpLink(Long id, String relationType) {
     }
@@ -158,6 +160,7 @@ public class QuestionAdminService {
                 .set(Question::getUpdateTime, LocalDateTime.now()));
         replaceLinks(id, req);
         searchIndexSyncProducer.questionUpsert(id);
+        questionBankMatchService.invalidate();
         return get(id);
     }
 
@@ -174,6 +177,7 @@ public class QuestionAdminService {
                 .setSql("version = version + 1")
                 .set(Question::getUpdateTime, LocalDateTime.now()));
         searchIndexSyncProducer.questionUpsert(id);
+        questionBankMatchService.invalidate();
         log.info("题目审核通过 questionId={}", id);
         return get(id);
     }
@@ -197,6 +201,7 @@ public class QuestionAdminService {
                 .setSql("version = version + 1")
                 .set(Question::getUpdateTime, LocalDateTime.now()));
         searchIndexSyncProducer.questionUpsert(id);
+        questionBankMatchService.invalidate();
         log.info("题目已发布 questionId={}", id);
         return get(id);
     }
@@ -207,6 +212,7 @@ public class QuestionAdminService {
         questionKpMapper.deleteByQuestionId(id);
         questionMapper.deleteById(id);
         searchIndexSyncProducer.questionDelete(id);
+        questionBankMatchService.invalidate();
     }
 
     // ---------- 导入 ----------
@@ -260,6 +266,7 @@ public class QuestionAdminService {
         }
         log.info("题目导入完成 created={} updated={} skipped={} errors={}",
                 created, updated, skipped, errors.size());
+        questionBankMatchService.invalidate();
         return new ImportResult(created, updated, skipped, errors);
     }
 
@@ -306,9 +313,10 @@ public class QuestionAdminService {
 
     private Question build(Question target, SaveReq req, String code) {
         String subject = req.subject() == null || req.subject().isBlank()
-                ? KnowledgeConstants.SUBJECT_MATH1 : req.subject().trim();
-        if (!KnowledgeConstants.SUBJECT_MATH1.equals(subject)) {
-            throw new BizException("不支持的科目：" + subject);
+                ? KnowledgeConstants.SUBJECT_MATH1
+                : KnowledgeConstants.normalizeSubject(req.subject());
+        if (!KnowledgeConstants.SUBJECTS.contains(subject)) {
+            throw new BizException("不支持的科目：" + req.subject());
         }
         String type = req.type() == null ? null : req.type().trim().toUpperCase();
         if (type == null || !KnowledgeConstants.QUESTION_TYPES.contains(type)) {

@@ -12,6 +12,8 @@ import com.group4.kaoyan.modules.imagequestion.service.QuestionTutorPromptLoader
 import com.group4.kaoyan.modules.knowledge.service.KnowledgeRetrievalPort;
 import com.group4.kaoyan.modules.knowledge.service.RetrievalService;
 import com.group4.kaoyan.modules.persona.service.PersonaInstructionService;
+import com.group4.kaoyan.modules.questionbank.dto.QuestionBankMatch;
+import com.group4.kaoyan.modules.questionbank.service.QuestionBankMatchService;
 import com.group4.kaoyan.platform.ai.llm.LlmClient;
 import com.group4.kaoyan.platform.ai.llm.LlmStreamException;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,6 +61,7 @@ class ChatStreamServiceTest {
     private LlmClient llmClient;
     private ChatCancellationRegistry cancellationRegistry;
     private ApplicationEventPublisher eventPublisher;
+    private QuestionBankMatchService questionBankMatchService;
     private ChatStreamService service;
 
     private ChatConversation conversation;
@@ -74,12 +77,14 @@ class ChatStreamServiceTest {
         llmClient = mock(LlmClient.class);
         cancellationRegistry = new ChatCancellationRegistry();
         eventPublisher = mock(ApplicationEventPublisher.class);
+        questionBankMatchService = mock(QuestionBankMatchService.class);
 
         AiProperties props = new AiProperties();
         props.getLlm().setModel("deepseek-chat");
         service = new ChatStreamService(chatService, retrievalPort, promptLoader,
                 personaInstructionService, mock(ChatAttachmentService.class),
                 mock(ImageQuestionTaskService.class), mock(QuestionTutorPromptLoader.class),
+                questionBankMatchService,
                 llmClient, props, new ObjectMapper(), cancellationRegistry, eventPublisher);
 
         conversation = new ChatConversation();
@@ -187,6 +192,49 @@ class ChatStreamServiceTest {
                 events.stream().map(ChatStreamEvent::type).toList());
         verify(promptLoader).render(eq("（未检索到相关片段）"), anyString(), eq("没有资料的问题"),
                 eq(PersonaInstructionService.GENTLE_INSTRUCTION));
+    }
+
+    @Test
+    @DisplayName("题库命中：直接用人工核验的答案，不检索也不调模型")
+    void shouldAnswerFromQuestionBankWhenMatched() {
+        QuestionBankMatch match = new QuestionBankMatch(9L, "Q_408_OS_032", "CS408",
+                "SINGLE_CHOICE", "MEDIUM", "某系统采用 LRU 页面置换算法，访问串为 0,1,2,7,0,5，页框数为 4",
+                Map.of("A", "3 次", "B", "5 次", "C", "6 次", "D", "8 次"), "B",
+                "LRU 淘汰最久未使用的页，逐个比对后共置换 5 次。", "2019 年 408 统考真题·第 32 题",
+                List.of(31L), List.of("KP_408_OS_005"), 0.97);
+        when(questionBankMatchService.match(anyString())).thenReturn(java.util.Optional.of(match));
+
+        List<ChatStreamEvent> events = collect(context(false), "LRU 页面置换 页框 4 访问串 0 1 2 7 0 5");
+
+        assertEquals(List.of("meta", "references", "delta", "done"),
+                events.stream().map(ChatStreamEvent::type).toList());
+        assertEquals("QUESTION_BANK", events.get(0).data().get("answerSource"));
+        assertEquals("Q_408_OS_032", events.get(0).data().get("questionCode"));
+        assertEquals("question_bank", events.get(3).data().get("finishReason"));
+
+        String content = String.valueOf(events.get(2).data().get("content"));
+        assertTrue(content.contains("**答案：**B"));
+        assertTrue(content.contains("LRU 淘汰最久未使用的页"));
+        assertTrue(content.contains("2019 年 408 统考真题"));
+
+        verify(llmClient, never()).streamChat(any());
+        verify(retrievalPort, never()).retrieve(anyLong(), anyString(), anyBoolean());
+        verify(chatService).saveAssistantMessage(any(), eq(7L), anyString(), anyString(), eq("question-bank"));
+    }
+
+    @Test
+    @DisplayName("题库匹配异常：不让答疑失败，回落大模型")
+    void shouldFallbackToModelWhenBankMatchFails() {
+        when(questionBankMatchService.match(anyString()))
+                .thenThrow(new IllegalStateException("题库快照加载失败"));
+        when(retrievalPort.retrieve(anyLong(), anyString(), anyBoolean())).thenReturn(List.of());
+        when(llmClient.streamChat(any())).thenReturn(Flux.just("模型回答"));
+
+        List<ChatStreamEvent> events = collect(context(false), "什么是调剂");
+
+        assertEquals("AI", events.get(0).data().get("answerSource"));
+        assertEquals("done", events.get(events.size() - 1).type());
+        verify(chatService).saveAssistantMessage(any(), eq(7L), eq("模型回答"), anyString(), eq("deepseek-chat"));
     }
 
     @Test
