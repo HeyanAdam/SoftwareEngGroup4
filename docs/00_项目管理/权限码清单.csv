@@ -23,3 +23,13 @@ admin:user:update,用户管理,后台管理,"PUT /api/v1/admin/users/{user_id}/s
 admin:role:list,角色列表,后台管理,"GET /api/v1/admin/roles;GET /api/v1/admin/permissions",1,0,0,1,V6已有,
 admin:role:update,角色权限管理,后台管理,"POST /api/v1/admin/roles;PUT /api/v1/admin/roles/{role_id}/permissions",1,0,0,0,V6已有,
 admin:vector:manage,向量库管理,后台管理,POST /api/v1/admin/knowledge-bases/{kb_id}/vectors/rebuild,1,0,1,0,V6已有,
+today:view,查看今日页,今日页,GET /api/v1/today/overview,1,1,0,0,V35新增,登录默认落地页 /today 的判定依据
+knowledge-state:view,查看知识点掌握度,今日页,GET /api/v1/knowledge-states,1,1,0,0,V35新增,报告页雷达图与今日页薄弱点
+mock:view,查看模拟卷,模考训练,"GET /api/v1/mock-papers;GET /api/v1/mock-papers/{paperId}",1,1,0,0,V35新增,丙
+mock:create,生成并提交模拟卷,模考训练,"POST /api/v1/mock-papers;POST /api/v1/mock-papers/{paperId}/submit",1,1,0,0,V35新增,丙；交卷判分复用现有 question_attempt
+interview:view,查看复试训练,复试训练,"GET /api/v1/interview/questions;GET /api/v1/interview/sessions",1,1,0,0,V35新增,戊
+interview:create,创建复试会话,复试训练,"POST /api/v1/interview/sessions;POST /api/v1/interview/sessions/{id}/media;POST /api/v1/interview/sessions/{id}/analyze",1,1,0,0,V35新增,戊
+school:view,查看院校与分数线,择校资讯,"GET /api/v1/schools;GET /api/v1/school-majors/{id}",1,1,0,0,V35新增,丁
+notice:view,查看政策资讯,择校资讯,"GET /api/v1/notices;GET /api/v1/kaoyan-calendar",1,1,0,0,V35新增,丁
+school:manage,维护院校数据,择校资讯,"POST /api/v1/admin/schools;PUT /api/v1/admin/schools/{id}",1,0,0,0,V35新增,管理端；学生调用 403
+notice:publish,发布政策资讯,择校资讯,"POST /api/v1/admin/notices;POST /api/v1/admin/notices/{id}/publish",1,0,0,0,V35新增,管理端；学生调用 403
