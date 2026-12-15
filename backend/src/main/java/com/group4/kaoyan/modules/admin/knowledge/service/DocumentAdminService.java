@@ -123,7 +123,7 @@ public class DocumentAdminService {
         if (subject != null && subject.isBlank()) {
             subject = null;
         }
-        if (subject != null && !KnowledgeConstants.SUBJECT_MATH1.equals(subject.trim())) {
+        if (subject != null && !KnowledgeConstants.SUBJECTS.contains(subject.trim())) {
             throw new BizException("不支持的科目：" + subject);
         }
         String docType = normalize(req.docType(), KnowledgeConstants.DOC_TYPES, "文档类型");
@@ -294,9 +294,13 @@ public class DocumentAdminService {
         Map<Long, String> kpNames = knowledgePointNames(chunks.stream()
                 .map(KbDocumentChunk::getKnowledgePointId).filter(java.util.Objects::nonNull)
                 .distinct().toList());
-        return chunks.stream().map(c -> new ChunkVO(c.getId(), c.getChunkIndex(), c.getContent(),
-                c.getKnowledgePointId(), kpNames.get(c.getKnowledgePointId()), c.getPageNo(),
-                c.getChapter(), c.getHeading(), c.getContentType(), c.getMilvusId())).toList();
+        return chunks.stream().map(c -> {
+            Long kpId = c.getKnowledgePointId();
+            // 切片可能没绑知识点，Map.of() 这类不可变 Map 对 null 键会直接抛 NPE
+            return new ChunkVO(c.getId(), c.getChunkIndex(), c.getContent(), kpId,
+                    kpId == null ? null : kpNames.get(kpId), c.getPageNo(), c.getChapter(),
+                    c.getHeading(), c.getContentType(), c.getMilvusId());
+        }).toList();
     }
 
     @Transactional

@@ -3,12 +3,14 @@
  * 文档详情抽屉（成员 C 文档 §11）
  * 全文/时间线在契约里没有定义字段：接口没给就显示「服务端未返回」，不拼凑内容。
  */
-import { ref, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { ApiError } from '../../../../shared/api/request'
 import {
+  createKnowledgePoint,
   getDocument,
   listChunks,
+  listKnowledgePoints,
   publishDocument,
   reparseDocument,
   unpublishDocument,
@@ -21,13 +23,12 @@ import {
   formatFileSize,
   formatTime,
 } from '../lib/status'
-import { findKnowledgePoint, flattenTree } from '../lib/tree'
+import { findKnowledgePoint, flattenTree, isValidKnowledgePointCode } from '../lib/tree'
 import type { DocumentChunk, KnowledgeDocument, KnowledgePoint } from '../types'
 
 const props = defineProps<{
   modelValue: boolean
   docId: number | null
-  pointOptions: KnowledgePoint[]
   canOperate: boolean
   canDelete: boolean
 }>()
@@ -50,6 +51,10 @@ const acting = ref(false)
 
 /** 抽屉里可选的父节点路径，让下拉能区分同名知识点 */
 const flatPoints = ref<KnowledgePoint[]>([])
+const pointLoading = ref(false)
+const pointError = ref<string | null>(null)
+const creating = ref(false)
+const newPoint = reactive({ code: '', name: '' })
 
 function buildPointPath(point: KnowledgePoint): string {
   return `${point.name}（${point.code}）`
@@ -61,6 +66,20 @@ function chunkPointName(chunk: DocumentChunk): string {
   return findKnowledgePoint(flatPoints.value, chunk.knowledgePointId)?.name ?? `#${chunk.knowledgePointId}`
 }
 
+/** 绑定下拉只认文档自己的科目：后端拒绝跨科目绑定，按文档科目拉才不会空 */
+async function loadPointOptions(subject: string): Promise<void> {
+  pointLoading.value = true
+  pointError.value = null
+  try {
+    flatPoints.value = flattenTree(await listKnowledgePoints({ subject, tree: true }))
+  } catch (err) {
+    flatPoints.value = []
+    pointError.value = err instanceof ApiError ? err.message : '知识点加载失败'
+  } finally {
+    pointLoading.value = false
+  }
+}
+
 async function loadDetail(): Promise<void> {
   if (props.docId === null) return
   loading.value = true
@@ -70,6 +89,7 @@ async function loadDetail(): Promise<void> {
     const detail = await getDocument(props.docId)
     documentDetail.value = detail
     pointIds.value = detail.knowledgePoints.map((point) => point.id)
+    await loadPointOptions(detail.subject)
   } catch (err) {
     documentDetail.value = null
     error.value = err instanceof ApiError ? err.message : '文档详情加载失败'
@@ -98,13 +118,55 @@ watch(
   () => [props.modelValue, props.docId] as const,
   ([visible]) => {
     if (!visible) return
-    flatPoints.value = flattenTree(props.pointOptions)
+    flatPoints.value = []
+    pointError.value = null
+    newPoint.code = ''
+    newPoint.name = ''
     chunks.value = []
     documentDetail.value = null
     void loadDetail()
   },
   { immediate: true },
 )
+
+async function handleCreatePoint(): Promise<void> {
+  const subject = documentDetail.value?.subject
+  if (!subject || creating.value) return
+  const code = newPoint.code.trim()
+  const name = newPoint.name.trim()
+  if (!name) {
+    ElMessage.warning('知识点名称必填')
+    return
+  }
+  if (!isValidKnowledgePointCode(code)) {
+    ElMessage.warning('稳定 ID 需为 KP_<科目>_<模块>_<3位数字>，数学一用 KP_MATH1_<CALC|LINALG|PROB>_<3位>')
+    return
+  }
+  creating.value = true
+  try {
+    const created = await createKnowledgePoint({
+      code,
+      subject,
+      parentId: null,
+      name,
+      aliases: [],
+      description: '',
+      difficulty: 'MEDIUM',
+      sort: 10,
+    })
+    newPoint.code = ''
+    newPoint.name = ''
+    await loadPointOptions(subject)
+    if (!pointIds.value.includes(created.id)) {
+      pointIds.value = [...pointIds.value, created.id]
+    }
+    ElMessage.success('知识点已创建并选中，点「保存绑定」后生效')
+  } catch (err) {
+    ElMessage.error(err instanceof ApiError ? err.message : '知识点创建失败')
+  } finally {
+    creating.value = false
+  }
+}
 
 async function saveKnowledgePoints(): Promise<void> {
   if (props.docId === null || savingPoints.value) return
@@ -116,8 +178,9 @@ async function saveKnowledgePoints(): Promise<void> {
   try {
     const updated = await updateDocumentKnowledgePoints(props.docId, pointIds.value)
     documentDetail.value = updated
-    ElMessage.success('知识点绑定已更新')
+    ElMessage.success('知识点绑定已更新，文档会重新解析；发布前需重新通过检索测试')
     emit('changed')
+    await loadDetail()
   } catch (err) {
     ElMessage.error(err instanceof ApiError ? err.message : '绑定更新失败')
   } finally {
@@ -224,9 +287,28 @@ async function handleReparse(): Promise<void> {
 
         <section class="doc-detail__section">
           <h5 class="doc-detail__section-title">绑定的知识点</h5>
+          <el-alert
+            v-if="pointError"
+            class="doc-detail__point-alert"
+            type="error"
+            :closable="false"
+            show-icon
+            :title="pointError"
+          >
+            <el-button size="small" @click="loadPointOptions(documentDetail.subject)">重试</el-button>
+          </el-alert>
+          <el-alert
+            v-else-if="!pointLoading && !flatPoints.length"
+            class="doc-detail__point-alert"
+            type="warning"
+            :closable="false"
+            show-icon
+            :title="`科目「${documentDetail.subject}」还没有知识点，文档无法绑定，也就无法发布。可在下方直接新建，或到「知识点」页新增。`"
+          />
           <div class="doc-detail__points">
             <el-select
               v-model="pointIds"
+              v-loading="pointLoading"
               multiple
               filterable
               collapse-tags
@@ -249,6 +331,25 @@ async function handleReparse(): Promise<void> {
               @click="saveKnowledgePoints"
             >
               保存绑定
+            </el-button>
+          </div>
+          <div v-if="canOperate" class="doc-detail__point-create">
+            <el-input
+              v-model="newPoint.name"
+              size="small"
+              maxlength="128"
+              placeholder="新知识点名称"
+              class="doc-detail__point-input"
+            />
+            <el-input
+              v-model="newPoint.code"
+              size="small"
+              maxlength="64"
+              placeholder="稳定 ID，如 KP_DS_LINEAR_001"
+              class="doc-detail__point-input"
+            />
+            <el-button size="small" :loading="creating" @click="handleCreatePoint">
+              新建知识点
             </el-button>
           </div>
         </section>
@@ -423,6 +524,23 @@ async function handleReparse(): Promise<void> {
   align-items: flex-start;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.doc-detail__point-alert {
+  margin-bottom: 8px;
+}
+
+.doc-detail__point-create {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.doc-detail__point-input {
+  flex: 1 1 180px;
+  min-width: 0;
 }
 
 .doc-detail__point-select {

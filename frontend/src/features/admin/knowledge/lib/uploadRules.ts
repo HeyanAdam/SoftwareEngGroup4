@@ -19,6 +19,8 @@ export interface UploadSelection {
   files: UploadCandidate[]
   knowledgePointIds: number[]
   sourceName: string
+  /** 该科目下还没有知识点时传 false：允许先上传，发布前再绑定 */
+  requireKnowledgePoints?: boolean
 }
 
 export interface UploadValidationResult {
@@ -48,7 +50,7 @@ export function validateUploadSelection(selection: UploadSelection): UploadValid
   if (!selection.files.length) {
     errors.push('请至少选择一个文件')
   }
-  if (!selection.knowledgePointIds.length) {
+  if (selection.requireKnowledgePoints !== false && !selection.knowledgePointIds.length) {
     errors.push('请至少绑定一个主要知识点')
   }
   if (!selection.sourceName.trim()) {
