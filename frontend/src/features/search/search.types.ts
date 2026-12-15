@@ -65,6 +65,10 @@ export interface SearchResponse {
    * （关键词写错时 IK 会按单字拆开凑出一堆弱相关结果，不能只看有没有结果）。
    */
   suggestion: string | null
+  /** 本次实际用于召回与高亮的查询词；自动纠错时等于 suggestion */
+  effectiveQuery?: string
+  /** 后端是否已自动使用纠正词完成召回 */
+  autoCorrected?: boolean
 }
 
 /** 联想条目（契约 §3.2） */
@@ -98,6 +102,8 @@ export interface SearchSubjectsResponse {
 /** 归一化后的搜索请求参数 */
 export interface SearchQuery {
   q: string
+  /** 默认 true；调用方明确要求按原词搜索、关闭自动纠错时为 false */
+  autoCorrect?: boolean
   type: SearchTypeFilter
   subjectCode: SearchSubjectCode
   knowledgePointId: number | null
@@ -156,14 +162,6 @@ export const SEARCH_DIFFICULTY_LABELS: Record<QuestionDifficulty, string> = {
   HARD: '困难',
 }
 
-export const SEARCH_SUGGESTION_KIND_LABELS: Record<SuggestionKind, string> = {
-  KNOWLEDGE_POINT: '知识点',
-  DOCUMENT: '资料',
-  RECENT_SEARCH: '最近',
-  HOT_SEARCH: '热门',
-  CORRECTION: '纠错',
-}
-
 /** 契约 §3.1：size 默认 20，最大 50 */
 export const SEARCH_DEFAULT_SIZE = 20
 export const SEARCH_MAX_SIZE = 50
@@ -176,6 +174,7 @@ export const SEARCH_SUGGESTION_DEBOUNCE = 300
 
 export const DEFAULT_SEARCH_QUERY: SearchQuery = {
   q: '',
+  autoCorrect: true,
   type: 'ALL',
   subjectCode: 'ALL',
   knowledgePointId: null,

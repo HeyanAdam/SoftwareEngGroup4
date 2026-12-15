@@ -15,7 +15,12 @@
       @click="emit('select', item)"
       @mousemove="emit('hover', index)"
     >
-      <span class="suggestion-list__kind">{{ kindLabel(item.kind) }}</span>
+      <span class="suggestion-list__icon" aria-hidden="true">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none">
+          <circle cx="8.5" cy="8.5" r="5.5" stroke="currentColor" stroke-width="1.8" />
+          <path d="m12.7 12.7 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+      </span>
       <HighlightText
         tag="span"
         class="suggestion-list__text"
@@ -28,7 +33,7 @@
 
 <script setup lang="ts">
 import HighlightText from './components/HighlightText.vue'
-import { SEARCH_SUGGESTION_KIND_LABELS, type SuggestionItem } from './search.types'
+import type { SuggestionItem } from './search.types'
 
 /**
  * 联想下拉：知识点、资料标题、最近/热门搜索与纠错建议（契约 §3.2）。
@@ -49,9 +54,6 @@ const emit = defineEmits<{
   close: []
 }>()
 
-function kindLabel(kind: SuggestionItem['kind']): string {
-  return SEARCH_SUGGESTION_KIND_LABELS[kind] ?? ''
-}
 </script>
 
 <style scoped>
@@ -97,13 +99,10 @@ function kindLabel(kind: SuggestionItem['kind']): string {
   background: var(--app-color-surface-soft);
 }
 
-.suggestion-list__kind {
+.suggestion-list__icon {
   flex: none;
-  padding: 0 var(--app-space-1);
-  border-radius: var(--app-radius-sm);
-  background: var(--app-color-bg);
-  color: var(--app-color-text-secondary);
-  font-size: var(--app-font-size-xs);
+  display: inline-flex;
+  color: var(--app-color-text-muted);
 }
 
 .suggestion-list__text {
@@ -115,7 +114,7 @@ function kindLabel(kind: SuggestionItem['kind']): string {
 .suggestion-list__text :deep(em) {
   font-style: normal;
   font-weight: 600;
-  color: var(--app-color-primary-strong);
+  color: var(--app-color-danger);
 }
 
 @media (max-width: 640px) {

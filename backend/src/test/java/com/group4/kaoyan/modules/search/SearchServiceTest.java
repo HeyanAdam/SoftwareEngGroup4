@@ -34,6 +34,7 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -179,6 +180,26 @@ class SearchServiceTest {
     }
 
     @Test
+    @DisplayName("纠正短语被分词拆成多个高亮时合并成一个连续 <em>")
+    void adjacentHighlightTokensAreMergedIntoPhrase() throws Exception {
+        when(client.aliasIndices(anyString())).thenReturn(Set.of("idx_v1"));
+        when(client.search(anyString(), anyMap())).thenReturn(objectMapper.readTree("""
+                {"hits":{"hits":[{
+                  "_score":1.0,
+                  "_source":{"id":"material-1-1","resultType":"LECTURE","title":"拉格朗日中值定理",
+                             "content":"内容","subjectCode":"MATH1","updatedAt":"1700000000000"},
+                  "highlight":{"title":["拉格朗日<em>中值</em><em>定理</em>"]},
+                  "sort":[1.0,1700000000000,"material-1-1"]
+                }]}}
+                """));
+
+        SearchResponse response = service.search(1L, "中值定理", "LECTURE", null, null,
+                null, null, 20);
+
+        assertEquals("拉格朗日<em>中值定理</em>", response.items().get(0).titleHighlight());
+    }
+
+    @Test
     @DisplayName("ES 关闭时抛 SearchUnavailableException，由全局异常映射 503")
     void disabledSearchFailsFast() {
         doThrow(new SearchUnavailableException("搜索未启用"))
@@ -298,8 +319,8 @@ class SearchServiceTest {
     }
 
     @Test
-    @DisplayName("有结果时也返回纠错建议：错字不能被“召回成功”吞掉")
-    void correctionReturnedEvenWithHits() throws Exception {
+    @DisplayName("高置信度纠错直接成为有效查询，不再用原错字作为必须条件")
+    void correctionBecomesEffectiveQuery() throws Exception {
         when(client.aliasIndices(anyString())).thenReturn(Set.of("idx_v1"));
         when(client.search(anyString(), anyMap())).thenReturn(twoHitResponse());
         when(correctionService.correct("中直定理", "ALL")).thenReturn("中值定理");
@@ -309,13 +330,56 @@ class SearchServiceTest {
 
         assertFalse(response.items().isEmpty());
         assertEquals("中值定理", response.suggestion());
+        assertEquals("中值定理", response.effectiveQuery());
+        assertTrue(response.autoCorrected());
 
-        // 纠正后的短语要作为额外加权进查询，写错字时正确结果也能排到前面
         ArgumentCaptor<Map<String, Object>> body = ArgumentCaptor.forClass(Map.class);
         verify(client, atLeastOnce()).search(anyString(), body.capture());
         String materialBranch = objectMapper.valueToTree(body.getAllValues())
                 .path(0).path("query").path("bool").path("should").get(0).toString();
-        assertTrue(materialBranch.contains("中值定理"), materialBranch);
+        assertTrue(materialBranch.contains("\"query\":\"中值定理\""), materialBranch);
+        assertFalse(materialBranch.contains("中直定理"), materialBranch);
+    }
+
+    @Test
+    @DisplayName("用户选择仍搜原词时关闭纠错，原样召回和高亮")
+    void explicitOriginalSearchBypassesCorrection() throws Exception {
+        when(client.aliasIndices(anyString())).thenReturn(Set.of("idx_v1"));
+        when(client.search(anyString(), anyMap())).thenReturn(emptyResponse());
+
+        SearchResponse response = service.search(1L, "中直定理", "ALL", "ALL",
+                null, "relevance", null, 20, false);
+
+        verify(correctionService, never()).correct(anyString(), anyString());
+        assertNull(response.suggestion());
+        assertEquals("中直定理", response.effectiveQuery());
+        assertFalse(response.autoCorrected());
+    }
+
+    @Test
+    @DisplayName("term suggester 的纠错词会自动重查，而不是只给一句提示")
+    void spellSuggestionAutomaticallyRerunsQuery() throws Exception {
+        when(client.aliasIndices(anyString())).thenReturn(Set.of("idx_v1"));
+        when(correctionService.correct("极线", "ALL")).thenReturn(null);
+        int[] searches = {0};
+        when(client.search(anyString(), anyMap())).thenAnswer(invocation -> {
+            Map<String, Object> body = invocation.getArgument(1);
+            if (body.containsKey("suggest")) {
+                return objectMapper.readTree("""
+                        {"suggest":{"spell":[{"options":[{"text":"极限"}]}]}}
+                        """);
+            }
+            return searches[0]++ == 0 ? emptyResponse() : twoHitResponse();
+        });
+
+        SearchResponse response = service.search(1L, "极线", "ALL", "ALL",
+                null, "relevance", null, 20);
+
+        assertFalse(response.items().isEmpty());
+        assertEquals("极限", response.suggestion());
+        assertEquals("极限", response.effectiveQuery());
+        assertTrue(response.autoCorrected());
+        verify(client, times(3)).search(anyString(), anyMap());
     }
 
     @Test

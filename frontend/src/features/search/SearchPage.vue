@@ -44,7 +44,12 @@
           </p>
 
           <p
-            v-if="spellSuggestion && spellSuggestion !== activeQuery.q.trim() && !loading"
+            v-if="
+              spellSuggestion &&
+              !autoCorrected &&
+              spellSuggestion !== activeQuery.q.trim() &&
+              !loading
+            "
             class="search-page__spell"
             role="status"
           >
@@ -168,6 +173,7 @@ const items = ref<SearchItem[]>([])
 const loading = ref(false)
 const failure = ref<SearchFailure | null>(null)
 const spellSuggestion = ref<string | null>(null)
+const autoCorrected = ref(false)
 const nextCursor = ref<string | null>(null)
 const hasMore = ref(false)
 const cursorStack = ref<(string | null)[]>([])
@@ -251,6 +257,7 @@ function resetResults(): void {
   items.value = []
   failure.value = null
   spellSuggestion.value = null
+  autoCorrected.value = false
   nextCursor.value = null
   hasMore.value = false
   loading.value = false
@@ -264,6 +271,7 @@ async function runSearch(cursor: string | null, retried = false): Promise<void> 
   searchController = new AbortController()
   loading.value = true
   failure.value = null
+  autoCorrected.value = false
 
   try {
     const response = await fetchSearch(
@@ -275,6 +283,8 @@ async function runSearch(cursor: string | null, retried = false): Promise<void> 
     nextCursor.value = response.nextCursor ?? null
     hasMore.value = Boolean(response.hasMore)
     spellSuggestion.value = response.suggestion ?? null
+    const corrected = Boolean(response.autoCorrected)
+    autoCorrected.value = corrected
   } catch (error) {
     if (token !== searchSeq) return
     const nextFailure = toSearchFailure(error)
@@ -282,6 +292,7 @@ async function runSearch(cursor: string | null, retried = false): Promise<void> 
     nextCursor.value = null
     hasMore.value = false
     spellSuggestion.value = null
+    autoCorrected.value = false
     failure.value = nextFailure
 
     // 契约 §3.4：游标非法时清游标，从第一页重查一次
@@ -324,7 +335,7 @@ function submitSearch(value: string): void {
   }
   if (word) recent.value = pushRecentSearch(word)
   cursorStack.value = []
-  navigateQuery({ ...activeQuery.value, q: word, cursor: null, page: 1 })
+  navigateQuery({ ...activeQuery.value, q: word, autoCorrect: true, cursor: null, page: 1 })
 }
 
 function goLanding(): void {
@@ -333,6 +344,7 @@ function goLanding(): void {
   navigateQuery({
     ...activeQuery.value,
     q: '',
+    autoCorrect: true,
     subjectCode: 'ALL',
     knowledgePointId: null,
     cursor: null,
@@ -346,6 +358,7 @@ function handleSubjectSelect(subject: SearchSubjectCode): void {
   cursorStack.value = []
   navigateQuery({
     ...activeQuery.value,
+    autoCorrect: true,
     subjectCode: subject,
     knowledgePointId: null,
     cursor: null,
@@ -513,6 +526,7 @@ function handleSuggestionSelect(item: SuggestionItem): void {
   navigateQuery({
     ...activeQuery.value,
     q: item.text.trim(),
+    autoCorrect: true,
     knowledgePointId: pointId ?? activeQuery.value.knowledgePointId,
     cursor: null,
     page: 1,
@@ -530,6 +544,7 @@ watch(
     const next = parseSearchQuery(raw as RawQuery)
     const same =
       next.q === activeQuery.value.q &&
+      next.autoCorrect === activeQuery.value.autoCorrect &&
       next.type === activeQuery.value.type &&
       next.subjectCode === activeQuery.value.subjectCode &&
       next.sort === activeQuery.value.sort &&
