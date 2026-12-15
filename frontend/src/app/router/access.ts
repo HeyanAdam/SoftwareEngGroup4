@@ -2,6 +2,7 @@
  * 路由准入判定的纯函数：与 Pinia Store 解耦，便于单测覆盖
  * 「学生不能进后台」「审计员只读可进」「未登录跳对应登录页」等口径。
  */
+import { PERMISSIONS } from '../../shared/constants/permissions'
 
 export type AccessScope = 'user' | 'admin'
 
@@ -25,23 +26,39 @@ export type AccessDecision =
   | { type: 'login' }
   | { type: 'forbidden'; reason: 'scope' | 'permission' | 'role' }
 
-/** 学习计划菜单与路由共用的权限码（数组为「或」逻辑），只在这里定义一次，避免两处漂移 */
-export const STUDY_PLAN_PERMISSIONS = ['study-plan:view', 'study-plan:create'] as const
+/** 学习计划菜单与路由共用的权限码（数组为「或」逻辑），引用共享常量避免两处漂移 */
+export const STUDY_PLAN_PERMISSIONS = [
+  PERMISSIONS.STUDY_PLAN_VIEW,
+  PERMISSIONS.STUDY_PLAN_CREATE,
+] as const
+
+/** 今日页准入权限码：引用共享常量（V35 已下发并授权 STUDENT） */
+export const TODAY_PERMISSION = PERMISSIONS.TODAY_VIEW
 
 /**
- * 学生端登录后的默认落地页（任务A：不再把所有人统一送到 /dashboard）：
- * 1. 有 study-plan:view 或 study-plan:create → /study-plans；
- * 2. 否则有 file:view → /files；
- * 3. 都没有 → /chat（聊天是所有学生的基础能力）。
+ * 答疑准入权限码：契约 02_成员甲 §4.3「无今日权限但有答疑权限 → /learn/qa，
+ * 都没有 → /403」；沿用现有 chat:send 作为答疑能力权限，不新建权限码。
+ */
+export const QA_PERMISSION = PERMISSIONS.CHAT_SEND
+
+/** 模考 / 复试准入权限码：引用共享常量，供侧栏显隐 */
+export const MOCK_PERMISSION = PERMISSIONS.MOCK_VIEW
+export const INTERVIEW_PERMISSION = PERMISSIONS.INTERVIEW_VIEW
+
+/**
+ * 学生端登录后的默认落地页（成员甲 §4.3）：
+ * 1. 有 today:view → /today；
+ * 2. 否则有答疑权限 chat:send → /learn/qa；
+ * 3. 都没有 → /403。
  */
 export function resolveLandingPath(permissions: string[]): string {
-  if (matchPermission(permissions, [...STUDY_PLAN_PERMISSIONS])) {
-    return '/study-plans'
+  if (permissions.includes(TODAY_PERMISSION)) {
+    return '/today'
   }
-  if (permissions.includes('file:view')) {
-    return '/files'
+  if (permissions.includes(QA_PERMISSION)) {
+    return '/learn/qa'
   }
-  return '/chat'
+  return '/403'
 }
 
 /** 任意 admin:* 权限：后台唯一准入口径，不看角色名 */

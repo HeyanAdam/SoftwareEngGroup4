@@ -33,43 +33,53 @@
         <p class="layout__nav-caption">学习空间</p>
         <!-- 当前菜单按路由高亮：默认值随 route.path 变化，刷新后也能保持 -->
         <el-menu router :default-active="activeMenu" class="layout__menu">
-          <!-- AI 伴学：入口页，需 persona:view；与「AI 答疑」是两个动作，不合并 -->
-          <el-menu-item v-if="hasPermission(PERMISSIONS.PERSONA_VIEW)" index="/persona">
+          <!-- 一级入口：今日 / 学习 / 练习 / 报告 / 我（成员甲 §4.4） -->
+          <el-menu-item v-if="hasPermission(TODAY_PERMISSION)" index="/today">
             <span class="layout__nav-dot" aria-hidden="true"></span>
-            <span>AI 伴学</span>
+            <span>今日</span>
           </el-menu-item>
-          <!-- 学习计划：没有 study-plan:* 权限时不渲染（v-if 响应式，权限变化后自动恢复） -->
-          <el-menu-item
-            v-if="hasAnyPermission(STUDY_PLAN_PERMISSIONS)"
-            index="/study-plans"
-          >
+
+          <!-- 学习：答疑 / 资料 / 题库 / 文件 -->
+          <el-sub-menu index="nav-learn">
+            <template #title>
+              <span class="layout__nav-dot" aria-hidden="true"></span>
+              <span>学习</span>
+            </template>
+            <el-menu-item index="/learn/qa">答疑</el-menu-item>
+            <el-menu-item index="/learn/docs">资料</el-menu-item>
+            <el-menu-item v-if="hasPermission(PERMISSIONS.QUESTION_VIEW)" index="/learn/bank">
+              题库
+            </el-menu-item>
+            <el-menu-item v-if="hasPermission(PERMISSIONS.FILE_VIEW)" index="/learn/files">
+              文件
+            </el-menu-item>
+          </el-sub-menu>
+
+          <!-- 练习：错题本 / 模考 / 复试；未完成页按权限码显隐，权限未下发前不占正式菜单 -->
+          <el-sub-menu index="nav-practice">
+            <template #title>
+              <span class="layout__nav-dot" aria-hidden="true"></span>
+              <span>练习</span>
+            </template>
+            <el-menu-item index="/practice/wrong">错题本</el-menu-item>
+            <el-menu-item v-if="hasPermission(MOCK_PERMISSION)" index="/practice/mock">
+              模考
+            </el-menu-item>
+            <el-menu-item v-if="hasPermission(INTERVIEW_PERMISSION)" index="/practice/interview">
+              复试训练
+            </el-menu-item>
+          </el-sub-menu>
+
+          <el-menu-item index="/report">
             <span class="layout__nav-dot" aria-hidden="true"></span>
-            <span>学习计划</span>
+            <span>报告</span>
           </el-menu-item>
-          <el-menu-item index="/settings">
+
+          <el-menu-item index="/me">
             <span class="layout__nav-dot" aria-hidden="true"></span>
-            <span>学习设置</span>
+            <span>我</span>
           </el-menu-item>
-          <!-- 文件：需要 file:view；用 v-if 而不是 v-permission，避免权限恢复后菜单不回来 -->
-          <el-menu-item v-if="hasPermission('file:view')" index="/files">
-            <span class="layout__nav-dot" aria-hidden="true"></span>
-            <span>文件</span>
-          </el-menu-item>
-          <el-menu-item index="/search">
-            <span class="layout__nav-dot" aria-hidden="true"></span>
-            <span>资料搜索</span>
-          </el-menu-item>
-          <el-menu-item index="/chat">
-            <span class="layout__nav-dot" aria-hidden="true"></span>
-            <span>AI 答疑</span>
-          </el-menu-item>
-          <el-menu-item
-            v-if="hasPermission(PERMISSIONS.RECOMMENDATION_VIEW)"
-            index="/recommendations"
-          >
-            <span class="layout__nav-dot" aria-hidden="true"></span>
-            <span>学习推荐</span>
-          </el-menu-item>
+
           <!-- 管理后台入口：按权限码显隐，学生无 admin:user:list / admin:role:list 时不渲染 -->
           <el-menu-item
             v-if="hasAnyPermission(ADMIN_MENU_PERMISSIONS)"
@@ -106,7 +116,11 @@ import { useNotificationStore } from '../stores/notification'
 import { usePersonaStore } from '../stores/persona'
 import { usePermission } from '../../shared/utils/permission'
 import { PERMISSIONS } from '../../shared/constants/permissions'
-import { STUDY_PLAN_PERMISSIONS } from '../router/access'
+import {
+  INTERVIEW_PERMISSION,
+  MOCK_PERMISSION,
+  TODAY_PERMISSION,
+} from '../router/access'
 import NotificationBell from '../../features/notification/components/NotificationBell.vue'
 import NotificationDrawer from '../../features/notification/components/NotificationDrawer.vue'
 import PersonaPet from '../../features/persona/components/PersonaPet.vue'

@@ -1,29 +1,41 @@
 import { describe, expect, it } from 'vitest'
-import { resolveLandingPath, STUDY_PLAN_PERMISSIONS } from '../access'
+import {
+  QA_PERMISSION,
+  resolveLandingPath,
+  STUDY_PLAN_PERMISSIONS,
+  TODAY_PERMISSION,
+} from '../access'
 
 /**
- * 任务A：根路径落地页选择规则的单元测试。
- * 规则：学习计划权限优先 → 文件权限 → 兜底聊天，任何情况下都不再回 /dashboard。
+ * 成员甲 §4.3：根路径落地页选择规则
+ * 1. 有 today:view → /today；
+ * 2. 无今日权限但有答疑权限 → /learn/qa；
+ * 3. 都没有 → /403。
  */
 describe('resolveLandingPath', () => {
-  it('有 study-plan:view → 进入学习计划', () => {
-    expect(resolveLandingPath(['study-plan:view'])).toBe('/study-plans')
+  it('有 today:view → 进入今日页', () => {
+    expect(resolveLandingPath(['today:view'])).toBe('/today')
   })
 
-  it('只有 study-plan:create 也进入学习计划（数组为「或」逻辑）', () => {
-    expect(resolveLandingPath(['study-plan:create'])).toBe('/study-plans')
+  it('同时有今日和答疑权限时，今日优先', () => {
+    expect(resolveLandingPath(['chat:send', 'today:view'])).toBe('/today')
   })
 
-  it('没有学习计划但有 file:view → 进入文件页', () => {
-    expect(resolveLandingPath(['file:view'])).toBe('/files')
+  it('无今日权限但有答疑权限 → 进入答疑页', () => {
+    expect(resolveLandingPath(['chat:send'])).toBe('/learn/qa')
   })
 
-  it('没有任何相关权限 → 兜底聊天页', () => {
-    expect(resolveLandingPath([])).toBe('/chat')
-    expect(resolveLandingPath(['chat:send'])).toBe('/chat')
+  it('两样都没有 → 进入 403', () => {
+    expect(resolveLandingPath([])).toBe('/403')
   })
 
-  it('权限码常量包含学习计划的两个入口权限', () => {
+  it('旧的学习计划/文件权限不再决定落地页，仍回 403', () => {
+    expect(resolveLandingPath(['study-plan:view', 'file:view'])).toBe('/403')
+  })
+
+  it('权限码常量与契约一致', () => {
+    expect(TODAY_PERMISSION).toBe('today:view')
+    expect(QA_PERMISSION).toBe('chat:send')
     expect([...STUDY_PLAN_PERMISSIONS]).toEqual(['study-plan:view', 'study-plan:create'])
   })
 })
