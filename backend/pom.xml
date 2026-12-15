@@ -31,7 +31,27 @@
         <poi.version>5.2.5</poi.version>
         <springdoc.version>2.5.0</springdoc.version>
         <elasticsearch.version>8.15.3</elasticsearch.version>
+        <!-- 安全修复（2026-12-14）：覆盖 Spring Boot 3.2.5 托管的旧版本，
+             Tomcat 10.1.20 / Spring 6.1.6 带多条 Critical CVE（含 RCE、认证绕过、路径穿越）。
+             这两个版本均由 Boot 的属性占位符管理，不改 Boot 本身，回归风险最小。 -->
+        <tomcat.version>10.1.63</tomcat.version>
+        <spring-framework.version>6.1.21</spring-framework.version>
+        <!-- 同上：Netty 4.1.109 存在 handler 层 Critical 漏洞，同小版本线升级不影响 API 兼容性 -->
+        <netty.version>4.1.142.Final</netty.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- 安全修复（2026-12-14）：milvus-sdk 传入的 bcprov-jdk18on 1.78 含 2 个 Critical
+                 （CVE-2025-14813 / CVE-2026-8763），提升到 1.87；仅更换密码学 provider 实现版本，
+                 本项目未直接调用 BouncyCastle API。 -->
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcprov-jdk18on</artifactId>
+                <version>1.87</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>
@@ -130,6 +150,23 @@
                     <groupId>org.slf4j</groupId>
                     <artifactId>slf4j-reload4j</artifactId>
                 </exclusion>
+                <!-- 安全修复（2026-12-14）：本项目只用向量检索，不跑 bulkInsert / 文件导入，
+                     但 SDK 会传递引入以下高危组件，全部排除：
+                     fastjson 1.2.83        CVE-2026-16723 反序列化 RCE
+                     parquet-avro 1.13.1    CVE-2025-30065 任意代码执行
+                     avro 1.11.1            CVE-2024-47561 反序列化 RCE -->
+                <exclusion>
+                    <groupId>com.alibaba</groupId>
+                    <artifactId>fastjson</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.apache.parquet</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.apache.avro</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
             </exclusions>
         </dependency>
 
@@ -215,6 +252,26 @@
                             <artifactId>lombok</artifactId>
                         </exclude>
                     </excludes>
+                </configuration>
+            </plugin>
+            <!-- 安全静态扫描：SpotBugs + find-sec-bugs
+                 用法：mvn spotbugs:spotbugs，结果在 target/spotbugsXml.xml / spotbugs.html -->
+            <plugin>
+                <groupId>com.github.spotbugs</groupId>
+                <artifactId>spotbugs-maven-plugin</artifactId>
+                <version>4.8.6.6</version>
+                <configuration>
+                    <effort>Max</effort>
+                    <threshold>Low</threshold>
+                    <xmlOutput>true</xmlOutput>
+                    <htmlOutput>true</htmlOutput>
+                    <plugins>
+                        <plugin>
+                            <groupId>com.h3xstream.findsecbugs</groupId>
+                            <artifactId>findsecbugs-plugin</artifactId>
+                            <version>1.13.0</version>
+                        </plugin>
+                    </plugins>
                 </configuration>
             </plugin>
         </plugins>

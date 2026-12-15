@@ -13,6 +13,7 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.util.concurrent.ThreadPoolExecutor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 
 @Configuration
@@ -22,11 +23,26 @@ public class WebConfig implements WebMvcConfigurer {
     private final IdempotencyInterceptor idempotencyInterceptor;
     private final AccountStatusGuard accountStatusGuard;
 
-    /** 跨域：生产环境请把 allowedOrigins 收敛到实际前端域名 */
+    /**
+     * 允许跨域的前端源，逗号分隔。
+     *
+     * <p>安全修复（2026-12-14）：原来是 {@code allowedOriginPatterns("*")} +
+     * {@code allowCredentials(true)}，等于允许任意站点带凭证发起跨域请求。
+     * 现改为显式白名单，默认只放本机开发端口，生产用
+     * {@code KAOYAN_CORS_ALLOWED_ORIGINS} 注入正式域名。</p>
+     */
+    @Value("${kaoyan.cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173}")
+    private String allowedOrigins;
+
+    /** 跨域：只允许配置白名单内的前端源 */
     @Override
     public void addCorsMappings(CorsRegistry registry) {
+        String[] origins = allowedOrigins.split(",");
+        for (int i = 0; i < origins.length; i++) {
+            origins[i] = origins[i].trim();
+        }
         registry.addMapping("/**")
-                .allowedOriginPatterns("*")
+                .allowedOrigins(origins)
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
                 .allowCredentials(true)

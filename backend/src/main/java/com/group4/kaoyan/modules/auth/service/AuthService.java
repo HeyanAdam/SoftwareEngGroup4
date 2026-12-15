@@ -6,6 +6,7 @@ import cn.hutool.crypto.digest.BCrypt;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.group4.kaoyan.common.security.RbacSnapshotCache;
 import com.group4.kaoyan.common.security.RoleConstants;
+import com.group4.kaoyan.common.util.LogSafe;
 import com.group4.kaoyan.modules.auth.dto.LoginRequest;
 import com.group4.kaoyan.modules.auth.dto.PasswordResetRequest;
 import com.group4.kaoyan.modules.auth.dto.RegisterRequest;
@@ -92,7 +93,7 @@ public class AuthService {
         if (user == null) {
             loginAttemptService.onFailure(account, client.ipKey());
             loginLogService.record(null, account, false, "账号不存在");
-            log.info("登录失败：账号不存在, account={}, ip={}", account, client.ip());
+            log.info("登录失败：账号不存在, account={}, ip={}", LogSafe.of(account), LogSafe.of(client.ip()));
             throw AuthException.badCredentials();
         }
         if (isDisabled(user)) {
@@ -102,7 +103,7 @@ public class AuthService {
         if (!BCrypt.checkpw(password, user.getPasswordHash())) {
             int failures = loginAttemptService.onFailure(account, client.ipKey());
             loginLogService.record(user.getId(), account, false, "密码错误");
-            log.info("登录失败：密码错误, account={}, ip={}, failures={}", account, client.ip(), failures);
+            log.info("登录失败：密码错误, account={}, ip={}, failures={}", LogSafe.of(account), LogSafe.of(client.ip()), failures);
             throw AuthException.badCredentials();
         }
 
@@ -146,7 +147,7 @@ public class AuthService {
         vo.setHasProfile(userProfileMapper.countByUserId(user.getId()) > 0);
 
         loginLogService.record(user.getId(), user.getUsername(), true, null);
-        log.info("登录成功: userId={}, account={}, ip={}", user.getId(), user.getUsername(), client.ip());
+        log.info("登录成功: userId={}, account={}, ip={}", user.getId(), LogSafe.of(user.getUsername()), LogSafe.of(client.ip()));
         return vo;
     }
 
@@ -205,7 +206,7 @@ public class AuthService {
         // 接口文档 3.2：注册不得自动把第一个注册用户设为管理员，一律绑定 STUDENT
         SysRole studentRole = findRole(RoleConstants.STUDENT);
         if (studentRole == null) {
-            log.warn("注册时未找到 STUDENT 角色，用户 {} 尚未绑定角色，请检查 RbacInitializer", username);
+            log.warn("注册时未找到 STUDENT 角色，用户 {} 尚未绑定角色，请检查 RbacInitializer", LogSafe.of(username));
         } else {
             roleMapper.bindUserRole(user.getId(), studentRole.getId());
             // 新用户刚落库，清掉可能存在的空快照，避免首次鉴权拿着空权限
@@ -219,7 +220,7 @@ public class AuthService {
         vo.setNickname(user.getNickname());
         vo.setToken(StpUtil.getTokenValue());
         vo.setTokenType("Bearer");
-        log.info("注册成功: userId={}, username={}", user.getId(), username);
+        log.info("注册成功: userId={}, username={}", user.getId(), LogSafe.of(username));
         return vo;
     }
 
