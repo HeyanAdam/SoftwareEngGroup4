@@ -292,6 +292,99 @@ public class RecommendationEngine {
         return result;
     }
 
+    /**
+     * 实时画像规则已触发、但已发布题库没有未做题时的异步 AI 兜底。
+     *
+     * <p>仍然绑定实时画像知识点与 REALTIME_PROFILE 场景，不伪装成旧 CHAT 推荐；
+     * 题目生成成功后由后台任务复用保存与 WebSocket 推送链路。</p>
+     */
+    public List<UserRecommendation> generateRealtimeWithAi(Long userId, KnowledgePoint kp,
+                                                            RealtimeProfileView profile,
+                                                            Long sourceMessageId,
+                                                            String studentQuestion,
+                                                            int limit) {
+        if (userId == null || kp == null || kp.getId() == null
+                || studentQuestion == null || studentQuestion.isBlank()) {
+            return List.of();
+        }
+        int wanted = Math.min(Math.max(limit, 1), 3);
+        AiChatQuestionService.GeneratedSet generated = aiChatQuestionService.generateAndPersist(
+                sourceMessageId == null ? 0L : sourceMessageId,
+                studentQuestion, kp, kp.getSubject(), wanted);
+        if (generated == null || generated.questions().isEmpty()) {
+            return List.of();
+        }
+
+        LocalDateTime now = LocalDateTime.now(studyClock);
+        String reason = "近期学习画像显示：掌握度 "
+                + percent(profile == null ? BigDecimal.ZERO : profile.masteryScore())
+                + "，困惑度 " + percent(profile == null ? BigDecimal.ZERO : profile.confusionScore())
+                + "；当前已发布题库暂未找到合适的新题，AI 已围绕"
+                + (sourceMessageId != null && sourceMessageId > 0
+                ? "你最近的问题" : "「" + kp.getName() + "」")
+                + "动态补充练习";
+        List<UserRecommendation> result = new ArrayList<>();
+        for (AiChatQuestionService.GeneratedQuestion item : generated.questions()) {
+            Question question = item.question();
+            int minutes = "EASY".equals(question.getDifficulty()) ? 5
+                    : "HARD".equals(question.getDifficulty()) ? 12 : 8;
+            String title = kp.getName() + " · " + item.focus();
+            UserRecommendation rec = buildRec(
+                    userId, "REALTIME_PROFILE", "KNOWLEDGE_POINT", kp.getId(),
+                    "QUESTION", title, reason, "CREATE_TASK", "加入今日计划", null,
+                    new BigDecimal("0.86"), minutes, kp.getSubject(), kp.getName(),
+                    "RT_AI:" + userId + ":" + kp.getId() + ":QUESTION:" + question.getId());
+            rec.setKnowledgePointId(kp.getId());
+            rec.setQuestionId(question.getId());
+            rec.setReasonCode("AI_GENERATED_REALTIME");
+            rec.setDifficulty(question.getDifficulty());
+            rec.setSuggestedDueAt(suggestedDueAt(now, minutes));
+            rec.setReasonTagsJson(toJson(List.of(
+                    item.focus(), typeName(question.getType()), "AI 动态生成", "实时画像")));
+            result.add(rec);
+        }
+        return result;
+    }
+
+    /**
+     * 根据学生刚问的题目生成一条可立即执行的知识点补充建议。
+     *
+     * <p>它不等待 Flink 画像达到重复提问/错题阈值，是答疑当下的轻量推荐；
+     * 后续画像触发时仍会由练习题或 AI 动态题替换。</p>
+     */
+    public List<UserRecommendation> generateQuestionKnowledgePoint(
+            Long userId, Long sourceMessageId, KnowledgePoint kp, String studentQuestion) {
+        if (userId == null || kp == null || kp.getId() == null
+                || kp.getName() == null || kp.getName().isBlank()) {
+            return List.of();
+        }
+        LocalDateTime now = LocalDateTime.now(studyClock);
+        String ask = normalizeQuestionPreview(studentQuestion);
+        String reason = ask.isBlank()
+                ? "系统从你刚才的问题中识别到「" + kp.getName() + "」，建议先梳理关键概念与易错条件。"
+                : "系统从你刚才问的「" + ask + "」中识别到「" + kp.getName()
+                + "」，建议先梳理关键概念与易错条件。";
+        UserRecommendation rec = buildRec(
+                userId, "REALTIME_PROFILE", "KNOWLEDGE_POINT", kp.getId(),
+                "KNOWLEDGE_POINT", "梳理「" + kp.getName() + "」", reason,
+                "CREATE_TASK", "加入今日计划", null,
+                new BigDecimal("0.90"), 10, kp.getSubject(), kp.getName(),
+                "RT_QUESTION:" + userId + ":" + sourceMessageId + ":KP:" + kp.getId());
+        rec.setKnowledgePointId(kp.getId());
+        rec.setReasonCode("QUESTION_KNOWLEDGE_POINT");
+        rec.setSuggestedDueAt(suggestedDueAt(now, 10));
+        rec.setReasonTagsJson(toJson(List.of("当前提问", "知识点补充", "概念梳理")));
+        return List.of(rec);
+    }
+
+    private static String normalizeQuestionPreview(String question) {
+        if (question == null || question.isBlank()) {
+            return "";
+        }
+        String normalized = question.trim().replaceAll("\\s+", " ");
+        return normalized.length() > 28 ? normalized.substring(0, 28) + "…" : normalized;
+    }
+
     private static String percent(BigDecimal value) {
         if (value == null) {
             return "0%";

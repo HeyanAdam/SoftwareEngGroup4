@@ -1,21 +1,37 @@
 <template>
   <!-- 无 recommendation:view 时整栏不渲染，ChatPage 也不会发请求 -->
-  <section v-if="canView" class="coach-rail" :class="{ 'coach-rail--compact': compact }" data-test="chat-coach-rail">
+  <section
+    v-if="canView"
+    class="coach-rail"
+    :class="{ 'coach-rail--compact': compact, 'coach-rail--standalone': standalone }"
+    data-test="chat-coach-rail"
+  >
     <header class="coach-rail__head">
       <div class="coach-rail__head-row">
         <div class="coach-rail__brand">
           <span class="coach-rail__star" aria-hidden="true">✦</span>
           <span>学习画像推荐</span>
         </div>
-        <button
-          v-if="coachCanRotate && coachPhase === 'READY'"
-          type="button"
-          class="coach-rail__rotate"
-          data-test="rotate-recommendations"
-          @click="handleRotate"
-        >
-          换一批
-        </button>
+        <div class="coach-rail__head-actions">
+          <button
+            v-if="!standalone"
+            type="button"
+            class="coach-rail__link"
+            data-test="open-full-recommendations"
+            @click="openRecommendations"
+          >
+            完整画像
+          </button>
+          <button
+            v-if="coachCanRotate && coachPhase === 'READY'"
+            type="button"
+            class="coach-rail__rotate"
+            data-test="rotate-recommendations"
+            @click="handleRotate"
+          >
+            换一批
+          </button>
+        </div>
       </div>
       <p class="coach-rail__subtitle">{{ subtitle }}</p>
     </header>
@@ -28,55 +44,47 @@
       <el-button size="small" @click="handleRetry">重试</el-button>
     </div>
 
-    <template v-else-if="coachSpotlight">
-      <TransitionGroup name="coach-list" tag="div" class="coach-rail__list">
-        <RecommendationSpotlightCard
-          :key="coachSpotlight.id"
-          :item="coachSpotlight"
-          :phase="itemPhase(coachSpotlight)"
-          :can-update="canUpdate"
-          @accept="handleAccept"
-          @dismiss="handleDismiss"
-          @practice="handlePractice"
-          @preview="handlePreview"
-          @open-plan="openPlan"
-        />
-      </TransitionGroup>
+    <template v-else>
+      <CoachProfilePanel v-if="coachRealtimeStatus" :status="coachRealtimeStatus" />
 
-      <div v-if="coachSecondaryItems.length" class="coach-rail__secondary">
-        <p class="coach-rail__secondary-title">当前共 {{ coachVisibleItems.length }} 条建议</p>
-        <TransitionGroup name="coach-list" tag="div" class="coach-rail__secondary-list">
-          <RecommendationSecondaryCard
-            v-for="item in coachSecondaryItems"
-            :key="item.id"
-            :item="item"
-            :phase="itemPhase(item)"
-            :can-update="canUpdate"
-            @accept="handleAccept"
-            @dismiss="handleDismiss"
-            @practice="handlePractice"
-            @preview="handlePreview"
-          />
+      <template v-if="coachSpotlight">
+        <p class="coach-rail__secondary-title">
+          当前共 {{ coachVisibleItems.length }} 条可执行建议
+        </p>
+        <TransitionGroup name="coach-list" tag="div" class="coach-rail__list">
+          <div v-for="(item, index) in coachVisibleItems" :key="item.id" class="coach-rail__card">
+            <span v-if="index > 0" class="coach-rail__card-order">备选建议 {{ index + 1 }}</span>
+            <RecommendationSpotlightCard
+              :item="item"
+              :phase="itemPhase(item)"
+              :can-update="canUpdate"
+              @accept="handleAccept"
+              @dismiss="handleDismiss"
+              @practice="handlePractice"
+              @preview="handlePreview"
+              @open-plan="openPlan"
+            />
+          </div>
         </TransitionGroup>
-      </div>
 
-      <p class="coach-rail__footnote">
-        根据近期提问、答题正确率和知识点掌握度生成；单次提问只更新画像，不会固定生成新题。
-      </p>
+        <p class="coach-rail__footnote">
+          每次提问先给出知识点补充；画像达到重复求助、错题或高困惑条件后再升级为专项练习。
+        </p>
+      </template>
+
+      <template v-else-if="coachPhase === 'EMPTY' || coachPhase === 'READY'">
+        <p v-if="coachExpired" class="coach-rail__expired">
+          这条建议已过期，新的学习行为达到条件后会再次更新。
+        </p>
+        <CoachEmptyState :title="emptyTitle" :hint="emptyHint" />
+      </template>
+
+      <CoachEmptyState
+        v-else-if="coachPhase === 'IDLE'"
+        title="开始学习后，这里会根据近期画像给下一步"
+        hint="系统会综合提问、答题、正确率和知识点掌握度，达到推荐条件后给出练习。"
+      />
     </template>
-
-    <template v-else-if="coachPhase === 'EMPTY' || coachPhase === 'READY'">
-      <p v-if="coachExpired" class="coach-rail__expired">
-        这条建议已过期，新的学习行为达到条件后会再次更新。
-      </p>
-      <CoachEmptyState />
-    </template>
-
-    <CoachEmptyState
-      v-else-if="coachPhase === 'IDLE'"
-      title="开始学习后，这里会根据近期画像给下一步"
-      hint="系统会综合提问、答题、正确率和知识点掌握度，达到推荐条件后给出练习。"
-    />
 
     <div v-if="acceptToast" class="coach-rail__toast" role="status" data-test="coach-accept-toast">
       <span>{{ acceptToast.message }}</span>
@@ -105,9 +113,9 @@ import { ElMessage } from 'element-plus'
 import { PERMISSIONS } from '../../../shared/constants/permissions'
 import { usePermission } from '../../../shared/utils/permission'
 import CoachEmptyState from './CoachEmptyState.vue'
+import CoachProfilePanel from './CoachProfilePanel.vue'
 import CoachSkeleton from './CoachSkeleton.vue'
 import RecommendationSpotlightCard from './RecommendationSpotlightCard.vue'
-import RecommendationSecondaryCard from './RecommendationSecondaryCard.vue'
 import QuestionPracticeDialog from './QuestionPracticeDialog.vue'
 import QuestionPreviewDialog from './QuestionPreviewDialog.vue'
 import type { ChatRecommendation } from '../recommendation.types'
@@ -124,7 +132,7 @@ import {
   coachPracticeVisible,
   coachPreviewItem,
   coachPreviewVisible,
-  coachSecondaryItems,
+  coachRealtimeStatus,
   coachSpotlight,
   coachVisibleItems,
   dismissCoachRecommendation,
@@ -140,9 +148,10 @@ import {
 
 interface Props {
   compact?: boolean
+  standalone?: boolean
 }
 
-const props = withDefaults(defineProps<Props>(), { compact: false })
+withDefaults(defineProps<Props>(), { compact: false, standalone: false })
 const router = useRouter()
 const { hasPermission } = usePermission()
 const canView = computed(() => hasPermission(PERMISSIONS.RECOMMENDATION_VIEW))
@@ -152,12 +161,49 @@ const acceptToast = ref<{ message: string } | null>(null)
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 
 const subtitle = computed(() => {
+  if (coachRealtimeStatus.value?.state === 'STALE') return '最近 24 小时未收到新的实时画像'
+  if (coachRealtimeStatus.value?.state === 'GENERATING') return 'AI 正在结合最近提问补充练习'
+  if (coachRealtimeStatus.value?.state === 'NO_PROFILE') return '提问或答题后会形成实时学习画像'
   if (coachPhase.value === 'IDLE') return '系统会持续观察近期学习行为'
   if (coachPhase.value === 'WAITING') return '正在等待画像达到推荐条件'
   if (coachPhase.value === 'LOADING') return '正在读取近期学习画像'
   if (coachPhase.value === 'READY' && coachSpotlight.value) return coachHeadline.value
-  if (coachPhase.value === 'EMPTY') return '当前画像暂时不需要额外练习'
+  if (coachPhase.value === 'EMPTY') return '画像状态正常，当前没有可展示的新推荐'
   return '基于近期学习行为的学习建议'
+})
+
+const emptyTitle = computed(() => {
+  switch (coachRealtimeStatus.value?.state) {
+    case 'STALE':
+      return '实时画像暂时没有更新'
+    case 'NO_PROFILE':
+      return '还没有形成实时学习画像'
+    case 'WAITING':
+      return '正在等待推荐触发条件'
+    case 'GENERATING':
+      return 'AI 正在补充个性化练习'
+    case 'NO_CANDIDATE':
+      return '当前暂时没有合适的新题'
+    default:
+      return '当前暂无可展示的实时推荐'
+  }
+})
+
+const emptyHint = computed(() => {
+  switch (coachRealtimeStatus.value?.state) {
+    case 'STALE':
+      return '最近 24 小时没有新的画像写入，实时流作业可能未运行；旧推荐不会继续冒充当前结果。'
+    case 'NO_PROFILE':
+      return '先在 AI 答疑中提问或完成练习，系统收到学习行为后会自动开始计算。'
+    case 'WAITING':
+      return '上方已展示各项触发进度；满足任意一项后，系统会自动选题并推送。'
+    case 'GENERATING':
+      return '生成完成后会自动出现在这里，无需反复刷新或重复提问。'
+    case 'NO_CANDIDATE':
+      return '画像已经达到触发条件，但题目可能做过、在冷却期内，或题库暂时没有匹配题。'
+    default:
+      return '有新推荐时页面会自动更新，上方画像会说明系统当前状态。'
+  }
 })
 
 /** 推荐真正显示后再上报曝光，折叠的次要建议不算曝光 */
@@ -194,6 +240,10 @@ function handlePreview(item: ChatRecommendation): void {
 
 async function handleRotate(): Promise<void> {
   await rotateCoachBatch()
+}
+
+function openRecommendations(): void {
+  void router.push('/recommendations')
 }
 
 function handlePracticeClosed(): void {
@@ -245,7 +295,14 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 
-.coach-rail__rotate {
+.coach-rail__head-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.coach-rail__rotate,
+.coach-rail__link {
   padding: 2px 8px;
   border: 1px solid #cde4bf;
   border-radius: 999px;
@@ -260,7 +317,14 @@ onBeforeUnmount(() => {
     background 140ms ease;
 }
 
-.coach-rail__rotate:hover {
+.coach-rail__link {
+  border-color: transparent;
+  background: transparent;
+  color: var(--el-text-color-secondary);
+}
+
+.coach-rail__rotate:hover,
+.coach-rail__link:hover {
   border-color: #a8cc9c;
   background: #e8f4dd;
 }
@@ -286,54 +350,28 @@ onBeforeUnmount(() => {
   color: var(--el-text-color-secondary);
 }
 
-.coach-rail__list,
-.coach-rail__secondary-list {
+.coach-rail__list {
   display: flex;
   flex-direction: column;
   gap: 9px;
 }
 
-.coach-rail__secondary {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 .coach-rail__secondary-title {
-  margin: 2px 0 0;
+  margin: 0;
   font-size: 11px;
   color: var(--el-text-color-secondary);
 }
 
-.coach-rail__secondary-toggle {
+.coach-rail__card {
   display: flex;
-  align-items: center;
-  gap: 7px;
-  width: 100%;
-  padding: 7px 9px;
-  border: 1px dashed var(--el-border-color-lighter);
-  border-radius: 10px;
-  font: inherit;
-  font-size: 12px;
-  color: var(--el-text-color-regular);
-  text-align: left;
-  cursor: pointer;
-  background: transparent;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.coach-rail__secondary-count {
-  margin-left: auto;
+.coach-rail__card-order {
+  padding-left: 4px;
+  font-size: 10px;
   color: var(--el-text-color-secondary);
-}
-
-.coach-rail__chevron {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  transition: transform 160ms ease;
-}
-
-.coach-rail__chevron--open {
-  transform: rotate(180deg);
 }
 
 .coach-rail__error {
@@ -414,10 +452,42 @@ onBeforeUnmount(() => {
   gap: 10px;
 }
 
+.coach-rail--standalone {
+  gap: 16px;
+}
+
+.coach-rail--standalone .coach-rail__head {
+  padding: 18px 20px;
+  border: 1px solid var(--app-color-border);
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: var(--app-shadow-card);
+}
+
+.coach-rail--standalone .coach-rail__brand {
+  font-size: 18px;
+}
+
+.coach-rail--standalone .coach-rail__subtitle {
+  font-size: 12px;
+}
+
+.coach-rail--standalone .coach-rail__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+}
+
+@media (max-width: 980px) {
+  .coach-rail--standalone .coach-rail__list {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .coach-list-enter-active,
-  .coach-list-leave-active,
-  .coach-rail__chevron {
+  .coach-list-leave-active {
     transition: none;
   }
 }

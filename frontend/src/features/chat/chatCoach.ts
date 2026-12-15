@@ -29,6 +29,7 @@ import type {
   CoachItemPhase,
   CoachRailPhase,
   RecommendationUpdatedMessage,
+  RealtimeRecommendationStatus,
   StudyPlanUpdatedMessage,
   SubmitAttemptResult,
 } from './recommendation.types'
@@ -47,6 +48,7 @@ export const coachItems = ref<ChatRecommendation[]>([])
 export const coachAcceptingIds = ref<number[]>([])
 export const coachErrorMessage = ref('')
 export const coachExpired = ref(false)
+export const coachRealtimeStatus = ref<RealtimeRecommendationStatus | null>(null)
 export const coachPracticeItem = ref<ChatRecommendation | null>(null)
 export const coachPracticeVisible = ref(false)
 export const coachPracticeResult = ref<SubmitAttemptResult | null>(null)
@@ -161,6 +163,9 @@ export const coachHeadline = computed(() => {
   const spotlight = coachSpotlight.value
   const point = spotlight?.knowledgePoint?.name
   if (spotlight?.scene === 'REALTIME_PROFILE') {
+    if (spotlight.reasonTags.includes('当前提问')) {
+      return point ? `根据刚才的问题推荐「${point}」` : '根据刚才的问题推荐知识点'
+    }
     return point ? `根据近期学习画像推荐「${point}」` : '根据近期学习行为推荐'
   }
   return point ? `基于刚才关于「${point}」的提问` : '基于刚才的答疑'
@@ -210,6 +215,21 @@ export function difficultyLabel(difficulty: string | null | undefined): string {
 export function questionTypeLabel(type: string | null | undefined): string {
   if (!type) return '概念判断'
   return QUESTION_TYPE_LABELS[type] ?? type
+}
+
+/** 实时画像更新时间统一按上海时区展示，避免使用浏览器所在时区造成误读。 */
+export function formatProfileUpdatedAt(value: string | null | undefined): string {
+  if (!value) return '未知时间'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '未知时间'
+  return new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date)
 }
 
 /** 不把 EASY/MEDIUM/HARD 裸露给用户，统一成"基础 / 中等 / 提高" */
@@ -345,6 +365,7 @@ export async function loadRealtimeCoach(): Promise<void> {
   try {
     const result = await fetchRealtimeRecommendations(COACH_POOL_LIMIT)
     if (seq !== requestSeq) return
+    coachRealtimeStatus.value = result.realtimeStatus ?? null
     const accepted = coachItems.value.filter((item) => item.status === 'ACCEPTED')
     const merged = mergeChatRecommendations(accepted, result.items ?? [])
     coachItems.value = merged
@@ -535,6 +556,7 @@ export function __resetCoachForTest(): void {
   coachPhase.value = 'IDLE'
   coachErrorMessage.value = ''
   coachExpired.value = false
+  coachRealtimeStatus.value = null
   coachPracticeVisible.value = false
   coachPracticeItem.value = null
   coachPracticeResult.value = null

@@ -7,6 +7,7 @@ import com.group4.kaoyan.common.GlobalExceptionHandler;
 import com.group4.kaoyan.common.security.PermissionConstants;
 import com.group4.kaoyan.common.security.SecurityUtils;
 import com.group4.kaoyan.modules.recommendation.controller.RecommendationController;
+import com.group4.kaoyan.modules.recommendation.stream.RealtimeRecommendationStatusService;
 import com.group4.kaoyan.modules.recommendation.dto.AcceptRecommendationResult;
 import com.group4.kaoyan.modules.recommendation.dto.DismissRecommendationResult;
 import com.group4.kaoyan.modules.recommendation.dto.RecommendationListVO;
@@ -81,7 +82,8 @@ class StudyAndRecommendationApiContractTest {
         mvc = MockMvcBuilders.standaloneSetup(
                         new StudyPlanController(studyPlanService),
                         new StudyTaskController(mock(StudyTaskService.class)),
-                        new RecommendationController(recommendationService))
+                        new RecommendationController(
+                                recommendationService, mock(RealtimeRecommendationStatusService.class)))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setMessageConverters(converter)
                 .build();

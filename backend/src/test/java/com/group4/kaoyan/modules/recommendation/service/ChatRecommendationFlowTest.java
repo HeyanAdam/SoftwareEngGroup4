@@ -10,6 +10,7 @@ import com.group4.kaoyan.modules.learning.constant.LearningEventType;
 import com.group4.kaoyan.modules.learning.dto.KnowledgePointClassification;
 import com.group4.kaoyan.modules.learning.dto.KnowledgeStateView;
 import com.group4.kaoyan.modules.learning.dto.LearningEventCommand;
+import com.group4.kaoyan.modules.learning.dto.RealtimeProfileView;
 import com.group4.kaoyan.modules.learning.entity.LearningEvent;
 import com.group4.kaoyan.modules.learning.service.KnowledgePointResolver;
 import com.group4.kaoyan.modules.learning.service.KnowledgeStateService;
@@ -49,6 +50,7 @@ class ChatRecommendationFlowTest {
     private KnowledgeStateService knowledgeStateService;
     private KnowledgePointResolver resolver;
     private QuestionRecommendationService questionRecommendationService;
+    private AiChatQuestionService aiChatQuestionService;
     private RecommendationEngine engine;
 
     @BeforeEach
@@ -59,11 +61,12 @@ class ChatRecommendationFlowTest {
         knowledgeStateService = mock(KnowledgeStateService.class);
         resolver = mock(KnowledgePointResolver.class);
         questionRecommendationService = mock(QuestionRecommendationService.class);
+        aiChatQuestionService = mock(AiChatQuestionService.class);
         Clock clock = Clock.fixed(NOW.toInstant(ZoneOffset.ofHours(8)), ZoneOffset.ofHours(8));
         engine = new RecommendationEngine(mock(StudyTaskMapper.class), chatService,
                 mock(UserProfileMapper.class), knowledgePointMapper, learningEventService,
                 knowledgeStateService, resolver, questionRecommendationService,
-                mock(AiChatQuestionService.class), clock);
+                aiChatQuestionService, clock);
     }
 
     @Test
@@ -148,6 +151,41 @@ class ChatRecommendationFlowTest {
         assertNotNull(rec.getSuggestedDueAt());
         assertTrue(rec.getReasonTagsJson().contains("条件混淆"));
         assertTrue(rec.getDedupKey().endsWith("QUESTION:31"));
+    }
+
+    @Test
+    @DisplayName("实时画像触发但题库无候选时，AI 兜底仍保存为 REALTIME_PROFILE")
+    void realtimeAiFallbackKeepsRealtimeScene() {
+        KnowledgePoint kp = new KnowledgePoint();
+        kp.setId(KP_ID);
+        kp.setName("全概率公式");
+        kp.setSubject("数学一");
+        Question question = new Question();
+        question.setId(77L);
+        question.setType("SINGLE_CHOICE");
+        question.setDifficulty("MEDIUM");
+        AiChatQuestionService.GeneratedSet generated = new AiChatQuestionService.GeneratedSet(
+                kp, List.of(new AiChatQuestionService.GeneratedQuestion(question, "条件辨析")));
+        when(aiChatQuestionService.generateAndPersist(
+                MESSAGE_ID, "全概率公式为什么需要完备事件组？", kp, "数学一", 3))
+                .thenReturn(generated);
+        RealtimeProfileView profile = new RealtimeProfileView(
+                USER_ID, "MATH1", KP_ID,
+                new BigDecimal("0.30"), new BigDecimal("0.65"),
+                2, 1, new BigDecimal("0.40"), new BigDecimal("0.20"),
+                NOW, 7, MESSAGE_ID);
+
+        List<UserRecommendation> result = engine.generateRealtimeWithAi(
+                USER_ID, kp, profile, MESSAGE_ID, "全概率公式为什么需要完备事件组？", 3);
+
+        assertEquals(1, result.size());
+        UserRecommendation rec = result.get(0);
+        assertEquals("REALTIME_PROFILE", rec.getScene());
+        assertEquals("KNOWLEDGE_POINT", rec.getContextType());
+        assertEquals(KP_ID, rec.getContextId());
+        assertEquals("AI_GENERATED_REALTIME", rec.getReasonCode());
+        assertTrue(rec.getDedupKey().startsWith("RT_AI:"));
+        assertTrue(rec.getReasonTagsJson().contains("AI 动态生成"));
     }
 
     @Test

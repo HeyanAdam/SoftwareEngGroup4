@@ -54,6 +54,37 @@ export interface ChatRecommendation {
 export interface ChatRecommendationList {
   items: ChatRecommendation[]
   generatedAt: string
+  realtimeStatus?: RealtimeRecommendationStatus
+}
+
+export type RealtimeRecommendationState =
+  | 'READY'
+  | 'NO_PROFILE'
+  | 'STALE'
+  | 'WAITING'
+  | 'GENERATING'
+  | 'NO_CANDIDATE'
+
+export interface RealtimeRecommendationStatus {
+  state: RealtimeRecommendationState
+  knowledgePoint: RecommendationKnowledgePoint | null
+  masteryScore: number | null
+  confusionScore: number | null
+  questionCount5m: number
+  wrongCount30m: number
+  correctRate7d: number | null
+  lastActiveAt: string | null
+  profileVersion: number | null
+  profileFresh: boolean
+  triggerReady: boolean
+  triggerProgress: {
+    questionCount5m: number
+    questionCount5mTarget: number
+    wrongCount30m: number
+    wrongCount30mTarget: number
+    confusionScore: number
+    confusionScoreTarget: number
+  }
 }
 
 export interface ChatAcceptResult {

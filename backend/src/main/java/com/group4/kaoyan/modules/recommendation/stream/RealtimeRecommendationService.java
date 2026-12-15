@@ -12,7 +12,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 
@@ -26,6 +25,7 @@ public class RealtimeRecommendationService {
     private final RecommendationEngine recommendationEngine;
     private final RecommendationService recommendationService;
     private final StringRedisTemplate redisTemplate;
+    private final RealtimeAiFallbackScheduler aiFallbackScheduler;
 
     @Value("${kaoyan.realtime-recommendation.throttle-seconds:30}")
     private long throttleSeconds;
@@ -49,7 +49,7 @@ public class RealtimeRecommendationService {
         if (point == null || (point.getStatus() != null && point.getStatus() != 1)) {
             return 0;
         }
-        if (!highNeed(profile)) {
+        if (!RealtimeRecommendationRules.highNeed(profile)) {
             return 0;
         }
         String throttleKey = "learning:recommendation:throttle:"
@@ -70,6 +70,10 @@ public class RealtimeRecommendationService {
         List<UserRecommendation> items = recommendationEngine.generateREALTIME(
                 message.userId(), point, profile, maxItems);
         if (items.isEmpty()) {
+            boolean aiScheduled = aiFallbackScheduler.schedule(
+                    message.userId(), point, profile, message.lastMessageId());
+            log.info("realtime recommendation has no bank candidate userId={} kpId={} aiFallbackScheduled={}",
+                    message.userId(), message.knowledgePointId(), aiScheduled);
             return 0;
         }
         List<UserRecommendation> persisted = recommendationService.saveAndPushRealtime(
@@ -84,14 +88,4 @@ public class RealtimeRecommendationService {
                 && message.subjectCode() != null && !message.subjectCode().isBlank();
     }
 
-    private static boolean highNeed(RealtimeProfileView profile) {
-        BigDecimal confusion = profile.confusionScore() == null
-                ? BigDecimal.ZERO : profile.confusionScore();
-        int repeatedQuestions = profile.questionCount5m() == null ? 0 : profile.questionCount5m();
-        int recentWrong = profile.wrongCount30m() == null ? 0 : profile.wrongCount30m();
-        // 单次提问只更新画像，不立即推题；出现重复求助、错题或明显困惑后才触发。
-        return repeatedQuestions >= 2
-                || recentWrong >= 1
-                || confusion.compareTo(new BigDecimal("0.30")) >= 0;
-    }
 }

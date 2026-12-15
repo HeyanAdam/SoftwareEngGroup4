@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.*;
 public class RecommendationController {
 
     private final RecommendationService recommendationService;
+    private final com.group4.kaoyan.modules.recommendation.stream.RealtimeRecommendationStatusService
+            realtimeStatusService;
 
     /**
      * 查询推荐。首次无缓存时由 Service 自动生成。
@@ -30,8 +32,13 @@ public class RecommendationController {
                                          @RequestParam(required = false) Long contextId,
                                          @RequestParam(required = false) Integer limit,
                                          @RequestParam(defaultValue = "false") boolean refresh) {
-        return R.ok(recommendationService.list(
-                SecurityUtils.currentUserId(), scene, contextType, contextId, limit, refresh));
+        Long userId = SecurityUtils.currentUserId();
+        RecommendationListVO result = recommendationService.list(
+                userId, scene, contextType, contextId, limit, refresh);
+        if ("REALTIME_PROFILE".equals(scene)) {
+            result = realtimeStatusService.enrich(userId, result);
+        }
+        return R.ok(result);
     }
 
     /**

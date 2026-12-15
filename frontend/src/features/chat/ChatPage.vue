@@ -401,8 +401,8 @@ async function handleSelectDoc(file: File): Promise<void> {
 
 /* 右栏实时推荐：和消息区等高、独立滚动，避免长建议把输入框顶下去 */
 .chat-page__coach {
-  flex: 0 0 320px;
-  width: 320px;
+  flex: 0 0 350px;
+  width: 350px;
   min-height: 0;
   overflow-y: auto;
   padding: var(--app-space-3);
@@ -451,8 +451,8 @@ async function handleSelectDoc(file: File): Promise<void> {
 
 /* 聊天区实际宽度不足时，优先保证消息和输入框可读，推荐收进抽屉 */
 .chat-page--with-coach .chat-page__coach {
-  flex-basis: 300px;
-  width: 300px;
+  flex-basis: 340px;
+  width: 340px;
   padding: var(--app-space-2);
 }
 

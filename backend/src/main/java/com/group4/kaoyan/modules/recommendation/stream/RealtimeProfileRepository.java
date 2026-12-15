@@ -47,6 +47,35 @@ public class RealtimeProfileRepository {
     }
 
     /**
+     * 读取用户最近活跃画像。MySQL 投影不含 lastMessageId，因此优先用同一主键读取 Redis 快照。
+     */
+    public RealtimeProfileView loadLatest(Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        RealtimeProfileView row = profileMapper.selectLatestByUser(userId);
+        if (row == null) {
+            return null;
+        }
+        try {
+            String json = redisTemplate.opsForValue().get(
+                    key(row.userId(), row.subjectCode(), row.knowledgePointId()));
+            if (json != null && !json.isBlank()) {
+                RealtimeProfileView cached = parseRedisProfile(json);
+                if (cached != null && cached.profileVersion() != null
+                        && row.profileVersion() != null
+                        && cached.profileVersion() < row.profileVersion()) {
+                    return row;
+                }
+                return cached;
+            }
+        } catch (Exception e) {
+            log.warn("读取最新Redis实时画像失败，回退MySQL userId={} err={}", userId, e.getMessage());
+        }
+        return row;
+    }
+
+    /**
      * Flink Redis 快照的 lastActiveAt 带时区，而 MySQL 映射使用 LocalDateTime。
      * 在边界处显式归一化，避免正常画像因一个时间字段格式回退数据库。
      */

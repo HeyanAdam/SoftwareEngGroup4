@@ -20,6 +20,7 @@ kaoyan:
     enabled: ${SEARCH_ENABLED:false}
   realtime-recommendation:
     enabled: ${REALTIME_RECOMMENDATION_ENABLED:false}
+    ai-fallback-enabled: ${RECOMMENDATION_AI_FALLBACK_ENABLED:false}
   mq:
     doc-parse-enabled: ${MQ_DOC_PARSE_ENABLED:true}
 

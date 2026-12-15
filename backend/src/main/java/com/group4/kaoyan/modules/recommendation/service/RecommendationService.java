@@ -108,12 +108,8 @@ public class RecommendationService {
         // CHAT 只返回当前答疑上下文的推荐，避免不同会话串推荐
         boolean scoped = "CHAT".equals(scene) && contextId != null;
         boolean realtimeProfile = "REALTIME_PROFILE".equals(scene);
-        Long realtimeKnowledgePointId = realtimeProfile
-                ? recommendationMapper.selectLatestRealtimeKnowledgePointId(userId)
-                : null;
         List<UserRecommendation> existing = realtimeProfile
-                ? recommendationMapper.selectActiveByUserSceneAndKnowledgePoint(
-                        userId, scene, realtimeKnowledgePointId, now)
+                ? recommendationMapper.selectActiveByUserScene(userId, scene, now)
                 : scoped
                 ? recommendationMapper.selectActiveByUserSceneAndContext(
                         userId, scene, normalizedContextType, contextId, now)
@@ -154,6 +150,66 @@ public class RecommendationService {
 
         List<RecommendationVO> items = existing.stream().map(this::toVO).toList();
         return new RecommendationListVO(items, StudyTimeUtils.toOffset(now));
+    }
+
+    /**
+     * 根据学生刚问的问题立即生成知识点补充建议并推送。
+     *
+     * <p>这是答疑当下的基础推荐；不到画像触发阈值也能展示。旧实时建议会被替换，
+     * 避免多个问题产生的知识点卡片同时堆叠。</p>
+     */
+    @Transactional
+    public List<UserRecommendation> generateAndPushQuestionKnowledgePoint(
+            Long userId, Long sourceMessageId, Long knowledgePointId, String question) {
+        if (userId == null || sourceMessageId == null || knowledgePointId == null) {
+            return List.of();
+        }
+        KnowledgePoint point = knowledgePointMapper.selectById(knowledgePointId);
+        if (point == null || (point.getStatus() != null && point.getStatus() != 1)) {
+            return List.of();
+        }
+        List<UserRecommendation> generated = recommendationEngine.generateQuestionKnowledgePoint(
+                userId, sourceMessageId, point, question);
+        if (generated.isEmpty()) {
+            return List.of();
+        }
+        List<UserRecommendation> persisted = new ArrayList<>();
+        for (UserRecommendation rec : generated) {
+            try {
+                recommendationMapper.insert(rec);
+                persisted.add(rec);
+            } catch (DataIntegrityViolationException e) {
+                log.debug("当前问题知识点建议已存在 userId={} dedupKey={}",
+                        userId, rec.getDedupKey());
+            }
+        }
+        if (persisted.isEmpty()) {
+            return List.of();
+        }
+        recommendationMapper.expireActiveRealtimeForUserExcept(
+                userId, persisted.stream().map(UserRecommendation::getId).toList());
+
+        String eventId = UUID.randomUUID().toString().replace("-", "");
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("eventId", eventId);
+        payload.put("scene", "REALTIME_PROFILE");
+        payload.put("contextType", "KNOWLEDGE_POINT");
+        payload.put("contextId", point.getId());
+        payload.put("knowledgePointId", point.getId());
+        payload.put("reason", persisted.get(0).getReason());
+        payload.put("items", persisted.stream().map(this::toVO).toList());
+        afterCommit(() -> {
+            try {
+                delivery.pushToUser(userId, new RealtimeOutboundMessage(
+                        RealtimeProtocol.TYPE_RECOMMENDATION_UPDATED,
+                        "push-question-kp-" + eventId,
+                        null, null, StudyTimeUtils.nowOffset().toString(), payload));
+            } catch (Exception e) {
+                log.warn("当前问题知识点推荐推送失败 userId={} kpId={} err={}",
+                        userId, point.getId(), e.getMessage());
+            }
+        });
+        return persisted;
     }
 
     private List<UserRecommendation> generateByScene(Long userId, String scene, Long contextId) {

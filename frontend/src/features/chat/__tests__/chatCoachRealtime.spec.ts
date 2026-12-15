@@ -23,6 +23,7 @@ import {
   coachCanRotate,
   coachContextId,
   coachItems,
+  coachRealtimeStatus,
   coachRotation,
   coachSpotlight,
   difficultyLabel,
@@ -261,12 +262,35 @@ describe('实时推荐池', () => {
     vi.mocked(fetchRealtimeRecommendations).mockResolvedValue({
       items: [recommendation(7)],
       generatedAt: '2026-12-05T14:30:00+08:00',
+      realtimeStatus: {
+        state: 'READY',
+        knowledgePoint: { id: 5, code: 'KP_MATH1_PROB_005', name: '全概率公式' },
+        masteryScore: 0.4,
+        confusionScore: 0.2,
+        questionCount5m: 2,
+        wrongCount30m: 0,
+        correctRate7d: 0.75,
+        lastActiveAt: '2026-12-05T14:20:00+08:00',
+        profileVersion: 7,
+        profileFresh: true,
+        triggerReady: true,
+        triggerProgress: {
+          questionCount5m: 2,
+          questionCount5mTarget: 2,
+          wrongCount30m: 0,
+          wrongCount30mTarget: 1,
+          confusionScore: 0.2,
+          confusionScoreTarget: 0.3,
+        },
+      },
     })
 
     await loadRealtimeCoach()
 
     expect(fetchRealtimeRecommendations).toHaveBeenCalledWith(5)
     expect(coachItems.value.map((item) => item.id)).toEqual([7])
+    expect(coachRealtimeStatus.value?.state).toBe('READY')
+    expect(coachRealtimeStatus.value?.questionCount5m).toBe(2)
   })
 
   it('收到实时画像推送后重新读取服务端推荐池，移除已过期旧卡片', async () => {

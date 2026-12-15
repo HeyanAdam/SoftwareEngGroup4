@@ -140,21 +140,50 @@ class RecommendationServiceTest {
     }
 
     @Test
-    @DisplayName("list:REALTIME_PROFILE 只返回最近活跃画像知识点")
-    void realtimeListScopesToLatestKnowledgePoint() {
+    @DisplayName("list:REALTIME_PROFILE 返回当前有效实时推荐池")
+    void realtimeListReturnsActiveRealtimePool() {
         UserRecommendation current = rec(9L, "ACTIVE", new BigDecimal("0.88"));
         current.setScene("REALTIME_PROFILE");
         current.setKnowledgePointId(3L);
-        when(recommendationMapper.selectLatestRealtimeKnowledgePointId(USER_ID)).thenReturn(3L);
-        when(recommendationMapper.selectActiveByUserSceneAndKnowledgePoint(
-                USER_ID, "REALTIME_PROFILE", 3L, NOW)).thenReturn(List.of(current));
+        when(recommendationMapper.selectActiveByUserScene(
+                USER_ID, "REALTIME_PROFILE", NOW)).thenReturn(List.of(current));
 
         RecommendationListVO result =
                 service.list(USER_ID, "REALTIME_PROFILE", null, null, 3);
 
         assertEquals(List.of(9L), result.items().stream().map(RecommendationVO::id).toList());
-        verify(recommendationMapper, never()).selectActiveByUserScene(
-                anyLong(), anyString(), any());
+        verify(recommendationMapper).selectActiveByUserScene(
+                USER_ID, "REALTIME_PROFILE", NOW);
+        verify(recommendationMapper, never()).selectActiveByUserSceneAndKnowledgePoint(
+                anyLong(), anyString(), anyLong(), any());
+    }
+
+    @Test
+    @DisplayName("刚问的问题可直接生成知识点补充并替换旧实时建议")
+    void questionKnowledgePointIsPersistedAndPushed() {
+        KnowledgePoint point = new KnowledgePoint();
+        point.setId(5L);
+        point.setName("洛必达法则");
+        point.setSubject("数学一");
+        point.setStatus(1);
+        when(knowledgePointMapper.selectById(5L)).thenReturn(point);
+        when(recommendationMapper.insert(any(UserRecommendation.class))).thenAnswer(invocation -> {
+            UserRecommendation rec = invocation.getArgument(0);
+            rec.setId(61L);
+            return 1;
+        });
+
+        List<UserRecommendation> result = service.generateAndPushQuestionKnowledgePoint(
+                USER_ID, 100L, 5L, "洛必达法则什么时候不能直接使用？");
+
+        assertEquals(1, result.size());
+        UserRecommendation rec = result.get(0);
+        assertEquals("REALTIME_PROFILE", rec.getScene());
+        assertEquals("KNOWLEDGE_POINT", rec.getType());
+        assertEquals("KNOWLEDGE_POINT", rec.getContextType());
+        assertEquals("QUESTION_KNOWLEDGE_POINT", rec.getReasonCode());
+        assertTrue(rec.getReason().contains("洛必达法则"));
+        verify(recommendationMapper).expireActiveRealtimeForUserExcept(USER_ID, List.of(61L));
     }
 
     // ===== list 缓存与排序 =====
