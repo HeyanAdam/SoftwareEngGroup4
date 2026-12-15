@@ -66,6 +66,12 @@ public class RealtimeProperties {
             "http://127.0.0.1:5173"
     ));
 
+    /**
+     * 对外提供前端页面的端口（nginx）。大于 0 时，Origin 主机是本机自己的地址
+     * 且端口等于它就放行，局域网用户用 IP 访问、本机换 IP 都不用改白名单。
+     */
+    private int publicPort;
+
     /** 空闲扫描间隔：默认 10 秒扫一次，不需要很精确。 */
     private long idleSweepIntervalMs = 10_000L;
 }

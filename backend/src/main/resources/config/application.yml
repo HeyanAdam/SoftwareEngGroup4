@@ -253,6 +253,8 @@ kaoyan:
     max-concurrent-generations-per-connection: ${REALTIME_MAX_CONCURRENT_PER_CONNECTION:1}
     max-field-length: ${REALTIME_MAX_FIELD_LENGTH:64}
     allowed-origins: ${REALTIME_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+    # 对外页面端口（nginx）；大于 0 时本机地址 + 该端口的 Origin 自动放行
+    public-port: ${NGINX_PORT:8088}
   realtime-recommendation:
     enabled: ${REALTIME_RECOMMENDATION_ENABLED:true}
     learning-topic: ${KAFKA_LEARNING_TOPIC:kaoyan.learning-events.v1}
@@ -273,6 +275,9 @@ kaoyan:
 
 minio:
   endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+  # 预签名下载地址的对外地址；留空则按当前请求的 Host 推导（本机换 IP 无需改配置）
+  public-endpoint: ${MINIO_PUBLIC_ENDPOINT:}
   access-key: ${MINIO_ACCESS_KEY:minioadmin}
   secret-key: ${MINIO_SECRET_KEY:minioadmin}
   bucket: ${MINIO_BUCKET:kaoyan-files}
+  region: ${MINIO_REGION:us-east-1}

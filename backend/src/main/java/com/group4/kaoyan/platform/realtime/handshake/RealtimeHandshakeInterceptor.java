@@ -19,9 +19,14 @@ import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.net.URI;
+import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * 握手鉴权（B-1 第 4、5 步）：连接建立的<b>唯一</b>入口关卡。
@@ -48,6 +53,17 @@ public class RealtimeHandshakeInterceptor implements HandshakeInterceptor {
     private final AccountStatusGuard accountStatusGuard;
     private final RbacSnapshotCache rbacSnapshotCache;
     private final RealtimeProperties properties;
+
+    private static final Pattern IP_LITERAL = Pattern.compile("^[0-9.]+$|^[0-9a-fA-F:]+$");
+    private static final String LOCAL_HOST_NAME = resolveLocalHostName();
+
+    private static String resolveLocalHostName() {
+        try {
+            return InetAddress.getLocalHost().getHostName();
+        } catch (Exception e) {
+            return "";
+        }
+    }
 
     @Override
     public boolean beforeHandshake(ServerHttpRequest request,
@@ -100,16 +116,21 @@ public class RealtimeHandshakeInterceptor implements HandshakeInterceptor {
     /**
      * Origin 白名单判断：允许配置 {@code http://localhost:*} 这种端口通配；
      * 没有 Origin 头（Postman / 自动化测试客户端）视为合法，浏览器请求则必须匹配。
+     * Origin 的主机就是本机自己的地址时直接放行，局域网用户用 IP 访问、
+     * 本机换 IP 之后都不必再改白名单。
      */
     boolean originAllowed(String origin) {
         if (origin == null || origin.isBlank()) {
+            return true;
+        }
+        String target = stripTrailingSlash(origin.trim());
+        if (servedByThisMachine(target)) {
             return true;
         }
         List<String> allowed = properties.getAllowedOrigins();
         if (allowed == null || allowed.isEmpty()) {
             return false;
         }
-        String target = stripTrailingSlash(origin.trim());
         for (String candidate : allowed) {
             if (candidate == null || candidate.isBlank()) {
                 continue;
@@ -128,6 +149,49 @@ public class RealtimeHandshakeInterceptor implements HandshakeInterceptor {
             }
         }
         return false;
+    }
+
+    /** Origin 的主机是不是本机（回环、主机名、任一网卡地址）且端口就是对外页面端口。只解析字面 IP，避免被外部域名拖慢握手。 */
+    private boolean servedByThisMachine(String origin) {
+        int publicPort = properties.getPublicPort();
+        if (publicPort <= 0) {
+            return false;
+        }
+        try {
+            URI uri = URI.create(origin);
+            if (uri.getPort() != publicPort) {
+                return false;
+            }
+            String host = uri.getHost();
+            if (host == null || host.isBlank()) {
+                return false;
+            }
+            if (host.startsWith("[") && host.endsWith("]")) {
+                host = host.substring(1, host.length() - 1);
+            }
+            if (host.equalsIgnoreCase("localhost") || host.equalsIgnoreCase(LOCAL_HOST_NAME)) {
+                return true;
+            }
+            if (!IP_LITERAL.matcher(host).matches()) {
+                return false;
+            }
+            InetAddress address = InetAddress.getByName(host);
+            if (address.isLoopbackAddress() || address.isAnyLocalAddress()) {
+                return true;
+            }
+            Enumeration<NetworkInterface> nics = NetworkInterface.getNetworkInterfaces();
+            while (nics != null && nics.hasMoreElements()) {
+                Enumeration<InetAddress> addresses = nics.nextElement().getInetAddresses();
+                while (addresses.hasMoreElements()) {
+                    if (addresses.nextElement().equals(address)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private String queryParam(ServerHttpRequest request, String name) {
