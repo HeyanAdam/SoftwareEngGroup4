@@ -1,8 +1,18 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { UNAUTHORIZED_EVENT, type UnauthorizedDetail } from '../../shared/api/request'
+import { PERMISSIONS } from '../../shared/constants/permissions'
 import { useAuthStore } from '../stores/auth'
 import { useAdminAuthStore } from '../stores/adminAuth'
-import { decideAccess, hasAdminScope, resolveLandingPath } from './access'
+import {
+  decideAccess,
+  hasAdminScope,
+  INTERVIEW_PERMISSION,
+  MOCK_PERMISSION,
+  resolveLandingPath,
+  SCHOOL_PERMISSION,
+  STUDY_PLAN_PERMISSIONS,
+  TODAY_PERMISSION,
+} from './access'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -14,6 +24,8 @@ declare module 'vue-router' {
     roles?: string[]
     /** 是否为后台路由域：true 时使用后台 Store / 令牌 / 登录页 */
     adminScope?: boolean
+    /** 页面标题：占位组件据此显示所属页面名 */
+    title?: string
   }
 }
 
@@ -112,55 +124,154 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/',
-    // 兜底指到 /chat；真正按权限挑落地页在 beforeEach 里做（那时权限快照已恢复）
-    redirect: '/chat',
+    // 兜底指到 /today；真正按权限挑落地页在 beforeEach 里做（那时权限快照已恢复）
+    redirect: '/today',
     component: () => import('../layouts/MainLayout.vue'),
     meta: { requiresAuth: true },
     children: [
+      // ---- D1 路由壳：旧地址全部重定向到新主线，避免 404 与二次重定向链 ----
       {
-        // 兼容旧书签：健康检查占位页已移除，旧地址统一回学生答疑
+        // 旧健康检查书签：直达最终地址，不经过 /chat 中转
         path: 'dashboard',
-        redirect: '/chat',
+        redirect: '/learn/qa',
+      },
+      {
+        path: 'chat',
+        name: 'Chat',
+        // SearchPage 通过 name:'Chat' 带 query 跳转（问 AI），重定向必须保留 name 与 query
+        redirect: (to) => ({ path: '/learn/qa', query: to.query }),
+      },
+      {
+        path: 'search',
+        name: 'Search',
+        redirect: (to) => ({ path: '/learn/docs', query: to.query }),
+      },
+      {
+        path: 'files',
+        name: 'File',
+        redirect: (to) => ({ path: '/learn/files', query: to.query }),
+      },
+      {
+        path: 'settings',
+        name: 'StudySettings',
+        redirect: (to) => ({ path: '/me', query: to.query }),
+      },
+      // ---- 两条「旧地址不重定向」的例外：保留真实页面，理由见 PR 说明 ----
+      // 1) /study-plans：通知 actionPath 仍大量指向它，今日页也还没接管学习计划；
+      // 2) /persona：桌宠点击与「去打卡」都靠它进入，且打卡靠 ?checkin=1 开弹窗。
+      // 直接重定向会让已验收功能失去入口（/me 目前没有 persona 分区、不读 tab 参数）。
+      // 待今日页接管学习计划、/me 具备 persona 分区后，再按手册 §4.2 切回重定向。
+      {
+        path: 'study-plans',
+        name: 'StudyPlan',
+        component: () => import('../../features/studyplan/StudyPlanPage.vue'),
+        meta: { title: '学习计划', permission: [...STUDY_PLAN_PERMISSIONS] },
+      },
+      {
+        path: 'recommendations',
+        name: 'Recommendations',
+        // 保留原 query，并统一带上 rail=1（答疑页右栏推荐）
+        redirect: (to) => ({ path: '/learn/qa', query: { ...to.query, rail: '1' } }),
       },
       {
         path: 'persona',
         name: 'Persona',
         component: () => import('../../features/persona/PersonaPage.vue'),
-        meta: { permission: 'persona:view' },
+        meta: { title: 'AI 伴学', permission: PERMISSIONS.PERSONA_VIEW },
+      },
+      // ---- 新主线路由：已完成页面复用现有组件，未完成页面挂统一占位组件 ----
+      {
+        path: 'today',
+        name: 'Today',
+        component: () => import('../../features/today/TodayPage.vue'),
+        meta: { title: '今日', permission: TODAY_PERMISSION },
       },
       {
-        path: 'study-plans',
-        name: 'StudyPlan',
-        component: () => import('../../features/studyplan/StudyPlanPage.vue'),
-        meta: { permission: ['study-plan:view', 'study-plan:create'] },
-      },
-      {
-        path: 'settings',
-        name: 'StudySettings',
-        component: () => import('../../features/settings/StudySettingsPage.vue'),
-      },
-      {
-        path: 'files',
-        name: 'File',
-        component: () => import('../../features/file/FilePage.vue'),
-        meta: { permission: 'file:view' },
-      },
-      {
-        // 全文搜索（合作契约 §5.1）：无 q 为搜索首页，带 q 为结果页，同一路由切换
-        path: 'search',
-        name: 'Search',
-        component: () => import('../../features/search/SearchPage.vue'),
-      },
-      {
-        path: 'chat',
-        name: 'Chat',
+        path: 'learn/qa',
+        name: 'LearnQA',
         component: () => import('../../features/chat/ChatPage.vue'),
+        meta: { title: '答疑' },
       },
       {
-        path: 'recommendations',
-        name: 'Recommendations',
-        component: () => import('../../features/chat/RealtimeRecommendationPage.vue'),
-        meta: { permission: 'recommendation:view' },
+        path: 'learn/docs',
+        name: 'LearnDocs',
+        component: () => import('../../features/search/SearchPage.vue'),
+        meta: { title: '资料' },
+      },
+      {
+        path: 'learn/bank',
+        name: 'LearnBank',
+        component: () => import('../components/RoutePlaceholder.vue'),
+        meta: { title: '题库', permission: PERMISSIONS.QUESTION_VIEW },
+      },
+      {
+        path: 'learn/files',
+        name: 'LearnFiles',
+        component: () => import('../../features/file/FilePage.vue'),
+        meta: { title: '文件', permission: PERMISSIONS.FILE_VIEW },
+      },
+      {
+        path: 'practice/wrong',
+        name: 'PracticeWrong',
+        component: () => import('../../features/wrongbook/WrongBookPage.vue'),
+        meta: { title: '错题本' },
+      },
+      {
+        // deepLink QUESTION 落点（V1.1 §4）：缺了就是点进去 404，D1 先建壳
+        path: 'practice/question/:questionId',
+        name: 'PracticeQuestion',
+        component: () => import('../components/RoutePlaceholder.vue'),
+        meta: { title: '做题', permission: PERMISSIONS.QUESTION_VIEW },
+      },
+      {
+        path: 'practice/mock',
+        name: 'PracticeMock',
+        component: () => import('../components/RoutePlaceholder.vue'),
+        meta: { title: '模考', permission: MOCK_PERMISSION },
+      },
+      {
+        path: 'practice/mock/:paperId',
+        name: 'PracticeMockPaper',
+        component: () => import('../components/RoutePlaceholder.vue'),
+        meta: { title: '模考答题', permission: MOCK_PERMISSION },
+      },
+      {
+        path: 'practice/mock/:paperId/report',
+        name: 'PracticeMockReport',
+        component: () => import('../components/RoutePlaceholder.vue'),
+        meta: { title: '模考报告', permission: MOCK_PERMISSION },
+      },
+      {
+        path: 'practice/interview',
+        name: 'PracticeInterview',
+        component: () => import('../components/RoutePlaceholder.vue'),
+        meta: { title: '复试训练', permission: INTERVIEW_PERMISSION },
+      },
+      {
+        // deepLink INTERVIEW 落点（V1.1 §4）
+        path: 'practice/interview/:sessionId',
+        name: 'PracticeInterviewSession',
+        component: () => import('../components/RoutePlaceholder.vue'),
+        meta: { title: '复试会话', permission: INTERVIEW_PERMISSION },
+      },
+      {
+        path: 'report',
+        name: 'Report',
+        component: () => import('../../features/report/ReportPage.vue'),
+        meta: { title: '报告' },
+      },
+      {
+        // deepLink SCHOOL 落点（V1.1 §4）
+        path: 'report/schools/:schoolMajorId',
+        name: 'ReportSchoolDetail',
+        component: () => import('../components/RoutePlaceholder.vue'),
+        meta: { title: '院校专业详情', permission: SCHOOL_PERMISSION },
+      },
+      {
+        path: 'me',
+        name: 'Me',
+        component: () => import('../../features/settings/StudySettingsPage.vue'),
+        meta: { title: '我' },
       },
     ],
   },
@@ -243,8 +354,8 @@ router.beforeEach(async (to) => {
     return { name: 'Login', query: { redirect: to.fullPath } }
   }
 
-  // 根路径：按当前权限挑默认落地页（学习计划 → 文件 → 聊天），不再统一送控制台。
-  // '/' 的静态 redirect 会先把目标改写成 /chat，所以这里同时看 redirectedFrom。
+  // 根路径：按当前权限挑默认落地页（今日 → 答疑 → 403），不再统一送旧地址。
+  // '/' 的静态 redirect 会先把目标改写成 /today，所以这里同时看 redirectedFrom。
   if (to.path === '/' || to.redirectedFrom?.path === '/') {
     const landing = resolveLandingPath(userStore.permissions)
     if (landing !== to.path) {
