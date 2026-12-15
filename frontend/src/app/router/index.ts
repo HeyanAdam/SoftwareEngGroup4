@@ -170,7 +170,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'today',
         name: 'Today',
-        component: () => import('../../features/today/PlaceholderPage.vue'),
+        component: () => import('../../features/today/TodayPage.vue'),
         meta: { title: '今日', permission: TODAY_PERMISSION },
       },
       {
@@ -200,7 +200,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'practice/wrong',
         name: 'PracticeWrong',
-        component: () => import('../../features/today/PlaceholderPage.vue'),
+        component: () => import('../../features/wrongbook/WrongBookPage.vue'),
         meta: { title: '错题本' },
       },
       {
@@ -244,7 +244,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'report',
         name: 'Report',
-        component: () => import('../../features/today/PlaceholderPage.vue'),
+        component: () => import('../../features/report/ReportPage.vue'),
         meta: { title: '报告' },
       },
       {
