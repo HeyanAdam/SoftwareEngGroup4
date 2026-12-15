@@ -6,7 +6,9 @@ public record SearchResponse(
         List<SearchItem> items,
         String nextCursor,
         boolean hasMore,
-        String suggestion) {
+        String suggestion,
+        String effectiveQuery,
+        boolean autoCorrected) {
 
     public record SearchItem(
             String id,

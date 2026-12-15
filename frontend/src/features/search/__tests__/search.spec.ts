@@ -89,6 +89,8 @@ function response(overrides: Partial<SearchResponse> = {}): SearchResponse {
     nextCursor: null,
     hasMore: false,
     suggestion: null,
+    effectiveQuery: '',
+    autoCorrected: false,
     ...overrides,
   }
 }
@@ -161,6 +163,7 @@ describe('URL 状态', () => {
       sort: 'difficulty',
       size: '80',
       knowledgePointId: '0',
+      autoCorrect: 'false',
     })
 
     expect(query.q).toBe('拉格朗日')
@@ -170,6 +173,7 @@ describe('URL 状态', () => {
     expect(query.size).toBe(50)
     expect(query.knowledgePointId).toBeNull()
     expect(query.cursor).toBeNull()
+    expect(query.autoCorrect).toBe(false)
   })
 
   it('写入 URL 时省略默认值', () => {
@@ -184,6 +188,24 @@ describe('URL 状态', () => {
     })
 
     expect(location).toEqual({ q: '拉格朗日', type: 'LECTURE', cursor: 'abc' })
+  })
+
+  it('原词搜索关闭自动纠错时写入 URL，默认自动纠错不写冗余参数', () => {
+    const base = {
+      q: '中直定理',
+      type: 'ALL' as const,
+      subjectCode: 'ALL' as const,
+      knowledgePointId: null,
+      sort: 'relevance' as const,
+      cursor: null,
+      size: 20,
+    }
+
+    expect(buildSearchLocation({ ...base, autoCorrect: false })).toEqual({
+      q: '中直定理',
+      autoCorrect: 'false',
+    })
+    expect(buildSearchLocation({ ...base, autoCorrect: true })).toEqual({ q: '中直定理' })
   })
 
   it('最近搜索去重并置顶，最多 8 条', () => {
@@ -208,6 +230,10 @@ describe('高亮清洗', () => {
     expect(safe).not.toContain('onerror')
     expect(safe).not.toContain('<b>')
     expect(safe).toContain('粗体')
+  })
+
+  it('相邻分词高亮合并成一个连续短语', () => {
+    expect(sanitizeHighlight('<em>中值</em><em>定理</em>')).toBe('<em>中值定理</em>')
   })
 
   it('空值返回空串', () => {
@@ -562,13 +588,18 @@ describe('老师验收项回归', () => {
     expect(highlighted.text()).toBe('二重')
   })
 
-  it('错字：联想第一条是纠错项，并只高亮改动的字', async () => {
+  it('错字：联想像普通搜索建议，优先展示字面匹配并高亮用户输入，纠错词不高亮', async () => {
     await mountPage('/search')
     vi.useFakeTimers()
     fetchSuggestionsMock.mockResolvedValue({
       items: [
-        { text: '中值定理', kind: 'CORRECTION', highlight: '中<em>值</em>定理', subjectCode: null },
-        { text: '中值定理', kind: 'KNOWLEDGE_POINT', highlight: '中值定理', knowledgePointId: 6001 },
+        {
+          text: '中直定理公式',
+          kind: 'DOCUMENT',
+          highlight: '<em>中直定理</em>公式',
+          docId: 12,
+        },
+        { text: '中值定理', kind: 'CORRECTION', highlight: '中值定理', subjectCode: null },
       ],
     })
 
@@ -578,27 +609,37 @@ describe('老师验收项回归', () => {
     await vi.advanceTimersByTimeAsync(300)
     await tick()
 
-    const first = wrapper!.findAll('.suggestion-list__item')[0]
-    expect(first.text()).toContain('中值定理')
-    expect(first.find('em').text()).toBe('值')
+    const rows = wrapper!.findAll('.suggestion-list__item')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].find('.suggestion-list__icon').exists()).toBe(true)
+    expect(rows[0].find('em').text()).toBe('中直定理')
+    expect(rows[1].find('em').exists()).toBe(false)
+    expect(rows[1].text()).toBe('中值定理')
+    expect(wrapper!.find('.suggestion-list__kind').exists()).toBe(false)
   })
 
-  it('错字：有结果时也提示「您是不是要找」，点一下换成正确关键词', async () => {
+  it('错字：输入框保留原词，结果直接按正确词召回且不额外显示纠错横幅', async () => {
     fetchSearchMock.mockResolvedValue(
-      response({ items: [lecture, question], suggestion: '中值定理' }),
+      response({
+        items: [
+          {
+            ...lecture,
+            title: '拉格朗日中值定理及应用',
+            titleHighlight: '拉格朗日<em>中值定理</em>及应用',
+          },
+          question,
+        ],
+        suggestion: '中值定理',
+        effectiveQuery: '中值定理',
+        autoCorrected: true,
+      }),
     )
     const page = await mountPage('/search?q=中直定理')
 
-    const spell = page.find('.search-page__spell')
-    expect(spell.exists()).toBe(true)
-    expect(spell.text()).toContain('您是不是要找')
-    expect(spell.text()).toContain('中值定理')
-
-    await spell.find('button').trigger('click')
-    await flushPromises()
-
-    expect(router.currentRoute.value.query.q).toBe('中值定理')
-    expect(fetchSearchMock.mock.calls.at(-1)?.[0]).toMatchObject({ q: '中值定理' })
+    expect((page.find('input').element as HTMLInputElement).value).toBe('中直定理')
+    expect(page.find('.search-page__spell').exists()).toBe(false)
+    expect(page.find('.search-page__summary').text()).toContain('关键词「中直定理」')
+    expect(page.find('.highlight-text em').text()).toBe('中值定理')
   })
 
   it('正确关键词不展示纠错提示', async () => {

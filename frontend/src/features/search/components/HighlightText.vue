@@ -26,11 +26,11 @@ const safeHtml = computed(() => sanitizeHighlight(props.html) || props.fallback)
 }
 
 .highlight-text :deep(em) {
-  padding: 0 2px;
-  border-radius: var(--app-radius-sm);
-  background: var(--app-color-accent);
-  color: inherit;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--app-color-danger);
   font-style: normal;
-  font-weight: 600;
+  font-weight: 700;
 }
 </style>

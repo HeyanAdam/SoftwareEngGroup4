@@ -191,14 +191,19 @@ class SearchEsIntegrationTest {
     }
 
     @Test
-    @DisplayName("错字：有结果时也要给“您是不是要找”，不能因为召回成功就吞掉错字")
+    @DisplayName("错字：纠正词直接参与召回，并把连续短语作为一个高亮片段")
     void typoCorrectionEvenWhenHitsExist() {
         ensureReindexed();
         SearchResponse response = searchService.search(1L, "中直定理", "ALL", "ALL",
                 null, "relevance", null, 10);
 
-        // 关键词被 IK 拆开后仍然能召回（这正是之前“搜索成功”的假象），但必须给纠正建议
         assertEquals("中值定理", response.suggestion());
+        assertEquals("中值定理", response.effectiveQuery());
+        assertTrue(response.autoCorrected());
+        assertFalse(response.items().isEmpty());
+        assertTrue(response.items().stream().anyMatch(item ->
+                item.titleHighlight().contains("<em>中值定理</em>")
+                        || item.knowledgePointHighlights().contains("<em>中值定理</em>")));
     }
 
     @Test
@@ -221,7 +226,7 @@ class SearchEsIntegrationTest {
         SuggestionResponse.SuggestionItem first = response.items().get(0);
         assertEquals(SearchConstants.KIND_CORRECTION, first.kind());
         assertEquals("中值定理", first.text());
-        assertEquals("中<em>值</em>定理", first.highlight());
+        assertEquals("中值定理", first.highlight());
         assertTrue(response.items().stream().noneMatch(item -> "中直定理".equals(item.text())),
                 "与输入相同的条目不应出现在联想里");
     }

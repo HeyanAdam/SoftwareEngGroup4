@@ -19,7 +19,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 搜索联想：错字纠正（受控词表，见 {@link SearchCorrectionService}）排第一，
+ * 搜索联想采用搜索框建议列表：先返回与输入有字面前缀关系的内容建议并高亮输入部分，
+ * 再把受控词表纠错结果作为普通建议追加（不额外显示“纠错”标签或改动说明）。
  * 内容类联想（知识点、资料标题）走 Elasticsearch completion suggester，
  * 行为类联想（最近搜索、热门搜索）与兜底拼写纠正保持原有实现。
  *
@@ -52,15 +53,8 @@ public class SuggestionService {
         Map<String, SuggestionResponse.SuggestionItem> deduped = new LinkedHashMap<>();
         List<SuggestionResponse.SuggestionItem> ordered = new ArrayList<>();
 
-        // 0. 错字纠正排第一：用户敲错字时下拉里第一位就是“他想搜的词”，
-        // 不能等到“前面都没有联想”才补，否则会被索引里的错字词条或热门搜索挤掉。
         String correction = keyword.isBlank() ? null
                 : correctionService.correct(keyword, normalizedSubject(subjectCode));
-        if (correction != null) {
-            add(ordered, deduped, new SuggestionResponse.SuggestionItem(
-                    SearchConstants.KIND_CORRECTION, correction, highlightDiff(correction, keyword),
-                    null, null, subjectCode));
-        }
 
         // 1. 最近搜索（用户行为数据，留在 MySQL，量级只有几条）
         for (SearchHistory history : searchHistoryMapper.selectRecent(userId, keyword, limit)) {
@@ -79,14 +73,20 @@ public class SuggestionService {
             }
         }
 
-        // 3. 热门搜索
+        // 3. 纠错词作为普通联想项追加；只有它确实包含用户输入时才由 emphasize 标红。
+        if (correction != null) {
+            add(ordered, deduped, item(SearchConstants.KIND_CORRECTION,
+                    correction, keyword, null, null, subjectCode));
+        }
+
+        // 4. 热门搜索
         LocalDateTime since = LocalDateTime.now().minusDays(Math.max(1, properties.getHotSearchDays()));
         for (SearchHistory history : searchHistoryMapper.selectHot(since, subjectCode, limit)) {
             add(ordered, deduped, item(SearchConstants.KIND_HOT_SEARCH,
                     history.getKeyword(), keyword, null, null, subjectCode));
         }
 
-        // 4. 兜底拼写纠正：词表纠错没命中、前面也没有联想时才用 ES term suggester
+        // 5. 兜底拼写纠正：词表纠错没命中、前面也没有联想时才用 ES term suggester
         if (ordered.isEmpty() && !keyword.isBlank()) {
             String fallback = searchService.spellSuggestion(keyword, SearchConstants.TYPE_ALL);
             if (fallback != null) {
@@ -261,37 +261,6 @@ public class SuggestionService {
         int end = index + keyword.length();
         return escape(text.substring(0, index))
                 + "<em>" + escape(text.substring(index, end)) + "</em>"
-                + escape(text.substring(end));
-    }
-
-    /**
-     * 纠错项高亮：只标出被纠正的那一段（“中<em>值</em>定理”），
-     * 让用户一眼看到系统改了什么，而不是把整条建议都涂色。
-     */
-    public static String highlightDiff(String text, String keyword) {
-        if (text == null || text.isBlank()) {
-            return "";
-        }
-        if (keyword == null || keyword.isBlank() || text.equals(keyword)) {
-            return escape(text);
-        }
-        int prefix = 0;
-        int maxPrefix = Math.min(text.length(), keyword.length());
-        while (prefix < maxPrefix && text.charAt(prefix) == keyword.charAt(prefix)) {
-            prefix++;
-        }
-        int suffix = 0;
-        int maxSuffix = Math.min(text.length() - prefix, keyword.length() - prefix);
-        while (suffix < maxSuffix
-                && text.charAt(text.length() - 1 - suffix) == keyword.charAt(keyword.length() - 1 - suffix)) {
-            suffix++;
-        }
-        if (prefix + suffix >= text.length()) {
-            return escape(text);
-        }
-        int end = text.length() - suffix;
-        return escape(text.substring(0, prefix))
-                + "<em>" + escape(text.substring(prefix, end)) + "</em>"
                 + escape(text.substring(end));
     }
 
