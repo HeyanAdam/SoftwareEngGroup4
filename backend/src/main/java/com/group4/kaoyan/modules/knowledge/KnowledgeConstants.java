@@ -17,6 +17,13 @@ public final class KnowledgeConstants {
     /** 数一科目名，与知识点 subject 字段取值一致 */
     public static final String SUBJECT_MATH1 = "数学一";
 
+    /**
+     * 系统支持的科目：建库、知识点、文档上传/改元数据共用同一套字面量。
+     * 数学一保留为规范值（既有知识库、知识点、文档与科目识别都在用它），前端「数学」选项提交的就是它。
+     */
+    public static final Set<String> SUBJECTS = Set.of(
+            SUBJECT_MATH1, "计算机网络", "计算机操作系统", "计算机组成原理", "数据结构");
+
     // ---------- 文档处理状态（9.1） ----------
 
     public static final String DOC_UPLOADED = "UPLOADED";
@@ -80,12 +87,21 @@ public final class KnowledgeConstants {
 
     // ---------- 知识点 ID 格式（契约 6.1） ----------
 
-    /** 只允许 CALC（高数）/ LINALG（线代）/ PROB（概率论）三个模块 */
+    /** 数学一只允许 CALC（高数）/ LINALG（线代）/ PROB（概率论）三个模块 */
     public static final Pattern KP_CODE_PATTERN =
             Pattern.compile("^KP_MATH1_(CALC|LINALG|PROB)_\\d{3}$");
 
+    /** 其它科目：KP_<科目>_<模块…>_<3位>，数学一仍走上面的严格规则 */
+    public static final Pattern KP_CODE_GENERIC_PATTERN =
+            Pattern.compile("^KP_[A-Z0-9]+(?:_[A-Z0-9]+)*_\\d{3}$");
+
     public static boolean isValidKpCode(String code) {
-        return code != null && KP_CODE_PATTERN.matcher(code).matches();
+        if (code == null) {
+            return false;
+        }
+        return code.startsWith("KP_MATH1_")
+                ? KP_CODE_PATTERN.matcher(code).matches()
+                : KP_CODE_GENERIC_PATTERN.matcher(code).matches();
     }
 
     /** 判断是否为合法发布状态，非法值直接拒绝，避免脏数据进库 */

@@ -67,6 +67,18 @@ export const DOC_TYPE_OPTIONS: Array<{ value: DocType; label: string }> = (
   Object.keys(DOC_TYPE_LABEL) as DocType[]
 ).map((value) => ({ value, label: DOC_TYPE_LABEL[value] }))
 
+/**
+ * 科目下拉：显示名与入库值分开，「数学」入库为「数学一」，
+ * 与既有知识点、文档和科目识别的口径一致（后端 KnowledgeConstants.SUBJECTS）。
+ */
+export const SUBJECT_OPTIONS: Array<{ label: string; value: string }> = [
+  { label: '数学', value: '数学一' },
+  { label: '计算机网络', value: '计算机网络' },
+  { label: '计算机操作系统', value: '计算机操作系统' },
+  { label: '计算机组成原理', value: '计算机组成原理' },
+  { label: '数据结构', value: '数据结构' },
+]
+
 /** 权威级别（契约 §9.4）：成员 C 文档 §9 只列了三档，PERSONAL 也保留入口 */
 export const AUTHORITY_LABEL: Record<Authority, string> = {
   OFFICIAL: '官方',

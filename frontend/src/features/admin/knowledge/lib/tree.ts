@@ -4,11 +4,17 @@
  */
 import type { KnowledgePoint } from '../types'
 
-/** 稳定 ID 格式：KP_MATH1_<MODULE>_<3_DIGITS>（契约 §6.1） */
+/** 数学一稳定 ID：KP_MATH1_<MODULE>_<3_DIGITS>（契约 §6.1） */
 export const KNOWLEDGE_POINT_CODE_PATTERN = /^KP_MATH1_(CALC|LINALG|PROB)_\d{3}$/
 
+/** 其它科目稳定 ID：KP_<科目>_<模块…>_<3位>，与后端 KnowledgeConstants 保持一致 */
+export const KNOWLEDGE_POINT_CODE_GENERIC_PATTERN = /^KP_[A-Z0-9]+(?:_[A-Z0-9]+)*_\d{3}$/
+
 export function isValidKnowledgePointCode(code: string): boolean {
-  return KNOWLEDGE_POINT_CODE_PATTERN.test(code)
+  if (!code) return false
+  return code.startsWith('KP_MATH1_')
+    ? KNOWLEDGE_POINT_CODE_PATTERN.test(code)
+    : KNOWLEDGE_POINT_CODE_GENERIC_PATTERN.test(code)
 }
 
 /**
