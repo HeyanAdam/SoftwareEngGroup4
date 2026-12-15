@@ -5,9 +5,13 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "minio")
 public class MinioProperties {
     private String endpoint;
+    /** 预签名地址用的对外地址；留空则按当前请求的 Host 推导 */
+    private String publicEndpoint;
     private String accessKey;
     private String secretKey;
     private String bucket;
+    /** MinIO 区域；显式指定后签名不再联网查区域，默认与 MinIO 服务端默认值一致 */
+    private String region = "us-east-1";
 
     public String getEndpoint() {
         return endpoint;
@@ -15,6 +19,14 @@ public class MinioProperties {
 
     public void setEndpoint(String endpoint) {
         this.endpoint = endpoint;
+    }
+
+    public String getPublicEndpoint() {
+        return publicEndpoint;
+    }
+
+    public void setPublicEndpoint(String publicEndpoint) {
+        this.publicEndpoint = publicEndpoint;
     }
 
     public String getAccessKey() {
@@ -39,5 +51,13 @@ public class MinioProperties {
 
     public void setBucket(String bucket) {
         this.bucket = bucket;
+    }
+
+    public String getRegion() {
+        return region;
+    }
+
+    public void setRegion(String region) {
+        this.region = region;
     }
 }

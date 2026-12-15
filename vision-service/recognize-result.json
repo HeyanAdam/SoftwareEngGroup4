@@ -1,0 +1,1 @@
+{"subject":"数据结构","questionText":"已知一棵二叉树的前序遍历为ABDECF，\n中序遍历为DBEAFC，求后序遍历。\nA. DEBFCA\nB. EDBFCA","formulas":[],"options":[{"key":"A","text":"DEBFCA"},{"key":"B","text":"EDBFCA"}],"knowledgePoints":["树与二叉树"],"confidence":0.78}

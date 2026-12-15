@@ -620,14 +620,12 @@ const docPublishOptions = (Object.keys(PUBLISH_STATUS_LABEL) as PublishStatus[])
       v-model="uploadVisible"
       :kb-id="activeKbId"
       :subject="activeSubject"
-      :point-options="flatPoints"
       @uploaded="handleUploaded"
     />
 
     <DocumentDetailDrawer
       v-model="detailVisible"
       :doc-id="detailDocId"
-      :point-options="pointTree"
       :can-operate="canUpload"
       :can-delete="canDeleteDoc"
       @changed="handleUploaded"

@@ -11,14 +11,20 @@ import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
 import io.minio.RemoveObjectArgs;
 import io.minio.http.Method;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.stereotype.Component;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -32,6 +38,7 @@ public class MinioStorageService implements StorageService, InitializingBean {
 
     private final MinioClient minioClient;
     private final MinioProperties properties;
+    private final Map<String, MinioClient> presignClients = new ConcurrentHashMap<>();
 
     @Override
     public void afterPropertiesSet() {
@@ -106,7 +113,7 @@ public class MinioStorageService implements StorageService, InitializingBean {
     @Override
     public String presignedGet(String objectKey, int expireMinutes) {
         try {
-            return minioClient.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
+            return presignClient().getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
                     .method(Method.GET)
                     .bucket(bucket())
                     .object(objectKey)
@@ -115,6 +122,42 @@ public class MinioStorageService implements StorageService, InitializingBean {
         } catch (Exception e) {
             throw new BizException(500, "生成下载地址失败：" + e.getMessage());
         }
+    }
+
+    /**
+     * 预签名地址要交给浏览器去下载，必须用浏览器访问得到的地址签名：
+     * 用服务端的 endpoint 签出来的是 localhost，局域网用户拿到的是自己机器。
+     * 优先用配置的公开地址；没配就看反向代理带过来的 X-Forwarded-Host（nginx 会带），
+     * 本机换 IP 也不用改配置；两者都没有（直连后端、本地开发）就沿用服务端 endpoint。
+     */
+    private MinioClient presignClient() {
+        String base = properties.getPublicEndpoint();
+        if (base == null || base.isBlank()) {
+            base = forwardedBaseUrl();
+        }
+        if (base == null || base.isBlank()) {
+            return minioClient;
+        }
+        return presignClients.computeIfAbsent(base, url -> MinioClient.builder()
+                .endpoint(url)
+                .region(properties.getRegion())
+                .credentials(properties.getAccessKey(), properties.getSecretKey())
+                .build());
+    }
+
+    private static String forwardedBaseUrl() {
+        RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
+        if (!(attributes instanceof ServletRequestAttributes servletAttributes)) {
+            return null;
+        }
+        HttpServletRequest request = servletAttributes.getRequest();
+        String host = request.getHeader("X-Forwarded-Host");
+        if (host == null || host.isBlank()) {
+            return null;
+        }
+        String proto = request.getHeader("X-Forwarded-Proto");
+        return (proto == null || proto.isBlank() ? request.getScheme() : proto.trim())
+                + "://" + host.trim();
     }
 
     @Override

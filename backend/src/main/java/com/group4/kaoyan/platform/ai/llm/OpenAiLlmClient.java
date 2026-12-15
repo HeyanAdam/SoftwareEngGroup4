@@ -86,6 +86,9 @@ public class OpenAiLlmClient implements LlmClient {
         body.put("stream", stream);
         body.put("temperature", temperature);
         body.put("max_tokens", cfg.getMaxTokens());
+        if (!cfg.isEnableThinking()) {
+            body.put("chat_template_kwargs", Map.of("enable_thinking", false));
+        }
         if (responseFormat != null) {
             body.put("response_format", responseFormat);
         }

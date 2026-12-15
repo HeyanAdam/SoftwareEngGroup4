@@ -88,7 +88,7 @@ public class KnowledgeBaseAdminService {
             throw new BizException("知识库名称不能为空");
         }
         String subject = req.subject() == null || req.subject().isBlank() ? null : req.subject().trim();
-        if (subject != null && !KnowledgeConstants.SUBJECT_MATH1.equals(subject)) {
+        if (subject != null && !KnowledgeConstants.SUBJECTS.contains(subject)) {
             throw new BizException("不支持的科目：" + subject);
         }
         KbKnowledgeBase kb = knowledgeService.create(req.name(), subject, req.description(),
@@ -104,7 +104,7 @@ public class KnowledgeBaseAdminService {
         if (subject != null && subject.isBlank()) {
             subject = null;
         }
-        if (subject != null && !KnowledgeConstants.SUBJECT_MATH1.equals(subject.trim())) {
+        if (subject != null && !KnowledgeConstants.SUBJECTS.contains(subject.trim())) {
             throw new BizException("不支持的科目：" + subject);
         }
         KbKnowledgeBase kb = knowledgeService.update(kbId, req.name(), subject, req.description(),
@@ -135,7 +135,7 @@ public class KnowledgeBaseAdminService {
             throw new BizException("检索问题不能为空");
         }
         if (req.subject() != null && !req.subject().isBlank()
-                && !KnowledgeConstants.SUBJECT_MATH1.equals(req.subject().trim())) {
+                && !KnowledgeConstants.SUBJECTS.contains(req.subject().trim())) {
             throw new BizException("不支持的科目：" + req.subject());
         }
         int topK = req.topK() == null || req.topK() <= 0 ? 5 : Math.min(req.topK(), 50);

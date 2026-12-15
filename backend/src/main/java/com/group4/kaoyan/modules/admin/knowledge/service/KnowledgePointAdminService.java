@@ -105,7 +105,8 @@ public class KnowledgePointAdminService {
         }
         String code = req.code() == null ? null : req.code().trim().toUpperCase();
         if (!KnowledgeConstants.isValidKpCode(code)) {
-            throw new BizException("知识点 code 格式非法，应为 KP_MATH1_<CALC|LINALG|PROB>_<3位>");
+            throw new BizException("知识点 code 格式非法：数学一用 KP_MATH1_<CALC|LINALG|PROB>_<3位>，"
+                    + "其它科目用 KP_<科目>_<模块>_<3位>");
         }
         if (knowledgePointMapper.selectOne(Wrappers.<KnowledgePoint>lambdaQuery()
                 .eq(KnowledgePoint::getCode, code)) != null) {
@@ -353,8 +354,8 @@ public class KnowledgePointAdminService {
         if (s == null || s.isEmpty()) {
             throw new BizException("subject 不能为空");
         }
-        if (!KnowledgeConstants.SUBJECT_MATH1.equals(s)) {
-            throw new BizException("不支持的科目：" + s + "（当前仅支持 " + KnowledgeConstants.SUBJECT_MATH1 + "）");
+        if (!KnowledgeConstants.SUBJECTS.contains(s)) {
+            throw new BizException("不支持的科目：" + s);
         }
         return s;
     }

@@ -57,6 +57,8 @@ public class AiProperties {
         private String model = "deepseek-chat";
         private double temperature = 0.3;
         private int maxTokens = 2048;
+        /** Qwen3 的思考 token 计入 max_tokens，关闭时下发 chat_template_kwargs.enable_thinking=false */
+        private boolean enableThinking = true;
         /** 是否使用 SSE 流式输出；部分 OpenAI 兼容服务只支持非流式，可关闭后按段落下发 */
         private boolean streamEnabled = true;
         /** 兼容旧配置：未显式配置读取超时时，回落到该值 */

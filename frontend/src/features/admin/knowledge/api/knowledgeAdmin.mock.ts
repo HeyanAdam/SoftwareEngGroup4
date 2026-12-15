@@ -7,6 +7,7 @@
  * KNOWLEDGE_ADMIN_MOCK 改成 false，组件与类型都不用改。
  */
 import { ApiError } from '../../../../shared/api/request'
+import { isValidKnowledgePointCode } from '../lib/tree'
 import type {
   CreateKnowledgeBasePayload,
   CreateKnowledgePointPayload,
@@ -615,7 +616,7 @@ export const knowledgeAdminMock = {
 
   async createKnowledgePoint(payload: CreateKnowledgePointPayload): Promise<KnowledgePoint> {
     await guard()
-    if (!/^KP_MATH1_(CALC|LINALG|PROB)_\d{3}$/.test(payload.code)) {
+    if (!isValidKnowledgePointCode(payload.code)) {
       throw new ApiError({
         message: '知识点 ID 必须符合 KP_MATH1_<模块>_<3 位数字>',
         code: 10000,
@@ -659,7 +660,7 @@ export const knowledgeAdminMock = {
     let created = 0
     lines.forEach((line, index) => {
       const [code, name] = line.split(',').map((part) => part.trim())
-      if (!/^KP_MATH1_(CALC|LINALG|PROB)_\d{3}$/.test(code ?? '') || !name) {
+      if (!isValidKnowledgePointCode(code ?? '') || !name) {
         errors.push(`第 ${index + 1} 条：知识点 ID 或名称不符合格式`)
         return
       }

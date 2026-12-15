@@ -335,7 +335,7 @@ public class KnowledgeService {
         if (subject == null) {
             subject = KnowledgeConstants.SUBJECT_MATH1;
         }
-        if (!KnowledgeConstants.SUBJECT_MATH1.equals(subject)) {
+        if (!KnowledgeConstants.SUBJECTS.contains(subject)) {
             throw new BizException("不支持的科目：" + subject);
         }
         return subject;

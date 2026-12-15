@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { ApiError } from '../../../../shared/api/request'
 import { createKnowledgeBase, updateKnowledgeBase } from '../api/knowledgeAdmin.api'
+import { SUBJECT_OPTIONS } from '../lib/status'
 import type { KnowledgeBase } from '../types'
 
 const props = defineProps<{
@@ -93,9 +94,12 @@ async function handleSubmit(): Promise<void> {
       </el-form-item>
       <el-form-item label="科目" prop="subject">
         <el-select v-model="form.subject" class="kb-dialog__full">
-          <el-option label="数学一" value="数学一" />
-          <el-option label="数学二" value="数学二" />
-          <el-option label="数学三" value="数学三" />
+          <el-option
+            v-for="option in SUBJECT_OPTIONS"
+            :key="option.value"
+            :label="option.label"
+            :value="option.value"
+          />
         </el-select>
       </el-form-item>
       <el-form-item label="描述">

@@ -11,6 +11,14 @@ $JavaExe = 'C:\Program Files\JetBrains\IntelliJ IDEA 2025.2.1\jbr\bin\java.exe'
 $JdbcJar = "$env:USERPROFILE\.m2\repository\com\mysql\mysql-connector-j\8.3.0\mysql-connector-j-8.3.0.jar"
 $SqlSrc  = Join-Path $env:TEMP 'kaoyan-db\Sql.java'
 
+# Redis 宿主端口以 deploy/.env 为准（本机 6379 可能被系统保留段占用）
+$RedisPort = 6379
+$envFile = Join-Path (Split-Path -Parent $PSScriptRoot) 'deploy\.env'
+if (Test-Path $envFile) {
+    $line = Get-Content -LiteralPath $envFile | Where-Object { $_ -match '^\s*REDIS_PORT\s*=' } | Select-Object -First 1
+    if ($line) { $RedisPort = [int](($line -split '=', 2)[1].Trim()) }
+}
+
 $script:pass = 0; $script:fail = 0; $script:skip = 0
 $rows = @()
 
@@ -28,7 +36,7 @@ function Skip($name, $expected, $note) {
 # ---------- Redis 客户端（验证码答案在 Redis 明文，便于自动化登录） ----------
 function Redis-Cmd([string[]]$argv) {
     $tcp = New-Object System.Net.Sockets.TcpClient
-    $tcp.Connect('127.0.0.1', 6379)
+    $tcp.Connect('127.0.0.1', $RedisPort)
     $s = $tcp.GetStream()
     $sb = New-Object System.Text.StringBuilder
     [void]$sb.Append("*$($argv.Count)`r`n")

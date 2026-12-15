@@ -1,0 +1,11 @@
+.git
+.idea
+**/node_modules
+frontend/dist
+backend
+logs
+vision-service
+knowledge
+docs
+tools
+stream-jobs

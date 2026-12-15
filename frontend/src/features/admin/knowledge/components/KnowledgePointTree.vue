@@ -129,7 +129,7 @@ async function handleSave(): Promise<void> {
     return
   }
   if (!editTarget.value && !isValidKnowledgePointCode(form.code.trim())) {
-    ElMessage.warning('稳定 ID 必须符合 KP_MATH1_<CALC|LINALG|PROB>_<3 位数字>')
+    ElMessage.warning('稳定 ID 需为 KP_MATH1_<CALC|LINALG|PROB>_<3位>，其它科目用 KP_<科目>_<模块>_<3位>')
     return
   }
   saving.value = true
