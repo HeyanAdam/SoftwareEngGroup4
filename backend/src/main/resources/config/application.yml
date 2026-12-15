@@ -184,6 +184,7 @@ kaoyan:
     model: ${LLM_MODEL:deepseek-chat}
     temperature: ${LLM_TEMPERATURE:0.3}
     max-tokens: ${LLM_MAX_TOKENS:2048}
+    enable-thinking: ${LLM_ENABLE_THINKING:true}
     stream-enabled: ${LLM_STREAM_ENABLED:true}
     timeout-seconds: ${LLM_TIMEOUT:60}
     connect-timeout-seconds: ${LLM_CONNECT_TIMEOUT:10}
