@@ -118,6 +118,38 @@ public final class PermissionConstants {
     /** 设置数字人和打卡：PUT /api/v1/persona/settings、PUT /api/v1/persona/checkins/today */
     public static final String PERSONA_UPDATE = "persona:update";
 
+    // ==================== 今日页与三条业务线（D1 公共底座，V35 落库） ====================
+
+    /** 查看今日页：GET /api/v1/today/overview；同时是登录默认落地页 /today 的判定依据 */
+    public static final String TODAY_VIEW = "today:view";
+
+    /** 查看知识点掌握度：GET /api/v1/knowledge-states、报告页雷达图 */
+    public static final String KNOWLEDGE_STATE_VIEW = "knowledge-state:view";
+
+    /** 查看模拟卷：GET /api/v1/mock-papers、/{paperId} */
+    public static final String MOCK_VIEW = "mock:view";
+
+    /** 生成并提交模拟卷：POST /api/v1/mock-papers、/{paperId}/submit */
+    public static final String MOCK_CREATE = "mock:create";
+
+    /** 查看复试训练：GET /api/v1/interview/sessions、/questions */
+    public static final String INTERVIEW_VIEW = "interview:view";
+
+    /** 创建复试会话与上传作答：POST /api/v1/interview/sessions、/{id}/media、/{id}/analyze */
+    public static final String INTERVIEW_CREATE = "interview:create";
+
+    /** 查看院校与分数线：GET /api/v1/schools、/school-majors/** */
+    public static final String SCHOOL_VIEW = "school:view";
+
+    /** 查看政策资讯与考研日历：GET /api/v1/notices、/kaoyan-calendar */
+    public static final String NOTICE_VIEW = "notice:view";
+
+    /** 维护院校数据（管理端）：POST/PUT /api/v1/admin/schools/** */
+    public static final String SCHOOL_MANAGE = "school:manage";
+
+    /** 发布政策资讯（管理端）：POST/PUT /api/v1/admin/notices/** */
+    public static final String NOTICE_PUBLISH = "notice:publish";
+
     /**
      * 权限码元数据：一条记录 = sys_permission 表的一行。
      *
@@ -129,7 +161,7 @@ public final class PermissionConstants {
     public record PermissionDef(String code, String name, String module, int sort) {
     }
 
-    /** 权限字典：全量 26 个权限码，顺序即后台展示顺序。 */
+    /** 权限字典：全量 36 个权限码，顺序即后台展示顺序。 */
     public static final List<PermissionDef> CATALOG = List.of(
             new PermissionDef(STUDY_PLAN_VIEW, "查看学习计划", "督学陪伴", 1),
             new PermissionDef(STUDY_PLAN_CREATE, "生成学习计划", "督学陪伴", 2),
@@ -162,7 +194,18 @@ public final class PermissionConstants {
             new PermissionDef(ADMIN_VECTOR_MANAGE, "向量库重建", "后台管理", 54),
 
             new PermissionDef(PERSONA_VIEW, "查看数字人伴学", "AI 数字人", 60),
-            new PermissionDef(PERSONA_UPDATE, "设置数字人和打卡", "AI 数字人", 61)
+            new PermissionDef(PERSONA_UPDATE, "设置数字人和打卡", "AI 数字人", 61),
+
+            new PermissionDef(TODAY_VIEW, "查看今日页", "今日页", 70),
+            new PermissionDef(KNOWLEDGE_STATE_VIEW, "查看知识点掌握度", "今日页", 71),
+            new PermissionDef(MOCK_VIEW, "查看模拟卷", "模考训练", 72),
+            new PermissionDef(MOCK_CREATE, "生成并提交模拟卷", "模考训练", 73),
+            new PermissionDef(INTERVIEW_VIEW, "查看复试训练", "复试训练", 74),
+            new PermissionDef(INTERVIEW_CREATE, "创建复试会话", "复试训练", 75),
+            new PermissionDef(SCHOOL_VIEW, "查看院校与分数线", "择校资讯", 76),
+            new PermissionDef(NOTICE_VIEW, "查看政策资讯", "择校资讯", 77),
+            new PermissionDef(SCHOOL_MANAGE, "维护院校数据", "择校资讯", 78),
+            new PermissionDef(NOTICE_PUBLISH, "发布政策资讯", "择校资讯", 79)
     );
 
     /** 全部权限码，按字典顺序。 */

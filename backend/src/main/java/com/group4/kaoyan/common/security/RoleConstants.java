@@ -22,6 +22,11 @@ import static com.group4.kaoyan.common.security.PermissionConstants.*;
  * <p>默认授权的口径以 V6 为准；新增的 9 条业务权限码（学习计划、题库、文件）
  * 属于待评审的"建议授权"，见 {@code docs/00_项目管理/角色权限矩阵.md} ◇ 列，
  * 评审通过后再补进本类并走 V7 迁移，代码和数据库不能各写各的。</p>
+ *
+ * <p>2026-12 D1 公共底座：按《契约_今日页与三条业务线_V1.0》§8 追加今日页与三条业务线
+ * 的 8 条学生侧权限（today / knowledge-state / mock / interview / school / notice），
+ * 数据库侧由 {@code V35__today_module_permissions.sql} 给已存在的 STUDENT 角色补授权，
+ * 两处必须同时改，否则新库和老库的学生看到的页面会不一致。</p>
  */
 public final class RoleConstants {
 
@@ -83,7 +88,10 @@ public final class RoleConstants {
                     false,
                     List.of(CHAT_SEND, FILE_VIEW, FILE_UPLOAD, FILE_DOWNLOAD, FILE_DELETE,
                             STUDY_PLAN_VIEW, STUDY_PLAN_CREATE, STUDY_PLAN_UPDATE, STUDY_TASK_UPDATE,
-                            RECOMMENDATION_VIEW, RECOMMENDATION_UPDATE, NOTIFICATION_VIEW, NOTIFICATION_UPDATE),
+                            RECOMMENDATION_VIEW, RECOMMENDATION_UPDATE, NOTIFICATION_VIEW, NOTIFICATION_UPDATE,
+                            TODAY_VIEW, KNOWLEDGE_STATE_VIEW,
+                            MOCK_VIEW, MOCK_CREATE, INTERVIEW_VIEW, INTERVIEW_CREATE,
+                            SCHOOL_VIEW, NOTICE_VIEW),
                     DataScope.SELF),
 
             new RoleDef(CONTENT_OPERATOR, "内容运营",
