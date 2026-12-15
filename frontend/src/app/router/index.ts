@@ -1,11 +1,16 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { UNAUTHORIZED_EVENT, type UnauthorizedDetail } from '../../shared/api/request'
+import { PERMISSIONS } from '../../shared/constants/permissions'
 import { useAuthStore } from '../stores/auth'
 import { useAdminAuthStore } from '../stores/adminAuth'
 import {
   decideAccess,
   hasAdminScope,
+  INTERVIEW_PERMISSION,
+  MOCK_PERMISSION,
   resolveLandingPath,
+  SCHOOL_PERMISSION,
+  STUDY_PLAN_PERMISSIONS,
   TODAY_PERMISSION,
 } from './access'
 
@@ -151,20 +156,28 @@ const routes: RouteRecordRaw[] = [
         name: 'StudySettings',
         redirect: (to) => ({ path: '/me', query: to.query }),
       },
+      // ---- 两条「旧地址不重定向」的例外：保留真实页面，理由见 PR 说明 ----
+      // 1) /study-plans：通知 actionPath 仍大量指向它，今日页也还没接管学习计划；
+      // 2) /persona：桌宠点击与「去打卡」都靠它进入，且打卡靠 ?checkin=1 开弹窗。
+      // 直接重定向会让已验收功能失去入口（/me 目前没有 persona 分区、不读 tab 参数）。
+      // 待今日页接管学习计划、/me 具备 persona 分区后，再按手册 §4.2 切回重定向。
       {
         path: 'study-plans',
         name: 'StudyPlan',
-        redirect: '/today',
+        component: () => import('../../features/studyplan/StudyPlanPage.vue'),
+        meta: { title: '学习计划', permission: [...STUDY_PLAN_PERMISSIONS] },
       },
       {
         path: 'recommendations',
         name: 'Recommendations',
-        redirect: '/learn/qa?rail=1',
+        // 保留原 query，并统一带上 rail=1（答疑页右栏推荐）
+        redirect: (to) => ({ path: '/learn/qa', query: { ...to.query, rail: '1' } }),
       },
       {
         path: 'persona',
         name: 'Persona',
-        redirect: '/me?tab=persona',
+        component: () => import('../../features/persona/PersonaPage.vue'),
+        meta: { title: 'AI 伴学', permission: PERMISSIONS.PERSONA_VIEW },
       },
       // ---- 新主线路由：已完成页面复用现有组件，未完成页面挂统一占位组件 ----
       {
@@ -188,14 +201,14 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'learn/bank',
         name: 'LearnBank',
-        component: () => import('../../features/today/PlaceholderPage.vue'),
-        meta: { title: '题库', permission: 'question:view' },
+        component: () => import('../components/RoutePlaceholder.vue'),
+        meta: { title: '题库', permission: PERMISSIONS.QUESTION_VIEW },
       },
       {
         path: 'learn/files',
         name: 'LearnFiles',
         component: () => import('../../features/file/FilePage.vue'),
-        meta: { title: '文件', permission: 'file:view' },
+        meta: { title: '文件', permission: PERMISSIONS.FILE_VIEW },
       },
       {
         path: 'practice/wrong',
@@ -207,39 +220,39 @@ const routes: RouteRecordRaw[] = [
         // deepLink QUESTION 落点（V1.1 §4）：缺了就是点进去 404，D1 先建壳
         path: 'practice/question/:questionId',
         name: 'PracticeQuestion',
-        component: () => import('../../features/today/PlaceholderPage.vue'),
-        meta: { title: '做题', permission: 'question:view' },
+        component: () => import('../components/RoutePlaceholder.vue'),
+        meta: { title: '做题', permission: PERMISSIONS.QUESTION_VIEW },
       },
       {
         path: 'practice/mock',
         name: 'PracticeMock',
-        component: () => import('../../features/today/PlaceholderPage.vue'),
-        meta: { title: '模考', permission: 'mock:view' },
+        component: () => import('../components/RoutePlaceholder.vue'),
+        meta: { title: '模考', permission: MOCK_PERMISSION },
       },
       {
         path: 'practice/mock/:paperId',
         name: 'PracticeMockPaper',
-        component: () => import('../../features/today/PlaceholderPage.vue'),
-        meta: { title: '模考答题', permission: 'mock:view' },
+        component: () => import('../components/RoutePlaceholder.vue'),
+        meta: { title: '模考答题', permission: MOCK_PERMISSION },
       },
       {
         path: 'practice/mock/:paperId/report',
         name: 'PracticeMockReport',
-        component: () => import('../../features/today/PlaceholderPage.vue'),
-        meta: { title: '模考报告', permission: 'mock:view' },
+        component: () => import('../components/RoutePlaceholder.vue'),
+        meta: { title: '模考报告', permission: MOCK_PERMISSION },
       },
       {
         path: 'practice/interview',
         name: 'PracticeInterview',
-        component: () => import('../../features/today/PlaceholderPage.vue'),
-        meta: { title: '复试训练', permission: 'interview:view' },
+        component: () => import('../components/RoutePlaceholder.vue'),
+        meta: { title: '复试训练', permission: INTERVIEW_PERMISSION },
       },
       {
         // deepLink INTERVIEW 落点（V1.1 §4）
         path: 'practice/interview/:sessionId',
         name: 'PracticeInterviewSession',
-        component: () => import('../../features/today/PlaceholderPage.vue'),
-        meta: { title: '复试会话', permission: 'interview:view' },
+        component: () => import('../components/RoutePlaceholder.vue'),
+        meta: { title: '复试会话', permission: INTERVIEW_PERMISSION },
       },
       {
         path: 'report',
@@ -251,8 +264,8 @@ const routes: RouteRecordRaw[] = [
         // deepLink SCHOOL 落点（V1.1 §4）
         path: 'report/schools/:schoolMajorId',
         name: 'ReportSchoolDetail',
-        component: () => import('../../features/today/PlaceholderPage.vue'),
-        meta: { title: '院校专业详情', permission: 'school:view' },
+        component: () => import('../components/RoutePlaceholder.vue'),
+        meta: { title: '院校专业详情', permission: SCHOOL_PERMISSION },
       },
       {
         path: 'me',

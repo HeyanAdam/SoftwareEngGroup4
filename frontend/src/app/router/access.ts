@@ -41,9 +41,10 @@ export const TODAY_PERMISSION = PERMISSIONS.TODAY_VIEW
  */
 export const QA_PERMISSION = PERMISSIONS.CHAT_SEND
 
-/** 模考 / 复试准入权限码：引用共享常量，供侧栏显隐 */
+/** 模考 / 复试 / 院校专业准入权限码：引用共享常量，供侧栏与路由显隐 */
 export const MOCK_PERMISSION = PERMISSIONS.MOCK_VIEW
 export const INTERVIEW_PERMISSION = PERMISSIONS.INTERVIEW_VIEW
+export const SCHOOL_PERMISSION = PERMISSIONS.SCHOOL_VIEW
 
 /**
  * 学生端登录后的默认落地页（成员甲 §4.3）：

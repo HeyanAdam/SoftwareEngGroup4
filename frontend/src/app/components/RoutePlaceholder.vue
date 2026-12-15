@@ -3,7 +3,7 @@
     <div class="placeholder-page__mark" aria-hidden="true">研</div>
     <h2 class="placeholder-page__title">{{ title }}</h2>
     <p class="placeholder-page__hint">该页面正在建设中，入口与路由已就绪。</p>
-    <p class="placeholder-page__badge">D1 路由壳占位页</p>
+    <p class="placeholder-page__badge">路由壳占位页</p>
   </div>
 </template>
 
@@ -12,9 +12,13 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 
 /**
- * 统一占位组件：D1 路由壳阶段，未完成页面共用本组件，
+ * 路由级占位组件：尚未交付的页面统一复用本组件，
  * 保证路由可解析、构建不引用不存在的路径。
- * 页面标题取 route.meta.title，不写任何假数据。
+ *
+ * 放在 app/components 而不是某个 features 目录下，是因为它会被
+ * 题库 / 做题 / 模考 / 复试 / 择校 等多个模块的落点共用，
+ * 归属任何一个模块都会让其他模块产生跨目录依赖。
+ * 标题取 route.meta.title，不写任何假数据。
  */
 const route = useRoute()
 const title = computed(() => {

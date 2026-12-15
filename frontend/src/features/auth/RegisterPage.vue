@@ -13,6 +13,7 @@ import {
   requiredRule,
 } from './utils/validators'
 import { useAuthStore } from '../../app/stores/auth'
+import { resolveLandingPath } from '../../app/router/access'
 import { ApiError, createIdempotencyKey } from '../../shared/api/request'
 import './styles/auth.css'
 
@@ -183,7 +184,8 @@ async function submit(): Promise<void> {
     authStore.setToken(result.token)
     await authStore.loadCurrentUser()
     ElMessage.success('注册成功，已自动登录')
-    void router.replace('/chat')
+    // 与登录页保持一致：按权限快照挑落地页（今日 → 答疑 → 403），不写死 /chat
+    void router.replace(resolveLandingPath(authStore.permissions))
   } catch (error) {
     handleError(error)
   } finally {
