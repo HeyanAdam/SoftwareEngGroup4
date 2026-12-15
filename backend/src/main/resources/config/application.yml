@@ -236,6 +236,10 @@ kaoyan:
     max-suggestions: 8
     max-snippet-fragments: 2
     hot-search-days: ${SEARCH_HOT_SEARCH_DAYS:7}
+    # 启动后读别名缺失时自动重建一次索引；ES 未就绪时在后台等待重试
+    auto-init: ${SEARCH_AUTO_INIT:true}
+    auto-init-retry-attempts: ${SEARCH_AUTO_INIT_RETRY_ATTEMPTS:60}
+    auto-init-retry-delay-ms: ${SEARCH_AUTO_INIT_RETRY_DELAY_MS:2000}
   # ========== 认证模块（P1）：验证码、锁定、限流、发件人 ==========
   auth:
     captcha-ttl: ${AUTH_CAPTCHA_TTL:5m}
@@ -272,6 +276,7 @@ kaoyan:
     consumer-group: ${KAFKA_CONSUMER_GROUP:kaoyan-realtime-recommendation}
     throttle-seconds: ${RECOMMENDATION_THROTTLE_SECONDS:30}
     max-items: ${RECOMMENDATION_MAX_ITEMS:3}
+    ai-fallback-enabled: ${RECOMMENDATION_AI_FALLBACK_ENABLED:true}
     profile-key-prefix: ${PROFILE_REDIS_PREFIX:learning:profile:}
     profile-ttl-seconds: ${PROFILE_REDIS_TTL_SECONDS:2592000}
     outbox:

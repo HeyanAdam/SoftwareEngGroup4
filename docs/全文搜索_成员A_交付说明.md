@@ -106,16 +106,12 @@ SEARCH_ES_IT=true mvn -Dtest=SearchEsIntegrationTest test
 
 ## 6. 部署方式
 
-```bash
-cd deploy
-cp .env.example .env
-# 按需修改 ELASTICSEARCH_HTTP_PORT / ES_JAVA_OPTS
-docker compose build elasticsearch
-docker compose up -d elasticsearch
-curl http://localhost:9200
-```
+IDEA 的「一键启动」和 `pwsh tools\start-infra.ps1` / `pwsh tools\start-all.ps1`
+都会启动 Elasticsearch 8.15.3 + IK（首次自动构建镜像，之后复用本地镜像）。
 
-首次启动后调用管理端重建：
+后端启动后会自动检查 `kaoyan_material_read` 与 `kaoyan_question_read` 别名：
+缺失时在后台等待 ES 就绪并自动执行一次全量重建。因此新同学克隆仓库后不需要手工
+调用 reindex，只有“数据库在索引建好之后才补导资料”或需要强制刷新时才需要手动重建：
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/admin/search/reindex \
@@ -123,6 +119,8 @@ curl -X POST http://localhost:8080/api/v1/admin/search/reindex \
   -H "Content-Type: application/json" \
   -d '{"target":"ALL"}'
 ```
+
+如需关闭启动自动初始化，可设置 `SEARCH_AUTO_INIT=false`。
 
 ## 7. 已知边界
 

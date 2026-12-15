@@ -8,6 +8,7 @@
 - MySQL
 - Redis
 - RabbitMQ
+- Elasticsearch 8.15.3 + IK（全文搜索）
 - MinIO
 - Vue 3
 - Docker Compose
@@ -17,11 +18,13 @@
 - backend：后端代码
 - frontend：前端代码
 - deploy：Docker 和 Nginx 配置
+- knowledge：数学一知识库源文件与导入脚本
 - docs：设计文档
+- tools：一键启动、停止与验收脚本
 
 ## 一键启动（IntelliJ IDEA）
 
-前置：Docker Desktop 已启动、JDK 17 与 Maven 已配置（IDEA 自带 Maven 即可），前端首次会自动 `npm install`。
+前置：Docker Desktop 已启动、JDK 17 与 Maven 已配置（IDEA 自带 Maven 即可），前端首次会自动 `npm install`。首次启动 Elasticsearch 镜像需要联网下载 IK 插件。
 
 clone 后直接用 IDEA 打开仓库根目录（Maven 项目会自动导入 backend），然后在右上角运行配置下拉里选中：
 
@@ -29,17 +32,45 @@ clone 后直接用 IDEA 打开仓库根目录（Maven 项目会自动导入 back
 一键启动      <-- 选这个，点绿色三角
 ```
 
-点一次即可同时拉起三个任务：`基础设施: 容器启动`（MySQL / Redis / RabbitMQ / Mailpit）→ `前端: 依赖安装` → `前端: 开发服务`（Vite）→ `后端: 应用主类启动`（dev profile，Flyway 自动建表）。Run 面板里会出现三个并行标签页，日志互不干扰，停哪个就点对应标签页的停止按钮。
+点一次即可同时拉起三个任务：`基础设施: 容器启动`（MySQL / Redis / RabbitMQ / Mailpit / Elasticsearch+IK）→ `前端: 依赖安装` → `前端: 开发服务`（Vite）→ `后端: 应用主类启动`（dev profile，Flyway 自动建表）。Run 面板里会出现三个并行标签页，日志互不干扰，停哪个就点对应标签页的停止按钮。
 
 首次启动如果后端比 MySQL 先就绪而报连接失败，再点一次运行即可（容器此时已经健康）。只想单独启动某一块时，直接选对应的 `基础设施:` / `后端:` / `前端:` 配置，例如 `基础设施: 容器启动`、`后端: 应用主类启动`、`前端: 开发服务`。
+
+搜索索引不需要手工初始化：后端启动后会自动检查 `kaoyan_material_read` / `kaoyan_question_read` 别名，缺失时在后台等待 Elasticsearch 就绪并自动全量重建。若当前机器的 MySQL 里还没有已发布资料，搜索服务本身可用但资料结果为空，可按 [knowledge/math1/README.md](knowledge/math1/README.md) 导入并发布内容。
+
+> 搜索页开发环境下默认走真实接口；如果浏览器曾执行过 `localStorage.setItem('sa_search_mock','on')`，会改走前端 Mock 样例数据。排查“为什么只有我能搜”时，先执行 `localStorage.removeItem('sa_search_mock')` 再刷新。
+
+## 一键启动（Windows 双击 / 命令行）
+
+不使用 IDEA 时，可直接双击仓库根目录的 `一键启动.bat`，或执行：
+
+```powershell
+pwsh -ExecutionPolicy Bypass -File tools\start-all.ps1
+```
+
+脚本会自动完成：
+
+1. `deploy/.env` 不存在时从 `.env.example` 生成一份（不会覆盖已有配置）；
+2. 构建并启动 Elasticsearch 8.15.3 + IK，以及 MySQL / Redis / RabbitMQ / Mailpit；
+3. 安装前端依赖（首次）、启动后端 8080 与前端 5173，并等待健康检查通过。
+
+停止后端和前端：
+
+```powershell
+pwsh tools\stop-all.ps1
+pwsh tools\stop-all.ps1 -StopInfra   # 连同基础设施容器一起停止
+```
+
+启动日志在 `logs\dev-backend.*.log`、`logs\dev-frontend.*.log`。需要真实大模型/向量模型时，再编辑 `deploy/.env` 填写 `LLM_API_KEY`、`EMBEDDING_API_KEY` 即可；仅使用资料搜索和基础功能无需填写密钥。
 
 ## 手工启动（排查问题时用）
 
 1. 启动 Docker Desktop
-2. 进入 deploy，复制 .env.example 为 .env
-3. 执行 docker compose up -d
-4. 进入 backend，执行 mvn spring-boot:run；Flyway 会自动建表或升级数据库
-5. 进入 frontend，执行 npm install 和 npm run dev
+2. 执行 `pwsh tools\start-infra.ps1`（首次自动生成 `deploy/.env`，并只启动核心容器）
+3. 进入 backend，执行 `mvn spring-boot:run`；Flyway 会自动建表或升级数据库
+4. 进入 frontend，执行 `npm install` 和 `npm run dev`
+
+如果直接执行 `docker compose up -d`，会同时拉起 Kafka、Flink、Milvus、Nginx 等全部可选服务，首次启动更慢；日常开发推荐使用上面的脚本或 IDEA 一键启动。
 
 ## IDEA 共享配置说明
 
@@ -48,11 +79,13 @@ clone 后直接用 IDEA 打开仓库根目录（Maven 项目会自动导入 back
 | 运行配置 | 作用 |
 | --- | --- |
 | `一键启动` | 一次拉起基础设施 + 前端 + 后端 |
-| `基础设施: 容器启动` | `docker compose up`（MySQL / Redis / RabbitMQ / Mailpit） |
+| `基础设施: 容器启动` | 只启动 MySQL / Redis / RabbitMQ / Mailpit / Elasticsearch+IK |
 | `后端: 应用主类启动` | 直接跑 `KaoyanApplication`（dev profile） |
 | `后端: Maven 启动` | `mvn spring-boot:run` |
 | `前端: 依赖安装` | `npm install` |
 | `前端: 开发服务` | `npm run dev`（启动前自动先装依赖） |
+
+脚本说明：`tools/start-infra.ps1` 启动核心基础设施；`tools/start-all.ps1` 启动全部开发进程；`tools/stop-all.ps1` 停止由 `start-all.ps1` 启动的后端和前端。
 
 共享入库：`misc.xml`、`modules.xml`、`vcs.xml`、`encodings.xml`、`compiler.xml`、`runConfigurations/*.xml`、`frontend.iml`。
 个人/机器相关一律忽略：`workspace.xml`、`tasks.xml`、`usage.statistics.xml`、`shelf/`、`jarRepositories.xml`、`dictionaries/`、`dataSources*`、`httpRequests/`，以及 IDEA 导入 Maven 时自动生成的 `backend/*.iml`。
@@ -62,6 +95,9 @@ clone 后直接用 IDEA 打开仓库根目录（Maven 项目会自动导入 back
 - 前端：http://localhost:5173
 - Swagger：http://localhost:8080/swagger-ui/index.html
 - 健康检查：http://localhost:8080/api/v1/health/ready
+- Elasticsearch：http://localhost:9200
+- RabbitMQ 管理页：http://localhost:15672
+- Mailpit 收件箱：http://localhost:8025
 
 ## 真实邮箱验证码
 

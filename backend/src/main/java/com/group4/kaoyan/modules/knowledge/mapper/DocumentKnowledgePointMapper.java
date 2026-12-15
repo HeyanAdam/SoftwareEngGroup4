@@ -11,4 +11,5 @@ public interface DocumentKnowledgePointMapper extends BaseMapper<KbDocumentKnowl
 
     @Delete("DELETE FROM kb_document_knowledge_point WHERE document_id = #{documentId}")
     int deleteByDocumentId(@Param("documentId") Long documentId);
+
 }

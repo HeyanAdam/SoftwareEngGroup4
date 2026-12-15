@@ -175,17 +175,7 @@ if ($DryRun) {
 
 # ---------- 让中间件先就绪 ----------
 if (-not $SkipInfra) {
-    Write-Host ''
-    Write-Host '确保 MySQL / Redis / RabbitMQ / MinIO 已启动...' -ForegroundColor Cyan
-    foreach ($name in @('kaoyan-mysql', 'kaoyan-redis', 'kaoyan-rabbitmq', 'kaoyan-minio')) {
-        try {
-            docker start $name 2>$null | Out-Null
-        }
-        catch {
-            Write-Host ("  容器 " + $name + " 启动失败，跳过（可能需要先 docker compose up -d）") -ForegroundColor Yellow
-        }
-    }
-    Start-Sleep -Seconds 6
+    & (Join-Path $PSScriptRoot 'start-infra.ps1')
 }
 
 # ---------- 8080 冲突处理 ----------

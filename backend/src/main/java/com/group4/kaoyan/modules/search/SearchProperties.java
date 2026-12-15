@@ -25,4 +25,9 @@ public class SearchProperties {
     private int maxSuggestions = 8;
     private int maxSnippetFragments = 2;
     private int hotSearchDays = 7;
+    /** 启动后若读别名缺失，是否自动全量重建一次索引（一人一套本地环境时开箱即用）。 */
+    private boolean autoInit = true;
+    /** 启动时 Elasticsearch 可能还在拉容器，允许在后台等待重试。 */
+    private int autoInitRetryAttempts = 60;
+    private long autoInitRetryDelayMs = 2000;
 }

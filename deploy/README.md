@@ -1,24 +1,26 @@
 # deploy/ 基础设施
 
-仓库里**唯一**的环境配置文件就是这里的 `.env`：
+仓库里**唯一**的环境配置文件就是这里的 `.env`。使用一键启动脚本时，如果文件不存在会自动从 `.env.example` 复制一份且不会覆盖已有配置；手工配置方式是：
 
 ```powershell
 cd deploy
 Copy-Item .env.example .env
 ```
 
-然后只需要填两个 Key（`LLM_API_KEY`、`EMBEDDING_API_KEY`），其余默认值可直接跑。
+只需要按需填两个 Key（`LLM_API_KEY`、`EMBEDDING_API_KEY`），其余默认值可直接跑；只使用资料搜索和基础功能时可以留空。
 后端启动会自动读这份文件，不需要再复制第二份。
 
 ## 启动
 
 ```powershell
-# 中间件：MySQL / Redis / RabbitMQ / Kafka / Flink / Mailpit
-docker compose up -d
-docker compose ps
+# 在仓库根目录执行。日常开发推荐：只启动核心服务
+# MySQL / Redis / RabbitMQ / Mailpit / Elasticsearch+IK
+pwsh tools\start-infra.ps1
+docker compose -f deploy\docker-compose.yml ps
 
-# 额外把后端也放进容器（可选）
-docker compose --profile app up -d --build
+# 或者启动 compose 里的全部服务
+docker compose -f deploy\docker-compose.yml up -d
+docker compose -f deploy\docker-compose.yml ps
 ```
 
 | 服务 | 地址 |
@@ -30,9 +32,9 @@ docker compose --profile app up -d --build
 | MinIO | API `http://localhost:9000`，控制台 `http://localhost:9001` |
 | Milvus | `localhost:19530`，健康检查 `http://localhost:9091/healthz` |
 | Mailpit | SMTP `localhost:1025`，页面 `http://localhost:8025` |
+| Elasticsearch | `http://localhost:9200`（8.15.3 + IK，首次启动需构建镜像） |
 | Kafka | `localhost:9092`，Topic `kaoyan.learning-events.v1` / `kaoyan.profile-updated.v1` |
 | Flink Web UI | `http://localhost:8081` |
-| 后端（`--profile app`） | `http://localhost:8080` |
 
 ## 说明
 
@@ -65,6 +67,20 @@ docker compose --profile app up -d --build
 - Milvus 的向量数据落在 `minio` 的 bucket 里，卷是 `milvus_data`。
 - MySQL 容器不再直接执行建表脚本。后端启动时由 Flyway 执行
   `backend/src/main/resources/db/migration`，空库和已有非空库使用同一套版本记录。
+- 全文搜索索引不需要首次手工初始化：后端启动后在后台等待 Elasticsearch 就绪，发现
+  `kaoyan_material_read` / `kaoyan_question_read` 别名缺失会自动重建。需要强制重建时仍可调用：
+
+  ```powershell
+  curl.exe -X POST "http://localhost:8080/api/v1/admin/search/reindex" `
+    -H "Authorization: <管理员 token>" `
+    -H "Content-Type: application/json" `
+    -d '{"target":"ALL"}'
+  ```
+
+  可通过 `SEARCH_AUTO_INIT=false` 关闭启动自动初始化。若数据库里还没有已发布且带切片的资料，
+  搜索服务可用但资料结果为空，需要先导入并发布知识库内容。
+- `docker-compose.yml` 中的端口与本地开发账号都提供了与 `application.yml` 一致的默认值，
+  新同学不复制 `.env` 也能先启动核心功能；需要真实模型或自定义端口时再创建 `.env`。
 - `.env` 已被 `.gitignore` 忽略，**不要提交**。
 
 ## MinIO 说明（默认不启用）
@@ -91,10 +107,12 @@ docker compose --profile app up -d --build
    ```
    后端重启时会自动创建 bucket（`kaoyan-files`，见 `MinioStorageService.ensureBucket`），无需手工建桶。
 
-## Milvus 说明（默认不启用）
+## Milvus 说明
 
-`docker-compose.yml` 里没有 Milvus 服务（需要 `etcd` + `minio` + `milvus-standalone` 三件套）。
-未启用时后端会打印 `Milvus 初始化失败，向量检索暂不可用`，问答接口仍能返回，但**不带知识库检索结果**。
+`docker-compose.yml` 已包含 `milvus-etcd` + `milvus-minio` + `milvus-standalone`。
+日常开发的一键启动脚本为了减少内存占用不会自动启动这组服务，需要时可单独执行
+`docker compose up -d milvus-etcd milvus-minio milvus-standalone`。
+未启动时后端会打印 `Milvus 初始化失败，向量检索暂不可用`，问答接口仍能返回，但**不带知识库检索结果**。
 
 另外 `LLM_API_KEY` / `EMBEDDING_API_KEY` 目前是占位符（`sk-替换成你的Key`），
 即使把 Milvus 起来，embedding 调用也会 401 —— **先配好真实 Key 再考虑启用 Milvus**，

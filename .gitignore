@@ -83,3 +83,14 @@ vision-service/.pipcache/
 vision-service/*.log
 vision-service/sample-*.png
 vision-service/__pycache__/
+
+# ==========================================================================
+#  本地开发临时文件 / 工具生成物 / 含密钥的备份（一律不入库）
+# ==========================================================================
+.worktrees/
+.codex-visualizations/
+tmp/
+backend/.mvn/settings.xml
+frontend/login-page-check.png
+deploy/.env.bak*
+deploy/mail.env.*.bak

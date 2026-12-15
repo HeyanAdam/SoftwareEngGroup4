@@ -64,6 +64,10 @@ public interface RecommendationMapper {
                                    @Param("knowledgePointId") Long knowledgePointId,
                                    @Param("keepIds") List<Long> keepIds);
 
+    /** 当前问题生成新知识点建议后，让该用户旧的新实时建议失效。 */
+    int expireActiveRealtimeForUserExcept(@Param("userId") Long userId,
+                                          @Param("keepIds") List<Long> keepIds);
+
     int insert(UserRecommendation rec);
 
     int updateAccepted(@Param("id") Long id,

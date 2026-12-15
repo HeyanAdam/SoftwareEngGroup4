@@ -26,6 +26,7 @@ class RealtimeRecommendationServiceTest {
     private KnowledgePointMapper pointMapper;
     private RecommendationEngine engine;
     private RecommendationService recommendationService;
+    private RealtimeAiFallbackScheduler aiFallbackScheduler;
     private RealtimeRecommendationService service;
     private ValueOperations<String, String> values;
 
@@ -36,11 +37,13 @@ class RealtimeRecommendationServiceTest {
         pointMapper = mock(KnowledgePointMapper.class);
         engine = mock(RecommendationEngine.class);
         recommendationService = mock(RecommendationService.class);
+        aiFallbackScheduler = mock(RealtimeAiFallbackScheduler.class);
         StringRedisTemplate redis = mock(StringRedisTemplate.class);
         values = mock(ValueOperations.class);
         when(redis.opsForValue()).thenReturn(values);
         service = new RealtimeRecommendationService(
-                repository, pointMapper, engine, recommendationService, redis);
+                repository, pointMapper, engine, recommendationService, redis,
+                aiFallbackScheduler);
         ReflectionTestUtils.setField(service, "throttleSeconds", 30L);
         ReflectionTestUtils.setField(service, "maxItems", 3);
     }
@@ -93,6 +96,25 @@ class RealtimeRecommendationServiceTest {
                 .thenReturn(List.of(rec));
 
         assertEquals(1, service.recommend(message));
+    }
+
+    @Test
+    void triggeredProfileWithoutBankCandidateSchedulesAiFallback() {
+        ProfileUpdatedMessage message = message();
+        when(values.setIfAbsent(anyString(), eq("profile-1"), any())).thenReturn(true);
+        RealtimeProfileView profile = profile(0.0, 0.20, 2, 0);
+        when(repository.load(message)).thenReturn(profile);
+        KnowledgePoint point = new KnowledgePoint();
+        point.setId(18L);
+        point.setStatus(1);
+        when(pointMapper.selectById(18L)).thenReturn(point);
+        when(engine.generateREALTIME(7L, point, profile, 3)).thenReturn(List.of());
+        when(aiFallbackScheduler.schedule(7L, point, profile, 200L)).thenReturn(true);
+
+        assertEquals(0, service.recommend(message));
+        verify(aiFallbackScheduler).schedule(7L, point, profile, 200L);
+        verify(recommendationService, never()).saveAndPushRealtime(
+                anyLong(), any(), any(), any(), any());
     }
 
     @Test

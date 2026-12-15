@@ -131,6 +131,21 @@
         </if>
     </update>
 
+    <update id="expireActiveRealtimeForUserExcept">
+        UPDATE user_recommendation
+        SET status = 'EXPIRED',
+            update_time = NOW()
+        WHERE user_id = #{userId}
+          AND scene = 'REALTIME_PROFILE'
+          AND status = 'ACTIVE'
+        <if test="keepIds != null and !keepIds.isEmpty()">
+          AND id NOT IN
+          <foreach collection="keepIds" item="id" open="(" separator="," close=")">
+            #{id}
+          </foreach>
+        </if>
+    </update>
+
     <insert id="insert" parameterType="com.group4.kaoyan.modules.recommendation.entity.UserRecommendation"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO user_recommendation

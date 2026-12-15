@@ -14,6 +14,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -56,7 +57,7 @@ public class ChatAnswerCompletedListener {
     }
 
     /**
-     * 提问落库后立即记录学习事实；推荐统一由 profile.updated 消费者生成。
+     * 提问落库后立即记录学习事实并给出当前知识点补充；专项练习仍由画像阈值触发。
      */
     @Async
     @EventListener
@@ -90,6 +91,11 @@ public class ChatAnswerCompletedListener {
                     event.userMessageId(), event.userMessageId(), kpId,
                     intent, confidence, null,
                     event.userMessageId() + ":QUESTION_CLASSIFIED", now));
+            if (realtimeEnabled && confidence != null
+                    && confidence.compareTo(new BigDecimal("0.55")) >= 0) {
+                recommendationService.generateAndPushQuestionKnowledgePoint(
+                        event.userId(), event.userMessageId(), kpId, event.question());
+            }
         }
     }
 }

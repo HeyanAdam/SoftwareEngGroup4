@@ -9,6 +9,11 @@ mybatis-plus:
   configuration:
     log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
 
+kaoyan:
+  search:
+    # 生产多实例默认不自动重建索引，避免多个实例同时启动争抢别名；由管理端显式触发
+    auto-init: ${SEARCH_AUTO_INIT:false}
+
 springdoc:
   api-docs:
     enabled: false

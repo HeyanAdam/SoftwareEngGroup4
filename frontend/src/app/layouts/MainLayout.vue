@@ -63,6 +63,13 @@
             <span class="layout__nav-dot" aria-hidden="true"></span>
             <span>AI 答疑</span>
           </el-menu-item>
+          <el-menu-item
+            v-if="hasPermission(PERMISSIONS.RECOMMENDATION_VIEW)"
+            index="/recommendations"
+          >
+            <span class="layout__nav-dot" aria-hidden="true"></span>
+            <span>学习推荐</span>
+          </el-menu-item>
           <!-- 管理后台入口：按权限码显隐，学生无 admin:user:list / admin:role:list 时不渲染 -->
           <el-menu-item
             v-if="hasAnyPermission(ADMIN_MENU_PERMISSIONS)"

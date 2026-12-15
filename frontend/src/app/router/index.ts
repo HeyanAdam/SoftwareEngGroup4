@@ -156,6 +156,12 @@ const routes: RouteRecordRaw[] = [
         name: 'Chat',
         component: () => import('../../features/chat/ChatPage.vue'),
       },
+      {
+        path: 'recommendations',
+        name: 'Recommendations',
+        component: () => import('../../features/chat/RealtimeRecommendationPage.vue'),
+        meta: { permission: 'recommendation:view' },
+      },
     ],
   },
   {
