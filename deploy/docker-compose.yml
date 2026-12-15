@@ -192,8 +192,8 @@ services:
     restart: unless-stopped
     environment:
       # 安全修复：默认口令改为可注入变量，.env 里给强口令
-      MINIO_ROOT_USER: ${MILVUS_MINIO_USER:minioadmin}
-      MINIO_ROOT_PASSWORD: ${MILVUS_MINIO_PASSWORD:minioadmin}
+      MINIO_ROOT_USER: ${MILVUS_MINIO_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MILVUS_MINIO_PASSWORD:-minioadmin}
     command: minio server /minio_data --console-address ":9001"
     volumes:
       - milvus_minio_data:/minio_data
@@ -211,8 +211,8 @@ services:
     environment:
       ETCD_ENDPOINTS: milvus-etcd:2379
       MINIO_ADDRESS: milvus-minio:9000
-      MINIO_ACCESS_KEY_ID: ${MILVUS_MINIO_USER:minioadmin}
-      MINIO_SECRET_ACCESS_KEY: ${MILVUS_MINIO_PASSWORD:minioadmin}
+      MINIO_ACCESS_KEY_ID: ${MILVUS_MINIO_USER:-minioadmin}
+      MINIO_SECRET_ACCESS_KEY: ${MILVUS_MINIO_PASSWORD:-minioadmin}
     ports:
       # 安全修复：Milvus gRPC 与指标端口只对本机开放
       - "127.0.0.1:${MILVUS_PORT}:19530"
