@@ -12,6 +12,7 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       TZ: Asia/Shanghai
     ports:
+      # 安全修复：只监听本机，避免 MySQL 直接暴露在公网；宿主端口与 deploy/.env 的 DB_URL 一致
       - "127.0.0.1:13306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
@@ -25,12 +26,15 @@ services:
     image: redis:7-alpine
     container_name: kaoyan-redis
     restart: unless-stopped
+    # 安全修复：开启访问口令（REDIS_PASSWORD 为空时等价于无认证，仅限本机开发）
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
     ports:
-      - "${REDIS_PORT}:6379"
+      # 安全修复：只绑本机回环，杜绝 6379 未授权访问导致 getshell
+      - "127.0.0.1:${REDIS_PORT}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -43,8 +47,9 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
     ports:
-      - "${RABBITMQ_PORT}:5672"
-      - "${RABBITMQ_MANAGEMENT_PORT}:15672"
+      # 安全修复：管理台与 AMQP 端口只对本机开放
+      - "127.0.0.1:${RABBITMQ_PORT}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT}:15672"
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
@@ -74,7 +79,8 @@ services:
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
       KAFKA_NUM_PARTITIONS: 3
     ports:
-      - "${KAFKA_PORT}:9092"
+      # 安全修复：Kafka 端口只对本机开放
+      - "127.0.0.1:${KAFKA_PORT}:9092"
     volumes:
       - kafka_data:/var/lib/kafka/data
     healthcheck:
@@ -104,7 +110,8 @@ services:
     restart: unless-stopped
     command: jobmanager
     ports:
-      - "${FLINK_WEB_PORT}:8081"
+      # 安全修复：Flink Web UI 只对本机开放
+      - "127.0.0.1:${FLINK_WEB_PORT}:8081"
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       REDIS_HOST: redis
@@ -184,8 +191,9 @@ services:
     container_name: kaoyan-milvus-minio
     restart: unless-stopped
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+      # 安全修复：默认口令改为可注入变量，.env 里给强口令
+      MINIO_ROOT_USER: ${MILVUS_MINIO_USER:minioadmin}
+      MINIO_ROOT_PASSWORD: ${MILVUS_MINIO_PASSWORD:minioadmin}
     command: minio server /minio_data --console-address ":9001"
     volumes:
       - milvus_minio_data:/minio_data
@@ -203,11 +211,12 @@ services:
     environment:
       ETCD_ENDPOINTS: milvus-etcd:2379
       MINIO_ADDRESS: milvus-minio:9000
-      MINIO_ACCESS_KEY_ID: minioadmin
-      MINIO_SECRET_ACCESS_KEY: minioadmin
+      MINIO_ACCESS_KEY_ID: ${MILVUS_MINIO_USER:minioadmin}
+      MINIO_SECRET_ACCESS_KEY: ${MILVUS_MINIO_PASSWORD:minioadmin}
     ports:
-      - "${MILVUS_PORT}:19530"
-      - "9091:9091"
+      # 安全修复：Milvus gRPC 与指标端口只对本机开放
+      - "127.0.0.1:${MILVUS_PORT}:19530"
+      - "127.0.0.1:9091:9091"
     volumes:
       - milvus_data:/var/lib/milvus
     depends_on:

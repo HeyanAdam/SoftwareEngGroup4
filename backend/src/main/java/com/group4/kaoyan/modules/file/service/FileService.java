@@ -27,6 +27,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -45,6 +46,21 @@ public class FileService {
 
     public static final Set<String> SCENES = Set.of(
             "AVATAR", "QUESTION_IMAGE", "STUDY_MATERIAL", "KNOWLEDGE_DOCUMENT", "CHAT_ATTACHMENT");
+
+    /**
+     * 场景 -> 允许的扩展名白名单。
+     *
+     * <p>安全修复（2026-12-14）：原实现只校验场景名，不校验文件类型，
+     * 而 Content-Type 直接取客户端上传值，可上传 .html / .svg，
+     * 再通过预签名 URL 在同一域名下内联渲染，构成存储型 XSS / 钓鱼落地页。</p>
+     */
+    private static final Map<String, Set<String>> ALLOWED_EXTENSIONS = Map.of(
+            "AVATAR", Set.of("png", "jpg", "jpeg", "webp"),
+            "QUESTION_IMAGE", Set.of("png", "jpg", "jpeg", "webp"),
+            "CHAT_ATTACHMENT", Set.of("png", "jpg", "jpeg", "webp", "pdf"),
+            "STUDY_MATERIAL", Set.of("pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx",
+                    "txt", "md", "zip"),
+            "KNOWLEDGE_DOCUMENT", Set.of("pdf", "doc", "docx", "ppt", "pptx", "txt", "md", "zip"));
 
     /** 拍照搜题题目图片场景（固定值，不接受前端传别的值）。 */
     public static final String QUESTION_IMAGE = "QUESTION_IMAGE";
@@ -84,6 +100,7 @@ public class FileService {
         }
 
         String ext = extensionOf(filename);
+        requireAllowedExtension(scene, ext);
         String objectKey = buildObjectKey(scene, userId, ext);
         String contentType = file.getContentType() == null
                 ? "application/octet-stream" : file.getContentType();
@@ -154,6 +171,7 @@ public class FileService {
         }
         String filename = safeFilename(command.filename());
         String ext = extensionOf(filename);
+        requireAllowedExtension(command.scene(), ext);
         // 分片前缀写在 object_key：完成前它是临时前缀，完成后替换为正式对象键
         String prefix = "tmp/" + command.scene() + "/" + userId + "/" + UUID.randomUUID();
 
@@ -415,6 +433,17 @@ public class FileService {
     private void requireScene(String scene) {
         if (scene == null || !SCENES.contains(scene)) {
             throw new BizException(400, "文件场景非法：" + scene);
+        }
+    }
+
+    /** 扩展名白名单校验，拦截 html/svg/js 等可被浏览器执行的类型。 */
+    private void requireAllowedExtension(String scene, String ext) {
+        Set<String> allowed = ALLOWED_EXTENSIONS.get(scene);
+        if (allowed == null) {
+            throw new BizException(400, "文件场景非法：" + scene);
+        }
+        if (ext == null || !allowed.contains(ext)) {
+            throw new BizException(415, "不支持的文件类型，允许：" + String.join("/", allowed));
         }
     }
 

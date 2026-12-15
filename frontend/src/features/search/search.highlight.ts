@@ -12,5 +12,5 @@ export function sanitizeHighlight(html: string | null | undefined): string {
     ALLOWED_TAGS: ['em'],
     ALLOWED_ATTR: [],
     KEEP_CONTENT: true,
-  })
+  }).replace(/<\/em><em>/g, '')
 }

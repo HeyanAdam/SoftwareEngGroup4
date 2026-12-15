@@ -299,7 +299,11 @@ export async function mockSearch(query: SearchQuery): Promise<SearchResponse> {
     throw new ApiError({ message: '游标已失效，请从第一页重新搜索', code: 400, httpStatus: 400 })
   }
 
-  const keyword = query.q.trim().toLowerCase()
+  const original = query.q.trim()
+  const correction =
+    original && query.autoCorrect !== false ? mockCorrection(original.toLowerCase()) : null
+  const effectiveQuery = correction ?? original
+  const keyword = effectiveQuery.toLowerCase()
   const scenario = getSearchMockScenario()
 
   // 有关键词走关键词召回；没关键词但选了科目，等价于「按科目浏览」
@@ -317,8 +321,14 @@ export async function mockSearch(query: SearchQuery): Promise<SearchResponse> {
     })
   }
 
-  // 模拟后端的错字纠错：有结果也给建议（真实接口按受控词表算，不靠结果数判断）
-  const correction = keyword ? mockCorrection(keyword).text : null
+  // 自动纠错后按纠正词召回与高亮，效果与真实后端一致。
+  if (correction) {
+    matched = matched.map((item) => ({
+      ...item,
+      titleHighlight: emphasize(plainText(item.title), correction),
+      snippet: emphasize(plainText(item.snippet), correction),
+    }))
+  }
   matched = sortItems(matched, query.sort)
   const size = Math.min(query.size || SEARCH_DEFAULT_SIZE, 50)
   const page = matched.slice(offset, offset + size)
@@ -329,7 +339,9 @@ export async function mockSearch(query: SearchQuery): Promise<SearchResponse> {
     items: page,
     nextCursor: hasMore ? encodeCursor(nextOffset) : null,
     hasMore,
-    suggestion: correction ?? (matched.length === 0 && keyword ? '拉格朗日中值定理' : null),
+    suggestion: correction,
+    effectiveQuery,
+    autoCorrected: Boolean(correction),
   }
 }
 
@@ -378,12 +390,12 @@ export async function mockSuggestions(
     .slice(0, 8)
     .map((item) => ({ ...item, highlight: emphasize(item.text, q.trim()) }))
 
-  if (correction.text) {
-    // 纠错项排第一，只把改动的字标出来，和真实接口一致
-    items.unshift({
+  if (correction) {
+    // 像普通搜索建议一样追加；只有建议里真的包含用户输入时才高亮。
+    items.push({
       kind: 'CORRECTION',
-      text: correction.text,
-      highlight: correction.highlight,
+      text: correction,
+      highlight: emphasize(correction, q.trim()),
       subjectCode: null,
     })
   }
@@ -394,10 +406,10 @@ export async function mockSuggestions(
  * 模拟受控词表纠错：真实接口从 ES 聚合出知识点/标题后算编辑距离，
  * Mock 只保留老师验收用的两个错字样例。
  */
-function mockCorrection(keyword: string): { text: string | null; highlight: string } {
-  if (keyword === '中直定理') return { text: '中值定理', highlight: '中<em>值</em>定理' }
+function mockCorrection(keyword: string): string | null {
+  if (keyword === '中直定理') return '中值定理'
   if (keyword === '拉格朗日种值定理') {
-    return { text: '拉格朗日中值定理', highlight: '拉格朗日<em>中值</em>定理' }
+    return '拉格朗日中值定理'
   }
-  return { text: null, highlight: '' }
+  return null
 }

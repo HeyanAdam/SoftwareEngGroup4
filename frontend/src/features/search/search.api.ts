@@ -33,6 +33,7 @@ export function buildSearchParams(query: SearchQuery): Record<string, string | n
   }
   if (query.knowledgePointId) params.knowledgePointId = query.knowledgePointId
   if (query.cursor) params.cursor = query.cursor
+  if (query.autoCorrect === false) params.autoCorrect = 'false'
   return params
 }
 

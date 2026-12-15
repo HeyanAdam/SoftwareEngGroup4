@@ -44,6 +44,12 @@ public class SearchService {
 
     public SearchResponse search(Long userId, String q, String type, String subjectCode,
                                  Long knowledgePointId, String sort, String cursor, Integer size) {
+        return search(userId, q, type, subjectCode, knowledgePointId, sort, cursor, size, true);
+    }
+
+    public SearchResponse search(Long userId, String q, String type, String subjectCode,
+                                 Long knowledgePointId, String sort, String cursor, Integer size,
+                                 boolean autoCorrect) {
         String normalizedType = normalizeEnum(type, SearchConstants.TYPES, SearchConstants.TYPE_ALL, "type");
         String normalizedSubject = normalizeEnum(subjectCode, SearchConstants.SUBJECTS,
                 SearchConstants.SUBJECT_ALL, "subjectCode");
@@ -57,11 +63,45 @@ public class SearchService {
         ensureAliasesReady(indices);
 
         List<Object> searchAfter = decodeCursor(cursor);
-        // 错字纠错只算一次：既用于“您是不是要找”，也用于把纠正后的短语作为额外加权，
-        // 让写错字时正确结果能排到前面，而不是只弹一句提示。
-        String corrected = keyword.isBlank() ? null : correctionService.correct(keyword, normalizedSubject);
-        Map<String, Object> body = buildSearchBody(keyword, corrected, normalizedType,
-                normalizedSubject, knowledgePointId, normalizedSort, searchAfter, pageSize + 1);
+        String effectiveKeyword = keyword;
+        String suggestion = null;
+        boolean autoCorrected = false;
+        if (autoCorrect && !keyword.isBlank()) {
+            String corrected = correctionService.correct(keyword, normalizedSubject);
+            if (StringUtils.hasText(corrected) && !corrected.equals(keyword)) {
+                effectiveKeyword = corrected;
+                suggestion = corrected;
+                autoCorrected = true;
+            }
+        }
+        SearchOutcome outcome = executeSearch(indices, effectiveKeyword, normalizedType,
+                normalizedSubject, knowledgePointId, normalizedSort, searchAfter, pageSize);
+
+        // 受控词表未命中且原词零结果时，term suggester 给出的纠错词也自动重查一次。
+        if (autoCorrect && searchAfter == null && !keyword.isBlank()
+                && !autoCorrected && outcome.items().isEmpty()) {
+            String fallback = spellSuggestion(keyword, normalizedType);
+            if (StringUtils.hasText(fallback) && !fallback.equals(keyword)) {
+                effectiveKeyword = fallback;
+                suggestion = fallback;
+                autoCorrected = true;
+                outcome = executeSearch(indices, effectiveKeyword, normalizedType,
+                        normalizedSubject, knowledgePointId, normalizedSort, searchAfter, pageSize);
+            }
+        }
+
+        if (!keyword.isBlank()) {
+            historyService.recordSafely(userId, keyword, normalizedSubject, outcome.items().size());
+        }
+        return new SearchResponse(outcome.items(), outcome.nextCursor(), outcome.hasMore(),
+                suggestion, effectiveKeyword, autoCorrected);
+    }
+
+    private SearchOutcome executeSearch(List<String> indices, String keyword, String type,
+                                        String subjectCode, Long knowledgePointId, String sort,
+                                        List<Object> searchAfter, int pageSize) {
+        Map<String, Object> body = buildSearchBody(keyword, type, subjectCode, knowledgePointId,
+                sort, searchAfter, pageSize + 1);
         JsonNode response = client.search(String.join(",", indices), body);
         JsonNode hits = response.path("hits").path("hits");
 
@@ -75,33 +115,12 @@ public class SearchService {
         }
         String nextCursor = hasMore && !parsed.isEmpty()
                 ? encodeCursor(parsed.get(parsed.size() - 1).sort()) : null;
-
-        List<SearchResponse.SearchItem> items = parsed.stream().map(ParsedHit::item).toList();
-        String suggestion = didYouMean(keyword, corrected, normalizedType, items.isEmpty());
-        if (!keyword.isBlank()) {
-            historyService.recordSafely(userId, keyword, normalizedSubject, items.size());
-        }
-        return new SearchResponse(items, nextCursor, hasMore, suggestion);
+        return new SearchOutcome(parsed.stream().map(ParsedHit::item).toList(),
+                nextCursor, hasMore);
     }
 
-    /**
-     * “您是不是要找”：先走受控词表的字符级纠错，召回到东西也要提示——
-     * 关键词写错时 IK 会按单字拆开凑出大量弱相关结果（“中直定理”能召回 20 条），
-     * 只看“有没有结果”判断搜索是否成功会把错字吞掉。
-     * 兜底才用 ES term suggester，且只在 0 结果时使用，避免正确词被“纠正”。
-     */
-    private String didYouMean(String keyword, String corrected, String type, boolean noHits) {
-        if (keyword.isBlank()) {
-            return null;
-        }
-        if (corrected != null) {
-            return corrected;
-        }
-        return noHits ? spellSuggestion(keyword, type) : null;
-    }
-
-    private Map<String, Object> buildSearchBody(String keyword, String corrected, String type,
-                                                String subjectCode, Long knowledgePointId, String sort,
+    private Map<String, Object> buildSearchBody(String keyword, String type, String subjectCode,
+                                                Long knowledgePointId, String sort,
                                                 List<Object> searchAfter, int fetchSize) {
         List<Object> filters = new ArrayList<>();
         filters.add(Map.of("term", Map.of("publishStatus", SearchConstants.PUBLISHED)));
@@ -114,10 +133,10 @@ public class SearchService {
 
         List<Object> should = new ArrayList<>();
         if (!SearchConstants.TYPE_QUESTION.equals(type)) {
-            should.add(materialBranch(keyword, corrected, type));
+            should.add(materialBranch(keyword, type));
         }
         if (SearchConstants.TYPE_ALL.equals(type) || SearchConstants.TYPE_QUESTION.equals(type)) {
-            should.add(questionBranch(keyword, corrected));
+            should.add(questionBranch(keyword));
         }
 
         Map<String, Object> bool = new LinkedHashMap<>();
@@ -154,7 +173,7 @@ public class SearchService {
     }
 
     /** 资料分支：multi_match 负责召回，完整标题短语只做额外加权，不能当硬条件。 */
-    private Map<String, Object> materialBranch(String keyword, String corrected, String type) {
+    private Map<String, Object> materialBranch(String keyword, String type) {
         List<Object> filter = new ArrayList<>();
         filter.add(Map.of("exists", Map.of("field", "chunkId")));
         if (!SearchConstants.TYPE_ALL.equals(type)) {
@@ -166,10 +185,6 @@ public class SearchService {
                     multiMatch(keyword, List.of("title^3", "knowledgePointNames^2", "content"))));
             List<Object> boost = new ArrayList<>();
             boost.add(Map.of("match_phrase", Map.of("title", Map.of("query", keyword, "boost", 5))));
-            if (corrected != null) {
-                boost.add(Map.of("match_phrase", Map.of("title",
-                        Map.of("query", corrected, "boost", 3))));
-            }
             bool.put("should", boost);
         }
         bool.put("filter", filter);
@@ -177,7 +192,7 @@ public class SearchService {
     }
 
     /** 题目分支：multi_match 负责召回，题干完整短语只做额外加权。 */
-    private Map<String, Object> questionBranch(String keyword, String corrected) {
+    private Map<String, Object> questionBranch(String keyword) {
         List<Object> filter = List.of(
                 Map.of("exists", Map.of("field", "questionId")),
                 Map.of("term", Map.of("reviewStatus", SearchConstants.APPROVED)),
@@ -187,10 +202,6 @@ public class SearchService {
             bool.put("must", List.of(multiMatch(keyword, List.of("stem^3", "knowledgePointNames^2"))));
             List<Object> boost = new ArrayList<>();
             boost.add(Map.of("match_phrase", Map.of("stem", Map.of("query", keyword, "boost", 5))));
-            if (corrected != null) {
-                boost.add(Map.of("match_phrase", Map.of("stem",
-                        Map.of("query", corrected, "boost", 3))));
-            }
             bool.put("should", boost);
         }
         bool.put("filter", filter);
@@ -241,6 +252,8 @@ public class SearchService {
         String titleHighlight = highlight(hit, question ? "stem" : "title");
         if (titleHighlight == null) {
             titleHighlight = rawTitle;
+        } else {
+            titleHighlight = normalizeHighlightPhrase(titleHighlight, rawTitle, keyword);
         }
         String snippet = buildSnippet(hit, source, question);
         List<String> kpNames = new ArrayList<>();
@@ -456,9 +469,27 @@ public class SearchService {
                     break;
                 }
             }
-            result.add(matched == null ? emphasize(name, keyword) : safeHighlight(matched));
+            result.add(matched == null ? emphasize(name, keyword)
+                    : normalizeHighlightPhrase(matched, name, keyword));
         }
         return result;
+    }
+
+    /**
+     * 短语在原文中连续出现时合成一个 {@code <em>}，避免前端把“中值”“定理”画成两块。
+     * 例如 ES 返回 {@code <em>中值</em><em>定理</em>}，最终展示为
+     * {@code <em>中值定理</em>}。
+     */
+    private static String normalizeHighlightPhrase(String html, String rawText, String keyword) {
+        String normalized = safeHighlight(html);
+        if (normalized == null || keyword == null || keyword.isBlank() || rawText == null) {
+            return normalized;
+        }
+        if (plain(normalized).contains(keyword)
+                && !normalized.contains("<em>" + escape(keyword) + "</em>")) {
+            return emphasize(rawText, keyword);
+        }
+        return normalized;
     }
 
     private static boolean containsEm(String value) {
@@ -519,7 +550,8 @@ public class SearchService {
         }
         return value
                 .replaceAll("(?is)<(script|style|iframe|object|embed)[^>]*>.*?</\\1>", "")
-                .replaceAll("<(?!em>|/em>)[^>]*>", "");
+                .replaceAll("<(?!em>|/em>)[^>]*>", "")
+                .replace("</em><em>", "");
     }
 
     private static String formatUpdatedAt(String value) {
@@ -540,5 +572,9 @@ public class SearchService {
     }
 
     private record ParsedHit(SearchResponse.SearchItem item, List<Object> sort) {
+    }
+
+    private record SearchOutcome(List<SearchResponse.SearchItem> items, String nextCursor,
+                                 boolean hasMore) {
     }
 }
