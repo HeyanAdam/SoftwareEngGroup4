@@ -44,9 +44,11 @@ export function parseSearchQuery(raw: RawQuery): SearchQuery {
   const sizeRaw = Number.parseInt(firstValue(raw.size).trim(), 10)
   const cursorRaw = firstValue(raw.cursor).trim()
   const pageRaw = Number.parseInt(firstValue(raw.page).trim(), 10)
+  const autoCorrectRaw = firstValue(raw.autoCorrect).trim().toLowerCase()
 
   return {
     q: keyword,
+    autoCorrect: !['false', '0', 'off'].includes(autoCorrectRaw),
     type: pickEnum<SearchTypeFilter>(
       firstValue(raw.type),
       ['ALL', 'LECTURE', 'KNOWLEDGE_CARD', 'QUESTION'],
@@ -75,6 +77,7 @@ export function parseSearchQuery(raw: RawQuery): SearchQuery {
 /** 生成写入 URL 的 query：默认值不写，首屏（无游标）不写 cursor/page */
 export function buildSearchLocation(query: SearchQuery): Record<string, string> {
   const location: Record<string, string> = { q: query.q.trim() }
+  if (query.autoCorrect === false) location.autoCorrect = 'false'
   if (query.type !== DEFAULT_SEARCH_QUERY.type) location.type = query.type
   if (query.subjectCode !== DEFAULT_SEARCH_QUERY.subjectCode) location.subjectCode = query.subjectCode
   if (query.knowledgePointId) location.knowledgePointId = String(query.knowledgePointId)

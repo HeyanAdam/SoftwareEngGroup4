@@ -160,7 +160,7 @@ curl -X POST http://localhost:8080/api/v1/admin/search/reindex \
 npx vue-tsc -b          # 通过
 npm run build           # 通过
 npx vitest run src/features/search
-# Tests 29 passed (29)
+# Tests 31 passed (31)
 ```
 
 ## 9. 错字容错（2026-12-07）
@@ -190,9 +190,11 @@ npx vitest run src/features/search
 
 ### 接到三条链路上
 
-- `GET /api/v1/search/suggestions`：纠错项 `kind=CORRECTION` **排第一位**，`highlight` 只标改动的字（`中<em>值</em>定理`）；与输入完全相同的联想项（索引里的错字词条）不再回显；
-- `GET /api/v1/search`：`suggestion` 不再只在 0 结果时返回，**有结果也返回**（关键词被 IK 拆成单字后能凑出一堆弱相关条目，只看“有没有结果”会把错字吞掉）；
-- 同一个纠正短语还会作为 `match_phrase`（boost 3）加进查询，写错字时正确文档能排到前面，不只是弹一句提示。
+- `GET /api/v1/search/suggestions`：先返回与输入有字面前缀关系的普通搜索建议，只高亮建议中真实出现的用户输入；受控词表纠错词作为普通建议追加，不再使用“纠错”标签、改动说明或单字高亮；与输入完全相同的错字词条不再回显；
+- `GET /api/v1/search`：高置信度纠正词直接成为 `effectiveQuery`，用于 ES 召回、排序和高亮；原错字不再作为 `must` 混入弱相关文档；
+- `effectiveQuery` 与 `autoCorrected` 随响应返回；搜索框保留用户原始输入，结果区直接按正确词展示，不额外插入纠错横幅；API 仍支持 `autoCorrect=false` 供调用方明确关闭纠错；
+- 受控词表没命中且原词零结果时，term suggester 给出的纠错词也会自动重查一次；
+- ES 把连续短语拆成相邻 `<em>` 时，后端与前端都会合并为 `<em>中值定理</em>`，避免显示成“中值”“定理”两块。
 
 ### 验证
 
@@ -204,11 +206,12 @@ SEARCH_ES_IT=true mvn -Dtest=SearchEsIntegrationTest test
 # Tests run: 10, Failures: 0, Errors: 0
 
 npx vitest run src/features/search
-# Tests 29 passed (29)
+# Tests 31 passed (31)
 ```
 
 真实 ES 上的关键断言：
 
-- `search("中直定理")` 仍能召回 2 条（正是“搜索成功”的假象），但 `suggestion` 返回「中值定理」；
-- `suggest("中直定理")` 第一条是 `CORRECTION`「中值定理」，`highlight` 为 `中<em>值</em>定理`，且输入原样（错字词条）不会出现在联想里；
+- `search("中直定理")` 返回 `effectiveQuery="中值定理"`、`autoCorrected=true`，结果按「中值定理」召回，标题/知识点使用连续 `<em>中值定理</em>` 高亮；
+- `search("中直定理", autoCorrect=false)` 不触发纠错，按用户原词搜索；
+- 字面建议与纠错词并存时，字面建议排在前面并高亮用户输入；纠错词「中值定理」只作为普通建议展示，不会把改动的字单独涂色；
 - `search("二重积分")`、`search("拉格朗日中值定理")` 这类正确关键词不返回任何纠正。

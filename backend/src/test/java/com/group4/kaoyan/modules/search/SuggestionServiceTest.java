@@ -184,8 +184,8 @@ class SuggestionServiceTest {
     }
 
     @Test
-    @DisplayName("错字：纠正项排第一、只高亮改动的字，索引里的错字词条不再回显")
-    void correctionFirstAndTypoEchoFiltered() throws Exception {
+    @DisplayName("错字：纠错词作为普通建议追加，不含用户原词时不高亮，错字回显被过滤")
+    void correctionSuggestionIsPlainAndTypoEchoFiltered() throws Exception {
         when(correctionService.correct("中直定理", "ALL")).thenReturn("中值定理");
         when(client.search(anyString(), anyMap())).thenReturn(objectMapper.readTree("""
                 {"suggest":{"items":[{"text":"中直定理","options":[
@@ -201,16 +201,26 @@ class SuggestionServiceTest {
         SuggestionResponse.SuggestionItem correction = response.items().get(0);
         assertEquals(SearchConstants.KIND_CORRECTION, correction.kind());
         assertEquals("中值定理", correction.text());
-        assertEquals("中<em>值</em>定理", correction.highlight());
+        assertEquals("中值定理", correction.highlight());
     }
 
     @Test
-    @DisplayName("纠错高亮只标改动段：前缀/后缀相同就不重复涂色")
-    void highlightDiffMarksChangedSpan() {
-        assertEquals("中<em>值</em>定理", SuggestionService.highlightDiff("中值定理", "中直定理"));
-        assertEquals("<em>幂</em>函数", SuggestionService.highlightDiff("幂函数", "冪函数"));
-        assertEquals("极限", SuggestionService.highlightDiff("极限", ""));
-        assertEquals("极限", SuggestionService.highlightDiff("极限", "极限"));
+    @DisplayName("字面匹配的搜索建议排在纠错词前，并只高亮用户输入的中直定理")
+    void literalSuggestionComesBeforeFuzzyCorrection() throws Exception {
+        when(correctionService.correct("中直定理", "ALL")).thenReturn("中值定理");
+        when(client.search(anyString(), anyMap())).thenReturn(objectMapper.readTree("""
+                {"suggest":{"items":[{"text":"中直定理","options":[
+                  {"text":"中直定理公式","_source":{"title":"中直定理公式","docId":9,
+                    "subjectCode":"MATH1"}}
+                ]}]}}"""));
+
+        SuggestionResponse response = service.suggest(1L, "中直定理", "ALL");
+
+        assertEquals(2, response.items().size());
+        assertEquals("中直定理公式", response.items().get(0).text());
+        assertEquals("<em>中直定理</em>公式", response.items().get(0).highlight());
+        assertEquals(SearchConstants.KIND_CORRECTION, response.items().get(1).kind());
+        assertEquals("中值定理", response.items().get(1).highlight());
     }
 
     @Test

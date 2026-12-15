@@ -38,9 +38,10 @@ public class SearchController {
             @RequestParam(required = false) Long knowledgePointId,
             @RequestParam(defaultValue = "relevance") String sort,
             @RequestParam(required = false) String cursor,
-            @RequestParam(required = false) Integer size) {
+            @RequestParam(required = false) Integer size,
+            @RequestParam(defaultValue = "true") boolean autoCorrect) {
         Long userId = StpUtil.getLoginIdAsLong();
         return R.ok(searchService.search(userId, q, type, subjectCode, knowledgePointId,
-                sort, cursor, size));
+                sort, cursor, size, autoCorrect));
     }
 }
