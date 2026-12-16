@@ -11,6 +11,7 @@ public record NoticeDetailVO(
         String schoolName,
         String summary,
         String content,
+        String sourceUrl,
         String publishStatus,
         OffsetDateTime publishAt,
         OffsetDateTime updateTime) {

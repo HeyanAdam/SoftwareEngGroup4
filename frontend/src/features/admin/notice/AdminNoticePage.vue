@@ -99,7 +99,10 @@
           <el-input v-model="form.summary" maxlength="500" show-word-limit placeholder="一句话说明这条通知对考生有什么用" />
         </el-form-item>
         <el-form-item label="正文" required>
-          <el-input v-model="form.content" type="textarea" :rows="8" placeholder="正文内容；演示数据请标注清楚" />
+          <el-input v-model="form.content" type="textarea" :rows="8" placeholder="正文内容；真实通知请写清依据与日期" />
+        </el-form-item>
+        <el-form-item label="来源链接">
+          <el-input v-model="form.sourceUrl" placeholder="官方公告原文 URL，学生详情页会显示「查看官方原文」" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -172,6 +175,7 @@ const form = reactive<NoticeSavePayload>({
   schoolId: null,
   summary: '',
   content: '',
+  sourceUrl: '',
 })
 
 const previewOpen = ref(false)
@@ -204,6 +208,7 @@ function resetForm(): void {
   form.schoolId = null
   form.summary = ''
   form.content = ''
+  form.sourceUrl = ''
 }
 
 function openCreate(): void {
@@ -221,6 +226,7 @@ async function openEdit(id: number): Promise<void> {
     form.schoolId = detail.schoolId
     form.summary = detail.summary ?? ''
     form.content = detail.content ?? ''
+    form.sourceUrl = detail.sourceUrl ?? ''
     dialogOpen.value = true
   } catch (error) {
     ElMessage.error(error instanceof ApiError ? error.message : '通知详情加载失败')
@@ -240,6 +246,7 @@ async function save(): Promise<void> {
       schoolId: form.schoolId,
       summary: form.summary.trim(),
       content: form.content,
+      sourceUrl: form.sourceUrl.trim(),
     }
     if (editingId.value) {
       await adminUpdateNotice(editingId.value, payload)

@@ -114,12 +114,13 @@ public class SchoolSearchIndexService {
         bool.put("filter", List.of(
                 Map.of("term", Map.of("docType", DOC_TYPE_SCHOOL)),
                 Map.of("term", Map.of("publishStatus", SearchConstants.PUBLISHED))));
-        bool.put("must", List.of(Map.of("multi_match", Map.of(
-                "query", keyword,
-                "fields", List.of("title^3", "content"),
-                "type", "best_fields",
-                "operator", "or",
-                "minimum_should_match", "60%"))));
+        // 用短语匹配而不是 best_fields：分词后「四川师范大学」会拆成 四川/师范/大学，
+        // 按词命中 60% 就会把「四川大学」也召回，搜索体验直接错位。
+        // 短语要求几个词在原文里连续出现，才能做到「搜什么校名出什么校」。
+        bool.put("should", List.of(
+                Map.of("match_phrase", Map.of("title", Map.of("query", keyword, "boost", 6))),
+                Map.of("match_phrase", Map.of("content", Map.of("query", keyword, "boost", 1)))));
+        bool.put("minimum_should_match", 1);
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("size", MAX_HITS);

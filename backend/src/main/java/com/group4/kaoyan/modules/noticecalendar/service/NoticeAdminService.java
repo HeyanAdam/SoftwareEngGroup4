@@ -83,7 +83,7 @@ public class NoticeAdminService {
         School school = notice.getSchoolId() == null ? null : schoolMapper.selectById(notice.getSchoolId());
         return new NoticeDetailVO(notice.getId(), notice.getTitle(), notice.getCategory(),
                 notice.getSchoolId(), school == null ? null : school.getName(), notice.getSummary(),
-                notice.getContent(), notice.getPublishStatus(),
+                notice.getContent(), notice.getSourceUrl(), notice.getPublishStatus(),
                 NoticeQueryService.toOffset(notice.getPublishAt()),
                 NoticeQueryService.toOffset(notice.getUpdateTime()));
     }
@@ -170,6 +170,7 @@ public class NoticeAdminService {
         notice.setSchoolId(request.schoolId());
         notice.setSummary(request.summary() == null ? null : request.summary().trim());
         notice.setContent(request.content());
+        notice.setSourceUrl(request.sourceUrl() == null ? null : request.sourceUrl().trim());
     }
 
     private static String normalizeCategory(String category) {

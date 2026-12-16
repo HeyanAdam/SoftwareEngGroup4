@@ -44,6 +44,11 @@
           />
         </el-tabs>
 
+        <p v-if="!detail.majors.length" class="school-detail__no-major">
+          这所学校的计算机相关专业目录还没有录入。院校本身已收录，专业与近三年分数线由管理员按院校当年招生目录逐条补录，
+          系统不会用估算值占位。
+        </p>
+
         <div v-if="activeMajor" class="school-detail__grid">
           <AppSectionCard title="近三年招生与分数线" class="school-detail__stats">
             <el-table :data="activeMajor.admissionStats" size="small" border class="school-detail__table">
@@ -152,22 +157,27 @@ const badgeClass = computed(() => {
 })
 
 async function load(): Promise<void> {
-  const raw = Number(route.params.schoolMajorId)
-  if (!Number.isFinite(raw) || raw <= 0) {
+  // 两种入口：列表进来带 schoolId（院校维度），站内通知/深链进来带 schoolMajorId（专业维度）。
+  // 只按一个 id 猜另一个会串校（school.id 与 school_major.id 各自从 1 开始），所以入口要分开。
+  const schoolIdParam = Number(route.params.schoolId)
+  const majorIdParam = Number(route.params.schoolMajorId)
+  const bySchool = Number.isFinite(schoolIdParam) && schoolIdParam > 0
+
+  if (!bySchool && (!Number.isFinite(majorIdParam) || majorIdParam <= 0)) {
     errorText.value = '链接里的院校编号不合法'
     return
   }
   loading.value = true
   errorText.value = ''
   try {
-    let schoolId: number | null = null
+    let schoolId: number
     let preferredMajorId: number | null = null
-    try {
-      const major = await getSchoolMajor(raw)
+    if (bySchool) {
+      schoolId = schoolIdParam
+    } else {
+      const major = await getSchoolMajor(majorIdParam)
       schoolId = major.schoolId
       preferredMajorId = major.id
-    } catch {
-      schoolId = raw
     }
     const data = await getSchoolDetail(schoolId)
     detail.value = data
@@ -235,7 +245,16 @@ onMounted(load)
 }
 
 .school-detail__hero {
-  padding: var(--app-space-5) var(--app-space-6);
+  padding: var(--app-space-6) var(--app-space-8);
+}
+
+.school-detail__no-major {
+  padding: var(--app-space-6);
+  border: var(--app-border-width) dashed var(--app-color-border);
+  border-radius: var(--app-radius-md);
+  font-size: var(--app-font-size-sm);
+  line-height: 1.9;
+  color: var(--app-color-text-muted);
 }
 
 .school-detail__hero-main {
@@ -284,7 +303,7 @@ onMounted(load)
 }
 
 .school-detail__stats {
-  padding: var(--app-space-4) var(--app-space-5);
+  padding: var(--app-space-4) var(--app-space-6);
 }
 
 .school-detail__table {
@@ -306,7 +325,7 @@ onMounted(load)
 }
 
 .school-detail__side :deep(.app-section-card) {
-  padding: var(--app-space-4) var(--app-space-5);
+  padding: var(--app-space-4) var(--app-space-6);
 }
 
 .school-detail__muted {

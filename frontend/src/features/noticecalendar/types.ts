@@ -30,6 +30,8 @@ export interface NoticeSummary {
 
 export interface NoticeDetail extends NoticeSummary {
   content: string | null
+  /** 原文链接：真实通知必须能点回官方页面 */
+  sourceUrl: string | null
   publishStatus: 'DRAFT' | 'PUBLISHED'
   updateTime: string | null
 }

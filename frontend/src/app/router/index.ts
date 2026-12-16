@@ -275,7 +275,14 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '择校', permission: SCHOOL_PERMISSION },
       },
       {
-        // deepLink SCHOOL 落点（V1.1 §4）
+        // 院校维度详情（列表点进来）：school.id
+        path: 'report/schools/school/:schoolId',
+        name: 'ReportSchool',
+        component: () => import('../../features/school/SchoolDetailPage.vue'),
+        meta: { title: '院校详情', permission: SCHOOL_PERMISSION },
+      },
+      {
+        // deepLink SCHOOL 落点（V1.1 §4）：school_major.id
         path: 'report/schools/:schoolMajorId',
         name: 'ReportSchoolDetail',
         component: () => import('../../features/school/SchoolDetailPage.vue'),

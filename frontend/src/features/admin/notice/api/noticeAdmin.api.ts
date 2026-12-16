@@ -20,6 +20,8 @@ export interface NoticeSavePayload {
   schoolId: number | null
   summary: string
   content: string
+  /** 原文链接：真实通知必须能点回官方页面 */
+  sourceUrl: string
 }
 
 /** 后台通知列表（GET /admin/notices）：含 DRAFT */

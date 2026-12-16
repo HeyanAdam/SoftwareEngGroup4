@@ -69,7 +69,7 @@ public class NoticeQueryService {
         School school = notice.getSchoolId() == null ? null : schoolMapper.selectById(notice.getSchoolId());
         return new NoticeDetailVO(notice.getId(), notice.getTitle(), notice.getCategory(),
                 notice.getSchoolId(), school == null ? null : school.getName(),
-                notice.getSummary(), notice.getContent(), notice.getPublishStatus(),
+                notice.getSummary(), notice.getContent(), notice.getSourceUrl(), notice.getPublishStatus(),
                 toOffset(notice.getPublishAt()), toOffset(notice.getUpdateTime()));
     }
 
