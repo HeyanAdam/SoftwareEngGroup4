@@ -29,9 +29,22 @@
           <el-option label="双一流" value="双一流" />
         </el-select>
 
-        <el-select v-model="filters.majorName" class="school-list__select" placeholder="专业" clearable>
-          <el-option label="计算机科学与技术" value="计算机科学与技术" />
-          <el-option label="计算机技术" value="计算机技术" />
+        <el-select
+          v-model="filters.majorName"
+          class="school-list__select school-list__select--major"
+          placeholder="专业"
+          clearable
+        >
+          <el-option-group label="学硕">
+            <el-option label="计算机科学与技术" value="计算机科学与技术" />
+            <el-option label="软件工程" value="软件工程" />
+            <el-option label="网络空间安全" value="网络空间安全" />
+          </el-option-group>
+          <el-option-group label="专硕">
+            <el-option label="计算机技术" value="计算机技术" />
+            <el-option label="人工智能" value="人工智能" />
+            <el-option label="网络与信息安全" value="网络与信息安全" />
+          </el-option-group>
         </el-select>
 
         <el-input
@@ -354,6 +367,11 @@ onMounted(() => search(1))
 
 .school-list__select {
   width: 130px;
+}
+
+/* 专业名较长（网络与信息安全 / 计算机科学与技术），单独放宽，避免选中后被截断成「计算机科学…」 */
+.school-list__select--major {
+  width: 186px;
 }
 
 .school-list__score {
