@@ -1,6 +1,7 @@
 package com.group4.kaoyan.modules.noticecalendar.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.group4.kaoyan.modules.noticecalendar.dto.StudentExamYear;
 import com.group4.kaoyan.modules.noticecalendar.entity.KaoyanCalendar;
 import com.group4.kaoyan.modules.noticecalendar.mapper.KaoyanCalendarMapper;
 import com.group4.kaoyan.modules.noticecalendar.mapper.StudentUserMapper;
@@ -45,14 +46,25 @@ public class CalendarReminderService {
         if (nodes.isEmpty()) {
             return 0;
         }
-        List<Long> userIds = studentUserMapper.selectStudentUserIds();
+        List<StudentExamYear> students = studentUserMapper.selectStudentExamYears();
+        if (students.isEmpty()) {
+            return 0;
+        }
         int created = 0;
         for (KaoyanCalendar node : nodes) {
+            // 手册 10.1：按用户考试日期生成提醒——节点年份与学生备考年份对不上就不推
+            if (node.getYear() == null) {
+                continue;
+            }
             long days = ChronoUnit.DAYS.between(today, node.getStartDate());
             if (!ADVANCE_DAYS.contains((int) days)) {
                 continue;
             }
-            for (Long userId : userIds) {
+            for (StudentExamYear student : students) {
+                if (!node.getYear().equals(student.getExamYear())) {
+                    continue;
+                }
+                Long userId = student.getUserId();
                 try {
                     CreateNotificationCommand command = new CreateNotificationCommand(
                             userId,
