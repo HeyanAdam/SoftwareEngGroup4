@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.group4.kaoyan.modules.interview.mapper.InterviewSessionMapper">
+
+    <resultMap id="BaseResultMap" type="com.group4.kaoyan.modules.interview.entity.InterviewSession">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="question_id" property="questionId"/>
+        <result column="media_file_id" property="mediaFileId"/>
+        <result column="duration_seconds" property="durationSeconds"/>
+        <result column="status" property="status"/>
+        <result column="fail_reason" property="failReason"/>
+        <result column="started_at" property="startedAt"/>
+        <result column="submitted_at" property="submittedAt"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, user_id, question_id, media_file_id, duration_seconds, status, fail_reason,
+        started_at, submitted_at, create_time, update_time
+    </sql>
+
+    <insert id="insert" parameterType="com.group4.kaoyan.modules.interview.entity.InterviewSession"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO interview_session
+            (user_id, question_id, media_file_id, duration_seconds, status, fail_reason,
+             started_at, submitted_at, create_time, update_time)
+        VALUES
+            (#{userId}, #{questionId}, #{mediaFileId}, #{durationSeconds}, #{status}, NULL,
+             #{startedAt}, #{submittedAt}, #{createTime}, #{updateTime})
+    </insert>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM interview_session
+        WHERE id = #{id}
+    </select>
+
+    <update id="bindMedia">
+        UPDATE interview_session
+        SET media_file_id = #{mediaFileId},
+            duration_seconds = #{durationSeconds},
+            submitted_at = #{submittedAt},
+            status = 'UPLOADED',
+            update_time = NOW()
+        WHERE id = #{id}
+          AND user_id = #{userId}
+          AND status = 'CREATED'
+    </update>
+
+    <!-- FAILED 也放行：分析失败后（如 vision-service 没起）允许再次发起，走同一条链路重试 -->
+    <update id="startAnalyze">
+        UPDATE interview_session
+        SET status = 'ANALYZING',
+            fail_reason = NULL,
+            update_time = NOW()
+        WHERE id = #{id}
+          AND status IN ('UPLOADED', 'FAILED')
+    </update>
+
+    <update id="markFinished">
+        UPDATE interview_session
+        SET status = 'FINISHED',
+            fail_reason = NULL,
+            update_time = NOW()
+        WHERE id = #{id}
+          AND status = 'ANALYZING'
+    </update>
+
+    <update id="markFailed">
+        UPDATE interview_session
+        SET status = 'FAILED',
+            fail_reason = #{failReason},
+            update_time = NOW()
+        WHERE id = #{id}
+          AND status IN ('ANALYZING', 'UPLOADED')
+    </update>
+
+    <select id="selectPageByUser" resultType="com.group4.kaoyan.modules.interview.dto.SessionListRow">
+        SELECT s.id AS id,
+               s.question_id AS questionId,
+               q.content AS questionContent,
+               s.status AS status,
+               s.submitted_at AS submittedAt,
+               s.create_time AS createTime
+        FROM interview_session s
+        LEFT JOIN interview_question q ON q.id = s.question_id
+        WHERE s.user_id = #{userId}
+        ORDER BY s.create_time DESC, s.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByUser" resultType="long">
+        SELECT COUNT(*)
+        FROM interview_session
+        WHERE user_id = #{userId}
+    </select>
+</mapper>

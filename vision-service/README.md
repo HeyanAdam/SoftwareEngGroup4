@@ -1,14 +1,16 @@
 # 408 题目本地识别服务（vision-service）
 
-不训练任何模型：**PaddleOCR 提字 + 知识点词典匹配出科目/知识点**。所有依赖、模型缓存都在 D 盘。
+不训练任何模型：**PaddleOCR 提字 + 知识点词典匹配出科目/知识点**；另含 **faster-whisper 本地音频转写**（`POST /transcribe`，面试训练录音转文字）。所有依赖、模型缓存都在 D 盘。
 
 ## 目录
 ```
 D:\SoftwareEngGroup4-latest\vision-service\
-├─ .venv\                    # Python 3.11 虚拟环境（依赖都在这）
+├─ .venv\                    # Python 3.13 虚拟环境（依赖都在这）
 ├─ .paddle-cache\            # PaddleOCR 模型缓存（约 100MB，别删）
+├─ .whisper-cache\           # faster-whisper 模型缓存（small int8 约 500MB，别删）
 ├─ knowledge-points.json     # 导出的 408 知识点 + 别名（与 MySQL 同步）
 ├─ app.py                    # FastAPI 服务
+├─ requirements.txt          # 依赖清单（pip install -r requirements.txt）
 ├─ start-service.ps1         # 启动脚本
 └─ service.log / service.err.log
 ```
@@ -17,7 +19,7 @@ D:\SoftwareEngGroup4-latest\vision-service\
 ```powershell
 pwsh -File D:\SoftwareEngGroup4-latest\vision-service\start-service.ps1
 ```
-启动后访问 http://127.0.0.1:8300/health 应返回 `{"status":"ok","knowledgePoints":"24"}`。
+启动后访问 http://127.0.0.1:8300/health 应返回 `{"status":"ok","knowledgePoints":"24","whisper":"not_loaded"}`（`whisper` 在首次调用 `/transcribe` 加载模型后变为 `ready`）。
 
 首次识别会加载 PaddleOCR 模型，约 30 秒；之后每张图 1–3 秒。
 
@@ -42,7 +44,49 @@ curl.exe -X POST http://127.0.0.1:8300/recognize-url -H "Content-Type: applicati
 }
 ```
 
+## 音频转写 POST /transcribe（faster-whisper，本地跑）
+只接受 **multipart 文件上传**（字段名 `file`），**不接受 URL 参数**（防 SSRF）。
+限制：≤200MB；扩展名/contentType 白名单 `webm/mp4/wav/m4a/mov/ogg/mp3`。faster-whisper 自带 PyAV（内置 ffmpeg 解码库），可直接解浏览器录的 webm/opus，**无需系统装 ffmpeg**。
+
+```powershell
+curl.exe -X POST http://127.0.0.1:8300/transcribe -F "file=@D:\某段录音.webm"
+```
+返回（与后端 LocalTranscribeClient 契约一致，start/end 为毫秒）：
+```json
+{
+  "text": "全文……",
+  "charCount": 123,
+  "durationSeconds": 62.4,
+  "segments": [{"start": 0, "end": 3520, "text": "……"}]
+}
+```
+- 语言自动检测（中文场景为主），开启 VAD 过滤；**静音/无人声是合法结果**：返回 `text=""`、`segments=[]`，由后端判定转写失败。
+- 文件损坏/解码失败 → 400；模型未就绪（下载失败等）→ 503；`/health` 里 `whisper` 字段报告 `not_loaded / ready / error(load_failed)`，但 whisper 挂了不影响 `/health` 返回 ok（OCR 主功能优先）。
+
+### 硬件要求与耗时
+- **CPU 即可跑**（默认 `int8` 量化），无 GPU 要求；有 NVIDIA GPU（CUDA 12）时自动用 GPU，可把 `WHISPER_COMPUTE_TYPE` 改成 `float16`。
+- 参考耗时（`small` + int8）：普通 4 核 CPU 上转写一段 **60 秒音频约 30–90 秒**；GPU 上约 5–10 秒。想更快可换 `tiny/base`（精度略降）。
+- 内存：small int8 加载后约占 1GB 左右（与 PaddleOCR 共存没问题）。
+
+### 环境变量（都有默认值，不设也能跑）
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `WHISPER_MODEL_SIZE` | `small` | tiny/base/small/medium/large-v3 等 |
+| `WHISPER_COMPUTE_TYPE` | `int8` | CPU 推荐 int8；GPU 可用 float16 |
+| `WHISPER_MODEL_DIR` | 服务目录下 `.whisper-cache` | 模型下载/缓存目录 |
+
+### 首次启动会下载模型（需外网）
+首次调用 `/transcribe` 时才懒加载：从 HuggingFace 下载 CT2 格式模型（`small` 约 **500MB**，`tiny` 约 75MB），存入 `WHISPER_MODEL_DIR`。下载慢/不通可在 start-service.ps1 里打开 `HF_ENDPOINT=https://hf-mirror.com` 注释。
+
+### 离线部署：预下载模型
+在有外网的机器上先把模型拉到 `WHISPER_MODEL_DIR`，之后整目录拷走即可离线跑：
+```powershell
+.venv\Scripts\python.exe -c "from faster_whisper import WhisperModel; WhisperModel('small', compute_type='int8', download_root=r'D:\kaoyan\SoftwareEngGroup4\vision-service\.whisper-cache')"
+```
+目录里出现 `models--Systran--faster-whisper-small\...` 即成功；服务启动后首次 `/transcribe` 不再联网。
+
 ## 后端怎么切
+
 | 场景 | 启动方式 |
 | --- | --- |
 | 假识别（不依赖本服务） | `SPRING_PROFILES_ACTIVE=dev,mock-ai` |

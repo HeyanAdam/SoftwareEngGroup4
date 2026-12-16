@@ -77,6 +77,7 @@ desktop.ini
 # ==========================================================================
 vision-service/.venv/
 vision-service/.paddle-cache/
+vision-service/.whisper-cache/
 vision-service/.model-cache/
 vision-service/.hf-cache/
 vision-service/.pipcache/

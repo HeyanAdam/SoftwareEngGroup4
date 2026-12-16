@@ -1,0 +1,25 @@
+# vision-service 依赖（Python 3.13 / Windows CPU）
+# 安装：.venv\Scripts\python.exe -m pip install -r requirements.txt
+# 官方 PyPI 可用时优先官方源；国内镜像示例：-i https://pypi.tuna.tsinghua.edu.cn/simple
+
+# --- Web 框架 ---
+fastapi==0.168.0
+uvicorn==0.56.0
+python-multipart==0.0.34
+httpx==0.29.0
+
+# --- OCR（题目图片识别） ---
+pillow==13.0.0
+numpy==2.3.5
+paddleocr==3.8.0
+paddlepaddle==3.3.1
+
+# --- 音频转写（/transcribe，faster-whisper） ---
+# 清华镜像未同步 faster-whisper，需用官方源或阿里云镜像：
+#   -i https://mirrors.aliyun.com/pypi/simple/ --trusted-host mirrors.aliyun.com
+# 首次请求会从 HuggingFace 下载模型，离线部署需设 HF_ENDPOINT=https://hf-mirror.com
+# 或预下载到 WHISPER_MODEL_DIR（默认 .whisper-cache）。
+# av 需 >=19：app.py 自己用 PyAV 解码成 16k 单声道数组再交给 whisper，
+# 绕开 faster_whisper.audio.decode_audio 里已失效的 metadata_errors 参数。
+faster-whisper==1.2.1
+av==19.1.0

@@ -13,4 +13,10 @@ $env:PYTHONUTF8            = '1'
 # ConvertPirAttribute2RuntimeAttribute not support，这里让 paddlex 默认用 paddle 模式
 $env:PADDLE_PDX_ENABLE_MKLDNN_BYDEFAULT = '0'
 
+# 音频转写（/transcribe，faster-whisper）——不设也能跑，服务内有同样默认值
+# WHISPER_MODEL_SIZE=small  WHISPER_COMPUTE_TYPE=int8（CPU 足够；有 NVIDIA GPU 可改 float16）
+$env:WHISPER_MODEL_DIR = "$root\.whisper-cache"
+# HuggingFace 下载模型慢/不通时，取消下一行注释走国内镜像
+# $env:HF_ENDPOINT = 'https://hf-mirror.com'
+
 & "$root\.venv\Scripts\python.exe" -m uvicorn app:app --host 127.0.0.1 --port 8300 --app-dir $root
