@@ -3,11 +3,14 @@ package com.group4.kaoyan.modules.noticecalendar.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.common.web.PageResult;
+import com.group4.kaoyan.modules.noticecalendar.dto.DeepLinkVO;
 import com.group4.kaoyan.modules.noticecalendar.dto.NoticeDetailVO;
 import com.group4.kaoyan.modules.noticecalendar.dto.NoticeSummaryVO;
 import com.group4.kaoyan.modules.noticecalendar.entity.KaoyanNotice;
 import com.group4.kaoyan.modules.noticecalendar.mapper.KaoyanNoticeMapper;
 import com.group4.kaoyan.modules.school.entity.School;
+import com.group4.kaoyan.modules.school.entity.SchoolMajor;
+import com.group4.kaoyan.modules.school.mapper.SchoolMajorMapper;
 import com.group4.kaoyan.modules.school.mapper.SchoolMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -38,6 +41,7 @@ public class NoticeQueryService {
 
     private final KaoyanNoticeMapper noticeMapper;
     private final SchoolMapper schoolMapper;
+    private final SchoolMajorMapper schoolMajorMapper;
 
     public PageResult<NoticeSummaryVO> list(String category, Integer page, Integer size) {
         int pageNo = page == null || page < 1 ? 1 : page;
@@ -70,7 +74,28 @@ public class NoticeQueryService {
         return new NoticeDetailVO(notice.getId(), notice.getTitle(), notice.getCategory(),
                 notice.getSchoolId(), school == null ? null : school.getName(),
                 notice.getSummary(), notice.getContent(), notice.getSourceUrl(), notice.getPublishStatus(),
-                toOffset(notice.getPublishAt()), toOffset(notice.getUpdateTime()));
+                toOffset(notice.getPublishAt()), toOffset(notice.getUpdateTime()),
+                schoolDeepLink(school));
+    }
+
+    /**
+     * 关联院校的站内跳转：只给契约里的 {@code SCHOOL} 一种。
+     *
+     * <p>院校得先能打开（已发布、未删除），并且至少有一个专业，否则 {@code /report/schools/{id}}
+     * 会落空，不如老老实实返回 null，前端就不渲染按钮。</p>
+     */
+    private DeepLinkVO schoolDeepLink(School school) {
+        if (school == null
+                || !"PUBLISHED".equals(school.getPublishStatus())
+                || Integer.valueOf(1).equals(school.getDeleted())) {
+            return null;
+        }
+        SchoolMajor major = schoolMajorMapper.selectOne(Wrappers.<SchoolMajor>lambdaQuery()
+                .eq(SchoolMajor::getSchoolId, school.getId())
+                .eq(SchoolMajor::getDeleted, 0)
+                .orderByAsc(SchoolMajor::getId)
+                .last("LIMIT 1"));
+        return major == null ? null : DeepLinkVO.school(major.getId(), school.getName());
     }
 
     private Map<Long, School> loadSchools(List<KaoyanNotice> rows) {

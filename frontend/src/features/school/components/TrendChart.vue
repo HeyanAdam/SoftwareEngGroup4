@@ -1,8 +1,14 @@
 <template>
   <div class="trend-chart">
     <div ref="containerRef" class="trend-chart__canvas" :style="{ height: `${height}px` }"></div>
-    <p v-if="hasNoLine" class="trend-chart__empty">
-      这个专业还没有可用的院线数据，补齐近三年复试线后才会出现趋势
+    <p v-if="noAnyData" class="trend-chart__empty">
+      这个专业还没有可用的分数数据，补齐近三年复试线后才会出现趋势
+    </p>
+    <p v-else-if="singleYearNote" class="trend-chart__empty">
+      {{ singleYearNote }}
+    </p>
+    <p v-else-if="hasNoLine" class="trend-chart__empty">
+      这个专业还没有可用的院线数据，图里只有国家线；补齐院线后才会出现院线走势
     </p>
   </div>
 </template>
@@ -35,6 +41,25 @@ let observer: ResizeObserver | null = null
 const hasNoLine = computed(
   () => props.points.length > 0 && props.points.every((p) => p.retestLine === null),
 )
+
+/** 真正有数据的年份（院线或国家线任一有值）；只有一年就别让人误读成「分数持平」 */
+const yearsWithData = computed(() =>
+  props.points.filter((p) => p.retestLine !== null || p.nationalLine !== null),
+)
+
+/** 三年里一个分数都没有 */
+const noAnyData = computed(() => props.points.length > 0 && yearsWithData.value.length === 0)
+
+const singleYearNote = computed(() => {
+  if (yearsWithData.value.length !== 1) return ''
+  const only = yearsWithData.value[0].year
+  const missing = props.points
+    .filter((p) => p.year !== only)
+    .map((p) => `${p.year}`)
+    .join('、')
+  const missingText = missing ? `${missing} 年暂未收录` : '其余年份暂未收录'
+  return `当前只收录到 ${only} 年数据，${missingText}；单点不连成趋势线，避免看起来像分数持平。`
+})
 
 function buildOption(): EChartsOption {
   const years = props.points.map((p) => `${p.year}`)

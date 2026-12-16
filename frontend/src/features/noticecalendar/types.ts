@@ -1,4 +1,5 @@
 /** 资讯提醒模块类型（成员丁，契约 §6.3）。 */
+import type { DeepLink } from '../../shared/deeplink'
 
 export interface NoticePageResult<T> {
   items: T[]
@@ -34,6 +35,8 @@ export interface NoticeDetail extends NoticeSummary {
   sourceUrl: string | null
   publishStatus: 'DRAFT' | 'PUBLISHED'
   updateTime: string | null
+  /** 站内跳转：只有 SCHOOL 一种，必须先过 resolveDeepLink；政策类通知为 null */
+  deepLink: DeepLink | null
 }
 
 export const CATEGORY_META: Record<NoticeCategory, { label: string; tone: string }> = {
