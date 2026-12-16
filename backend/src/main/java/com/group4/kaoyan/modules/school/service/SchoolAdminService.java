@@ -161,6 +161,8 @@ public class SchoolAdminService {
         } else {
             statMapper.updateById(stat);
         }
+        // 手册 12.3：改了招生统计也要同步索引，否则 ES 里的「最近年份院线/招生摘要」是旧值
+        indexService.indexSchool(major.getSchoolId());
     }
 
     private void applyMajor(SchoolMajor major, SchoolMajorSaveRequest req) {

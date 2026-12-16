@@ -16,8 +16,8 @@
         :loading-rows="5"
         :error="calendarError"
         :empty="!calendarLoading && !calendarError && calendar.length === 0"
-        empty-title="还没有日历节点"
-        empty-description="管理员发布考试节点后会出现在这里。"
+        empty-title="暂无已发布节点"
+        empty-description="管理员发布考试节点后会出现在这里；草稿节点不会展示。"
         @retry="loadCalendar"
       >
         <ol class="calendar">

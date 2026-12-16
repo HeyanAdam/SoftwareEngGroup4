@@ -3,7 +3,9 @@ package com.group4.kaoyan.modules.school.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.group4.kaoyan.modules.school.entity.School;
+import com.group4.kaoyan.modules.school.entity.SchoolAdmissionStat;
 import com.group4.kaoyan.modules.school.entity.SchoolMajor;
+import com.group4.kaoyan.modules.school.mapper.SchoolAdmissionStatMapper;
 import com.group4.kaoyan.modules.school.mapper.SchoolMajorMapper;
 import com.group4.kaoyan.modules.school.mapper.SchoolMapper;
 import com.group4.kaoyan.modules.search.SearchConstants;
@@ -18,10 +20,12 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -29,9 +33,11 @@ import java.util.Set;
  *
  * <p>为什么塞进 material 索引而不是新建一个：契约 §6.3 明确「走现有 ES 索引，
  * 新增 docType=school，不新建索引」。material 索引是 {@code dynamic: strict}，
- * 所以院校文档只用既有字段：{@code title=院校名}、{@code content=简介+专业+省市+层次}、
- * {@code docId=院校 id}。资料搜索那条分支带 {@code exists: chunkId} 过滤，
- * 院校文档没有 chunkId，天然不会污染「资料」搜索结果。</p>
+ * 所以院校文档用到的每个字段都写进了 {@code elasticsearch/kaoyan_material_v1.json}：
+ * {@code docId=院校 id}、{@code title=院校名}、{@code content=检索正文}，
+ * 以及省市、层次、类型、专业 ID/名称/代码、最近年份院线、招生摘要。
+ * 资料搜索那条分支带 {@code exists: chunkId} 过滤，院校文档没有 chunkId，
+ * 天然不会污染「资料」搜索结果。</p>
  *
  * <p>ES 没开（{@code kaoyan.search.enabled=false}）或未就绪时不抛异常：
  * 索引侧直接跳过，查询侧返回 {@code null} 让调用方退回 MySQL LIKE，
@@ -49,14 +55,16 @@ public class SchoolSearchIndexService {
     private final SearchProperties properties;
     private final SchoolMapper schoolMapper;
     private final SchoolMajorMapper schoolMajorMapper;
+    private final SchoolAdmissionStatMapper admissionStatMapper;
 
-    /** 全量重建院校文档，返回写入条数；ES 未启用时返回 0。 */
+    /** 全量重建院校文档，返回写入条数；ES 未启用时返回 0。只写已发布、未删除的院校。 */
     public int indexAll() {
         if (!available()) {
             return 0;
         }
         List<School> schools = schoolMapper.selectList(Wrappers.<School>lambdaQuery()
-                .eq(School::getDeleted, 0));
+                .eq(School::getDeleted, 0)
+                .eq(School::getPublishStatus, "PUBLISHED"));
         if (schools.isEmpty()) {
             return 0;
         }
@@ -173,12 +181,21 @@ public class SchoolSearchIndexService {
                 .eq(SchoolMajor::getSchoolId, school.getId())
                 .eq(SchoolMajor::getDeleted, 0)
                 .orderByAsc(SchoolMajor::getId));
+        List<Long> majorIds = majors.stream().map(SchoolMajor::getId).toList();
+        List<SchoolAdmissionStat> stats = majorIds.isEmpty() ? List.of()
+                : admissionStatMapper.selectList(Wrappers.<SchoolAdmissionStat>lambdaQuery()
+                        .in(SchoolAdmissionStat::getSchoolMajorId, majorIds));
         String majorNames = majors.stream()
                 .map(SchoolMajor::getMajorName)
-                .filter(java.util.Objects::nonNull)
+                .filter(Objects::nonNull)
                 .distinct()
                 .reduce((a, b) -> a + "、" + b)
                 .orElse("");
+        List<String> majorCodes = majors.stream()
+                .map(SchoolMajor::getMajorCode)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
 
         StringBuilder content = new StringBuilder();
         content.append(school.getProvince() == null ? "" : school.getProvince());
@@ -195,6 +212,15 @@ public class SchoolSearchIndexService {
             content.append(' ').append(school.getIntro());
         }
 
+        Integer latestRetestLine = latestRetestLine(stats);
+        String enrollmentSummary = enrollmentSummary(stats);
+        if (latestRetestLine != null) {
+            content.append(" 最近年份复试线：").append(latestRetestLine).append(" 分");
+        }
+        if (enrollmentSummary != null) {
+            content.append(' ').append(enrollmentSummary);
+        }
+
         Map<String, Object> source = new LinkedHashMap<>();
         source.put("id", "school:" + school.getId());
         source.put("docId", school.getId());
@@ -205,9 +231,64 @@ public class SchoolSearchIndexService {
         source.put("docType", DOC_TYPE_SCHOOL);
         source.put("resultType", DOC_TYPE_SCHOOL);
         source.put("publishStatus", school.getPublishStatus());
+        // 省市 / 层次 / 类型：前端筛选和卡片展示要用，也便于按地区做 term 过滤
+        putIfPresent(source, "province", school.getProvince());
+        putIfPresent(source, "city", school.getCity());
+        putIfPresent(source, "level", school.getLevel());
+        putIfPresent(source, "schoolType", school.getSchoolType());
+        // 专业与分数：手册 12.1 要求文档里带上专业 ID / 名称 / 代码、最近年份院线、招生摘要
+        if (!majorIds.isEmpty()) {
+            source.put("majorIds", majorIds);
+        }
+        if (!majorNames.isBlank()) {
+            source.put("majorNames", majorNames);
+        }
+        if (!majorCodes.isEmpty()) {
+            source.put("majorCodes", majorCodes);
+        }
+        if (latestRetestLine != null) {
+            source.put("latestRetestLine", latestRetestLine);
+        }
+        if (enrollmentSummary != null) {
+            source.put("enrollmentSummary", enrollmentSummary);
+        }
         source.put("updatedAt", iso(school.getUpdateTime() == null
                 ? school.getCreateTime() : school.getUpdateTime()));
         return source;
+    }
+
+    private static void putIfPresent(Map<String, Object> source, String key, String value) {
+        if (value != null && !value.isBlank()) {
+            source.put(key, value);
+        }
+    }
+
+    /** 最近一个「有院线」年份的复试线；全是 null 就返回 null，不拿国家线冒充院线 */
+    private static Integer latestRetestLine(List<SchoolAdmissionStat> stats) {
+        return stats.stream()
+                .filter(s -> s.getYear() != null && s.getRetestLine() != null)
+                .max(Comparator.comparing(SchoolAdmissionStat::getYear))
+                .map(SchoolAdmissionStat::getRetestLine)
+                .orElse(null);
+    }
+
+    /** 招生人数摘要：取最新年份，计划/录取缺哪个就只说哪个 */
+    private static String enrollmentSummary(List<SchoolAdmissionStat> stats) {
+        return stats.stream()
+                .filter(s -> s.getYear() != null
+                        && (s.getPlannedEnrollment() != null || s.getAdmitCount() != null))
+                .max(Comparator.comparing(SchoolAdmissionStat::getYear))
+                .map(s -> {
+                    List<String> parts = new ArrayList<>(2);
+                    if (s.getPlannedEnrollment() != null) {
+                        parts.add("计划招生 " + s.getPlannedEnrollment() + " 人");
+                    }
+                    if (s.getAdmitCount() != null) {
+                        parts.add("录取 " + s.getAdmitCount() + " 人");
+                    }
+                    return s.getYear() + " 年" + String.join("，", parts);
+                })
+                .orElse(null);
     }
 
     private static String iso(LocalDateTime time) {

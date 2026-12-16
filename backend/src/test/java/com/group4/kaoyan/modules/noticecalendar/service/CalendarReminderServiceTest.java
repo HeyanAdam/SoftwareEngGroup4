@@ -2,6 +2,7 @@ package com.group4.kaoyan.modules.noticecalendar.service;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.group4.kaoyan.modules.noticecalendar.dto.StudentExamYear;
 import com.group4.kaoyan.modules.noticecalendar.entity.KaoyanCalendar;
 import com.group4.kaoyan.modules.noticecalendar.mapper.KaoyanCalendarMapper;
 import com.group4.kaoyan.modules.noticecalendar.mapper.StudentUserMapper;
@@ -54,9 +55,17 @@ class CalendarReminderServiceTest {
         creationService = mock(NotificationCreationService.class);
         service = new CalendarReminderService(calendarMapper, studentUserMapper, creationService, CLOCK);
 
-        when(studentUserMapper.selectStudentUserIds()).thenReturn(List.of(10L, 11L));
+        when(studentUserMapper.selectStudentExamYears())
+                .thenReturn(List.of(student(10L, 2027), student(11L, 2027)));
         when(creationService.createAndPush(any()))
                 .thenReturn(new CreateNotificationResult(true, null, 1L));
+    }
+
+    private StudentExamYear student(Long userId, Integer examYear) {
+        StudentExamYear student = new StudentExamYear();
+        student.setUserId(userId);
+        student.setExamYear(examYear);
+        return student;
     }
 
     @Test
@@ -90,6 +99,18 @@ class CalendarReminderServiceTest {
 
         assertEquals(1, service.execute(), "第一轮两个学生只算一条新建");
         assertEquals(0, service.execute(), "第二轮同节点同天数已被幂等键拦下");
+    }
+
+    @Test
+    @DisplayName("年份对不上不推：2027 的节点不发给备考 2028 的学生")
+    void skipsOtherExamYear() {
+        when(studentUserMapper.selectStudentExamYears())
+                .thenReturn(List.of(student(10L, 2028), student(11L, null)));
+        when(calendarMapper.selectList(any())).thenReturn(List.of(
+                node(11L, "预报名", TODAY.plusDays(3))));
+
+        assertEquals(0, service.execute());
+        verify(creationService, org.mockito.Mockito.never()).createAndPush(any());
     }
 
     @Test
