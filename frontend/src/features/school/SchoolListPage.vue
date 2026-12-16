@@ -47,7 +47,7 @@
         <el-button @click="reset">重置</el-button>
       </div>
       <p class="school-list__hint">
-        有院线的院校显示「院线」并附官方来源；暂未收录院线的院校显示「国家线」并注明，不编造数值。
+        有院线的院校显示「最低院线」并附官方来源；只到门类线的显示「学校校线」；非自划线院校按国家线参考；自划线院校未收录院线时写「待核实」，不编造数值。
       </p>
     </AppSectionCard>
 
@@ -270,7 +270,9 @@ function lineValue(school: SchoolSummary): string {
  *  不能拿国家线冒充院线，否则会出现「南京大学 264 分」这种明显不对的展示。 */
 function lineNote(school: SchoolSummary): string {
   if (school.lineType === 'RETEST') {
-    return ''
+    return school.majorNames.length > 1
+      ? `该校 ${school.majorNames.length} 个专业中的最低一条，单专业线见详情`
+      : ''
   }
   if (school.lineType === 'SCHOOL') {
     return '这是学校门类线，学院实际复试线通常更高'
