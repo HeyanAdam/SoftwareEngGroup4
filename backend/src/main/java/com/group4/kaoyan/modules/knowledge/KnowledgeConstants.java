@@ -22,7 +22,31 @@ public final class KnowledgeConstants {
      * 数学一保留为规范值（既有知识库、知识点、文档与科目识别都在用它），前端「数学」选项提交的就是它。
      */
     public static final Set<String> SUBJECTS = Set.of(
-            SUBJECT_MATH1, "计算机网络", "计算机操作系统", "计算机组成原理", "数据结构");
+            SUBJECT_MATH1, "计算机网络", "计算机操作系统", "计算机组成原理", "数据结构", "CS408");
+
+    /**
+     * 科目别名归一，避免同一科目在库里出现「408 / CS408 / 计算机408」三种写法。
+     *
+     * @return 归一后的科目名；无法识别时返回原值（由调用方决定是否拒绝）
+     */
+    public static String normalizeSubject(String subject) {
+        if (subject == null) {
+            return null;
+        }
+        String value = subject.trim();
+        if (value.isEmpty()) {
+            return value;
+        }
+        if ("408".equals(value) || "CS408".equalsIgnoreCase(value)
+                || "计算机408".equals(value) || "计算机 408".equals(value)
+                || "计算机学科专业基础".equals(value) || "计算机学科专业基础综合".equals(value)) {
+            return "CS408";
+        }
+        if ("MATH1".equalsIgnoreCase(value) || "数一".equals(value)) {
+            return SUBJECT_MATH1;
+        }
+        return value;
+    }
 
     // ---------- 文档处理状态（9.1） ----------
 

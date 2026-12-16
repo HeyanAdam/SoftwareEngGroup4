@@ -31,7 +31,9 @@ import java.util.Set;
 public class NotificationService {
 
     private static final Set<String> TYPES = Set.of(
-            "TASK_DUE", "TASK_OVERDUE", "DAILY_PLAN", "WEEKLY_REPORT", "EXAM_MILESTONE");
+            "TASK_DUE", "TASK_OVERDUE", "DAILY_PLAN", "WEEKLY_REPORT", "EXAM_MILESTONE",
+            // 政策/院校通知广播（成员丁，V33）：后台发布 → MQ → 站内通知
+            "NOTICE");
     private static final Set<String> SEVERITIES = Set.of("INFO", "WARNING", "URGENT");
 
     private final NotificationMapper notificationMapper;
