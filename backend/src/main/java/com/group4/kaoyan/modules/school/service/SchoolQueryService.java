@@ -79,9 +79,18 @@ public class SchoolQueryService {
             List<SchoolAdmissionStat> allStats = majors.stream()
                     .flatMap(m -> statsByMajor.getOrDefault(m.getId(), List.of()).stream())
                     .toList();
-            List<SchoolAdmissionStat> stats = allStats.stream()
-                    .filter(s -> s.getRetestLine() != null)
+            // 口径优先级：院系复试线 > 学校门类线 > 国家线。同一所学校既有院线又有校线时
+            // 只展示院线，避免「南京大学 295」这种拿学校工学门线当计算机院线的情况。
+            List<SchoolAdmissionStat> retestStats = allStats.stream()
+                    .filter(s -> s.getRetestLine() != null && "RETEST".equals(s.getLineType()))
                     .toList();
+            List<SchoolAdmissionStat> schoolStats = allStats.stream()
+                    .filter(s -> s.getRetestLine() != null && "SCHOOL".equals(s.getLineType()))
+                    .toList();
+            boolean hasRetest = !retestStats.isEmpty();
+            List<SchoolAdmissionStat> stats = hasRetest ? retestStats : schoolStats;
+            String lineType = hasRetest ? "RETEST" : (schoolStats.isEmpty() ? null : "SCHOOL");
+
             Integer latestYear = stats.stream().map(SchoolAdmissionStat::getYear)
                     .filter(Objects::nonNull).max(Integer::compareTo).orElse(null);
             Integer minLine = latestYear == null ? null : stats.stream()
@@ -97,14 +106,16 @@ public class SchoolQueryService {
                     .filter(s -> nationalYear.equals(s.getYear()) && s.getNationalLine() != null)
                     .map(SchoolAdmissionStat::getNationalLine)
                     .min(Integer::compareTo).orElse(null);
-            boolean followsNationalLine = minLine == null
-                    || (nationalLine != null && nationalLine.equals(minLine));
+            boolean followsNationalLine = lineType == null && nationalLine != null;
+            if (followsNationalLine) {
+                lineType = "NATIONAL";
+            }
             items.add(new SchoolSummaryVO(
                     school.getId(), school.getName(), school.getProvince(), school.getCity(),
                     school.getLevel(), school.getSchoolType(), school.getIntro(),
                     majors.stream().map(SchoolMajor::getMajorName).distinct().toList(),
                     minLine, minLine == null ? nationalYear : latestYear, nationalLine,
-                    followsNationalLine));
+                    followsNationalLine, lineType));
         }
         return new PageResult<>(items, total);
     }
@@ -179,7 +190,8 @@ public class SchoolQueryService {
                     latest == null ? null : latest.getLowestAdmittedScore(),
                     latest == null ? null : latest.getAvgAdmittedScore(),
                     latest == null ? null : ratio(latest.getApplicants(), latest.getAdmitCount()),
-                    latest == null ? null : latest.getSourceUrl()));
+                    latest == null ? null : latest.getSourceUrl(),
+                    latest == null ? null : latest.getLineType()));
         }
         return result;
     }
@@ -338,7 +350,7 @@ public class SchoolQueryService {
                 .map(s -> new AdmissionStatVO(s.getYear(), s.getPlannedEnrollment(), s.getApplicants(),
                         s.getAdmitCount(), s.getRetestLine(), s.getNationalLine(),
                         s.getLowestAdmittedScore(), s.getAvgAdmittedScore(), s.getSourceUrl(),
-                        ratio(s.getApplicants(), s.getAdmitCount())))
+                        ratio(s.getApplicants(), s.getAdmitCount()), s.getLineType()))
                 .toList();
         return new SchoolMajorVO(major.getId(), major.getSchoolId(), school.getName(),
                 school.getProvince(), school.getLevel(), major.getMajorCode(), major.getMajorName(),

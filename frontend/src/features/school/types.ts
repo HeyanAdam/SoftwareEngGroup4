@@ -13,6 +13,18 @@ export interface PageResult<T> {
 export type SchoolLevel = '985' | '211' | '双一流' | '普通' | string
 export type DegreeType = 'ACADEMIC' | 'PROFESSIONAL'
 
+/**
+ * 分数线口径。后端按来源区分，前端必须分开措辞，不能把学校门类线写成「院线」：
+ * RETEST 院系复试线 / SCHOOL 学校门类线 / NATIONAL 国家线 / null 未收录。
+ */
+export type LineType = 'RETEST' | 'SCHOOL' | 'NATIONAL'
+
+export const LINE_TYPE_LABEL: Record<LineType, string> = {
+  RETEST: '院系复试线',
+  SCHOOL: '学校门类线',
+  NATIONAL: '国家线',
+}
+
 export interface SchoolSummary {
   id: number
   name: string
@@ -26,6 +38,7 @@ export interface SchoolSummary {
   latestYear: number | null
   nationalLine: number | null
   followsNationalLine: boolean
+  lineType: LineType | null
 }
 
 export interface AdmissionStat {
@@ -39,6 +52,7 @@ export interface AdmissionStat {
   avgAdmittedScore: number | null
   sourceUrl: string | null
   ratio: number | null
+  lineType: LineType | null
 }
 
 export interface SchoolMajor {
@@ -86,6 +100,7 @@ export interface MajorCompare {
   avgAdmittedScore: number | null
   ratio: number | null
   sourceUrl: string | null
+  lineType: LineType | null
 }
 
 export interface TrendPoint {
