@@ -38,7 +38,8 @@ public interface QuestionAttemptMapper {
     int insert(QuestionAttempt attempt);
 
     @Update("UPDATE question_attempt SET answer = #{answer}, correct = #{correct}, status = #{status}, "
-            + " submitted_at = #{submittedAt}, duration_seconds = #{durationSeconds} "
+            + " submitted_at = #{submittedAt}, duration_seconds = #{durationSeconds}, "
+            + " last_wrong_at = #{lastWrongAt} "
             + "WHERE id = #{id} AND user_id = #{userId} AND status = 'STARTED'")
     int submit(QuestionAttempt attempt);
 }
