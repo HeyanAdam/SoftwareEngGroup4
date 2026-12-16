@@ -106,7 +106,7 @@ SEARCH_ES_IT=true mvn -Dtest=SearchEsIntegrationTest test
 
 ## 6. 部署方式
 
-IDEA 的「一键启动」和 `pwsh tools\start-infra.ps1` / `pwsh tools\start-all.ps1`
+IDEA 的「一键启动」和 `pwsh tools\start-infra.ps1`
 都会启动 Elasticsearch 8.15.3 + IK（首次自动构建镜像，之后复用本地镜像）。
 
 后端启动后会自动检查 `kaoyan_material_read` 与 `kaoyan_question_read` 别名：

@@ -40,28 +40,24 @@ clone 后直接用 IDEA 打开仓库根目录（Maven 项目会自动导入 back
 
 > 搜索页开发环境下默认走真实接口；如果浏览器曾执行过 `localStorage.setItem('sa_search_mock','on')`，会改走前端 Mock 样例数据。排查“为什么只有我能搜”时，先执行 `localStorage.removeItem('sa_search_mock')` 再刷新。
 
-## 一键启动（Windows 双击 / 命令行）
+## 一键启动（Windows）
 
-不使用 IDEA 时，可直接双击仓库根目录的 `一键启动.bat`，或执行：
-
-```powershell
-pwsh -ExecutionPolicy Bypass -File tools\start-all.ps1
-```
-
-脚本会自动完成：
-
-1. `deploy/.env` 不存在时从 `.env.example` 生成一份（不会覆盖已有配置）；
-2. 构建并启动 Elasticsearch 8.15.3 + IK，以及 MySQL / Redis / RabbitMQ / Mailpit；
-3. 安装前端依赖（首次）、启动后端 8080 与前端 5173，并等待健康检查通过。
-
-停止后端和前端：
+仓库里唯一的一键启动脚本是 `tools\start-pc0.ps1`（右键「使用 PowerShell 运行」，或在终端执行）：
 
 ```powershell
-pwsh tools\stop-all.ps1
-pwsh tools\stop-all.ps1 -StopInfra   # 连同基础设施容器一起停止
+pwsh -ExecutionPolicy Bypass -File tools\start-pc0.ps1
 ```
 
-启动日志在 `logs\dev-backend.*.log`、`logs\dev-frontend.*.log`。需要真实大模型/向量模型时，再编辑 `deploy/.env` 填写 `LLM_API_KEY`、`EMBEDDING_API_KEY` 即可；仅使用资料搜索和基础功能无需填写密钥。
+脚本幂等，可反复执行，依次完成：
+
+1. 拉起 Docker Desktop（未运行时）并启动中间件容器（MySQL / Redis / RabbitMQ / Kafka / Nginx / Mailpit / MinIO，只 `docker start` 已存在的容器）；
+2. 启动后端 `backend\target\kaoyan-backend-1.0.0.jar`（工作目录为仓库根，自动读取 `deploy\.env`；启动前需先 `mvn -DskipTests package` 打好 jar）；
+3. 启动识别服务 `vision-service`（8300，调用其 `start-service.ps1`）；
+4. 只读检查 pc1 模型网关，最后打印各项状态汇总。
+
+可用参数：`-SkipBackend`（只起中间件和识别服务）、`-SkipVision`（不起识别服务）。
+
+入口：前端 http://localhost:8088（Nginx，需 nginx 容器已载入前端构建镜像），后端 http://localhost:8080，识别服务 http://127.0.0.1:8300/health。后端日志在 `logs\backend-stdout.log`、`logs\backend-stderr.log`，识别服务日志在 `vision-service\service.log`。
 
 ## 手工启动（排查问题时用）
 
@@ -85,7 +81,7 @@ pwsh tools\stop-all.ps1 -StopInfra   # 连同基础设施容器一起停止
 | `前端: 依赖安装` | `npm install` |
 | `前端: 开发服务` | `npm run dev`（启动前自动先装依赖） |
 
-脚本说明：`tools/start-infra.ps1` 启动核心基础设施；`tools/start-all.ps1` 启动全部开发进程；`tools/stop-all.ps1` 停止由 `start-all.ps1` 启动的后端和前端。
+脚本说明：`tools/start-pc0.ps1` 是唯一的一键启动脚本；`tools/start-infra.ps1` 启动核心基础设施（被 `tools/start-backend.ps1` 复用）；`tools/stop-all.ps1` 用于停止容器/记录过的开发进程。
 
 共享入库：`misc.xml`、`modules.xml`、`vcs.xml`、`encodings.xml`、`compiler.xml`、`runConfigurations/*.xml`、`frontend.iml`。
 个人/机器相关一律忽略：`workspace.xml`、`tasks.xml`、`usage.statistics.xml`、`shelf/`、`jarRepositories.xml`、`dictionaries/`、`dataSources*`、`httpRequests/`，以及 IDEA 导入 Maven 时自动生成的 `backend/*.iml`。
