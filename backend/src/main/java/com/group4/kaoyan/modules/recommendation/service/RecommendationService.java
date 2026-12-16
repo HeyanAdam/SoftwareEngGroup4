@@ -26,6 +26,7 @@ import com.group4.kaoyan.modules.studyplan.entity.StudyPlan;
 import com.group4.kaoyan.modules.studyplan.entity.StudyTask;
 import com.group4.kaoyan.modules.studyplan.mapper.StudyTaskMapper;
 import com.group4.kaoyan.modules.studyplan.service.StudyPlanService;
+import com.group4.kaoyan.modules.today.service.TodayCacheEvictor;
 import com.group4.kaoyan.platform.realtime.delivery.RealtimeDeliveryPort;
 import com.group4.kaoyan.platform.realtime.delivery.RealtimeOutboundMessage;
 import com.group4.kaoyan.platform.realtime.protocol.RealtimeProtocol;
@@ -66,6 +67,7 @@ public class RecommendationService {
     private final LearningEventService learningEventService;
     private final KnowledgeStateService knowledgeStateService;
     private final RealtimeDeliveryPort delivery;
+    private final TodayCacheEvictor todayCacheEvictor;
     private final ObjectMapper objectMapper;
     private final Clock studyClock;
 
@@ -442,6 +444,7 @@ public class RecommendationService {
         // 事务提交后推送学习计划更新
         Long taskId = task.getId();
         afterCommit(() -> pushStudyPlanUpdated(userId, taskId, taskVO));
+        todayCacheEvictor.evictAfterCommit(userId);
 
         return new AcceptRecommendationResult(toVO(accepted), taskVO);
     }
@@ -462,6 +465,7 @@ public class RecommendationService {
                 rec.getKnowledgePointId(), recId + ":DISMISSED",
                 LocalDateTime.now(studyClock));
 
+        todayCacheEvictor.evictAfterCommit(userId);
         return new DismissRecommendationResult(recId, "DISMISSED");
     }
 

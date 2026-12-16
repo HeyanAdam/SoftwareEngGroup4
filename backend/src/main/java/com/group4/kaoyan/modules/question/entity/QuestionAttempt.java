@@ -22,4 +22,12 @@ public class QuestionAttempt {
     private LocalDateTime startedAt;
     private LocalDateTime submittedAt;
     private Integer durationSeconds;
+    /** 来源：PRACTICE / MOCK / CHAT（V30 公共列）。 */
+    private String source;
+    /** 来源明细主键，如 mock_paper.id。 */
+    private Long sourceRefId;
+    /** 手动标记已掌握：1=已掌握（V30 公共列）。 */
+    private Boolean mastered;
+    /** 最近一次答错时间，错题本按它倒序（V30 公共列）。 */
+    private LocalDateTime lastWrongAt;
 }

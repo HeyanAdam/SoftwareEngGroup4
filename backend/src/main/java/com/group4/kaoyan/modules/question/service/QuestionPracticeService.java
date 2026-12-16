@@ -25,6 +25,7 @@ import com.group4.kaoyan.modules.recommendation.entity.UserRecommendation;
 import com.group4.kaoyan.modules.recommendation.mapper.RecommendationMapper;
 import com.group4.kaoyan.modules.studyplan.entity.StudyTask;
 import com.group4.kaoyan.modules.studyplan.mapper.StudyTaskMapper;
+import com.group4.kaoyan.modules.today.service.TodayCacheEvictor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -64,6 +65,7 @@ public class QuestionPracticeService {
     private final StudyTaskMapper studyTaskMapper;
     private final LearningEventService learningEventService;
     private final KnowledgeStateService knowledgeStateService;
+    private final TodayCacheEvictor todayCacheEvictor;
     private final ObjectMapper objectMapper;
     private final Clock studyClock;
 
@@ -155,6 +157,8 @@ public class QuestionPracticeService {
         attempt.setStatus(AttemptStatus.SUBMITTED.name());
         attempt.setSubmittedAt(now);
         attempt.setDurationSeconds(duration);
+        // V30 公共列：答错时记录最近错误时间，错题本与今日页按它排序；答对不改已有历史
+        attempt.setLastWrongAt(correct ? null : now);
         if (attemptMapper.submit(attempt) == 0) {
             throw new BizException(409, "该题目已提交");
         }
@@ -177,6 +181,9 @@ public class QuestionPracticeService {
                 stateVO = new KnowledgePointStateVO(kpId, view.masteryScore(), view.weaknessLabel());
             }
         }
+
+        // 交卷改变错题与掌握度：事务提交后失效今日页缓存
+        todayCacheEvictor.evictAfterCommit(userId);
 
         return new SubmitAttemptResult(attempt.getId(), correct, question.getAnswer(),
                 question.getExplanation(), stateVO);

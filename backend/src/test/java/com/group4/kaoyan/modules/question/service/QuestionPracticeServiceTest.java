@@ -69,7 +69,8 @@ class QuestionPracticeServiceTest {
         Clock clock = Clock.fixed(NOW.toInstant(ZoneOffset.ofHours(8)), ZoneOffset.ofHours(8));
         service = new QuestionPracticeService(questionMapper, questionKpMapper, knowledgePointMapper,
                 attemptMapper, recommendationMapper, studyTaskMapper, learningEventService,
-                knowledgeStateService, new ObjectMapper(), clock);
+                knowledgeStateService, mock(com.group4.kaoyan.modules.today.service.TodayCacheEvictor.class),
+                new ObjectMapper(), clock);
 
         when(questionMapper.selectById(QUESTION_ID)).thenReturn(question());
         when(questionKpMapper.selectPrimaryKpIds(QUESTION_ID)).thenReturn(List.of(KP_ID));
