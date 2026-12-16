@@ -53,8 +53,13 @@
           <AppSectionCard title="近三年招生与分数线" class="school-detail__stats">
             <el-table :data="activeMajor.admissionStats" size="small" border class="school-detail__table">
               <el-table-column prop="year" label="年份" width="70" />
-              <el-table-column label="院线" width="72">
-                <template #default="{ row }">{{ dash(row.retestLine) }}</template>
+              <el-table-column label="院线" width="86">
+                <template #default="{ row }">
+                  <span v-if="row.retestLine !== null">{{ row.retestLine }}</span>
+                  <span v-else class="school-detail__muted">
+                    {{ detail?.level === '985' ? '待核实' : '按国家线' }}
+                  </span>
+                </template>
               </el-table-column>
               <el-table-column label="国家线" width="82">
                 <template #default="{ row }">{{ dash(row.nationalLine) }}</template>
@@ -79,7 +84,7 @@
               </el-table-column>
             </el-table>
             <p class="school-detail__note">
-              「—」表示该项没有可核实的数据，系统不会用 0 或估算值占位。
+              「按国家线」表示该院系按教育部 A 区工学国家线进复试（未单独划线）；「待核实」表示该校为自划线院校、院线尚未收录；「—」表示该项无数据，系统不会用 0 或估算值占位。
             </p>
           </AppSectionCard>
 

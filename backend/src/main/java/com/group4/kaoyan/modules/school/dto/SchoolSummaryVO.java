@@ -15,5 +15,9 @@ public record SchoolSummaryVO(
         /** 该校专业近三年复试线的最低值，全为空时返回 null */
         Integer minRetestLine,
         /** 上面这个分数线所属年份，便于前端标注「2025 年线」 */
-        Integer latestYear) {
+        Integer latestYear,
+        /** 同一年份的国家线（A 区工学），用于院校未单独公布院线时兜底展示 */
+        Integer nationalLine,
+        /** true 表示该校该专业没有单独划院线（或院线等于国家线），前端标注「按国家线」 */
+        boolean followsNationalLine) {
 }

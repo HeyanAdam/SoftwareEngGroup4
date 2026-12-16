@@ -76,8 +76,10 @@ public class SchoolQueryService {
         List<SchoolSummaryVO> items = new ArrayList<>(pageSchools.size());
         for (School school : pageSchools) {
             List<SchoolMajor> majors = majorsBySchool.getOrDefault(school.getId(), List.of());
-            List<SchoolAdmissionStat> stats = majors.stream()
+            List<SchoolAdmissionStat> allStats = majors.stream()
                     .flatMap(m -> statsByMajor.getOrDefault(m.getId(), List.of()).stream())
+                    .toList();
+            List<SchoolAdmissionStat> stats = allStats.stream()
                     .filter(s -> s.getRetestLine() != null)
                     .toList();
             Integer latestYear = stats.stream().map(SchoolAdmissionStat::getYear)
@@ -86,11 +88,23 @@ public class SchoolQueryService {
                     .filter(s -> latestYear.equals(s.getYear()))
                     .map(SchoolAdmissionStat::getRetestLine)
                     .min(Integer::compareTo).orElse(null);
+            // 没有院线时退到国家线：院校确实可能只执行国家线（教育部要求招生单位可自主确定，
+            // 不划线即执行国家线），这类显示「按国家线」而不是「待补充」。
+            Integer nationalYear = latestYear != null ? latestYear
+                    : allStats.stream().map(SchoolAdmissionStat::getYear)
+                            .filter(Objects::nonNull).max(Integer::compareTo).orElse(null);
+            Integer nationalLine = nationalYear == null ? null : allStats.stream()
+                    .filter(s -> nationalYear.equals(s.getYear()) && s.getNationalLine() != null)
+                    .map(SchoolAdmissionStat::getNationalLine)
+                    .min(Integer::compareTo).orElse(null);
+            boolean followsNationalLine = minLine == null
+                    || (nationalLine != null && nationalLine.equals(minLine));
             items.add(new SchoolSummaryVO(
                     school.getId(), school.getName(), school.getProvince(), school.getCity(),
                     school.getLevel(), school.getSchoolType(), school.getIntro(),
                     majors.stream().map(SchoolMajor::getMajorName).distinct().toList(),
-                    minLine, latestYear));
+                    minLine, minLine == null ? nationalYear : latestYear, nationalLine,
+                    followsNationalLine));
         }
         return new PageResult<>(items, total);
     }
