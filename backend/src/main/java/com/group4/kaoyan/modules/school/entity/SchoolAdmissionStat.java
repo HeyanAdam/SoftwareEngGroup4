@@ -36,6 +36,12 @@ public class SchoolAdmissionStat {
     /** 国家线（工学 A 类） */
     private Integer nationalLine;
 
+    /**
+     * 分数线口径，避免把学校门类线当成院系线展示：
+     * {@code RETEST} 院系复试线 / {@code SCHOOL} 学校门类线 / {@code NATIONAL} 国家线。
+     */
+    private String lineType;
+
     private Integer lowestAdmittedScore;
 
     private Integer avgAdmittedScore;

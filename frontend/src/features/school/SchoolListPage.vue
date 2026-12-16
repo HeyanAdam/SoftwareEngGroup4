@@ -143,9 +143,14 @@
         <el-table-column label="年份" width="80">
           <template #default="{ row }">{{ row.latestYear ?? '—' }}</template>
         </el-table-column>
-        <el-table-column label="院线" width="100">
+        <el-table-column label="复试线" width="110">
           <template #default="{ row }">
-            {{ row.retestLine === null ? '按国家线' : dash(row.retestLine) }}
+            <template v-if="row.retestLine !== null">
+              {{ dash(row.retestLine) }}
+              <em v-if="row.lineType === 'SCHOOL'" class="compare__hint">校线</em>
+            </template>
+            <span v-else-if="row.lineType === 'NATIONAL'" class="compare__hint">按国家线</span>
+            <span v-else class="compare__hint">待核实</span>
           </template>
         </el-table-column>
         <el-table-column label="国家线" width="90">
@@ -238,11 +243,15 @@ function reset(): void {
 }
 
 function lineLabel(school: SchoolSummary): string {
-  if (school.minRetestLine !== null) {
-    return school.latestYear ? `${school.latestYear} 年最低院线` : '最低院线'
+  const year = school.latestYear ? `${school.latestYear} 年` : ''
+  if (school.lineType === 'RETEST') {
+    return `${year}最低院线`
   }
-  if (showNationalLine(school)) {
-    return school.latestYear ? `${school.latestYear} 年国家线` : '国家线'
+  if (school.lineType === 'SCHOOL') {
+    return `${year}学校校线`
+  }
+  if (school.lineType === 'NATIONAL') {
+    return `${year}国家线`
   }
   return '院线'
 }
@@ -251,7 +260,7 @@ function lineValue(school: SchoolSummary): string {
   if (school.minRetestLine !== null) {
     return `${school.minRetestLine} 分`
   }
-  if (showNationalLine(school)) {
+  if (school.lineType === 'NATIONAL' && school.nationalLine !== null) {
     return `${school.nationalLine} 分`
   }
   return '待核实'
@@ -259,15 +268,17 @@ function lineValue(school: SchoolSummary): string {
 
 /** 985 基本都是自划线院校，院线通常远高于国家线；没收录到就如实写「待核实」，
  *  不能拿国家线冒充院线，否则会出现「南京大学 264 分」这种明显不对的展示。 */
-function showNationalLine(school: SchoolSummary): boolean {
-  return school.nationalLine !== null && school.level !== '985'
-}
-
 function lineNote(school: SchoolSummary): string {
-  if (school.minRetestLine !== null) {
+  if (school.lineType === 'RETEST') {
     return ''
   }
-  return school.level === '985' ? '自划线院校，院线待核实' : '暂未收录该院院线，按国家线参考'
+  if (school.lineType === 'SCHOOL') {
+    return '这是学校门类线，学院实际复试线通常更高'
+  }
+  if (school.lineType === 'NATIONAL') {
+    return '该校按国家线进复试，暂无单独院线'
+  }
+  return school.level === '985' ? '自划线院校院线暂未收录' : '暂未收录该院院线'
 }
 
 function toggleCompare(schoolId: number): void {
@@ -490,6 +501,13 @@ onMounted(() => search(1))
 .compare__footnote {
   margin-top: var(--app-space-4);
   font-size: var(--app-font-size-xs);
+  color: var(--app-color-text-muted);
+}
+
+.compare__hint {
+  margin-left: 2px;
+  font-size: var(--app-font-size-xs);
+  font-style: normal;
   color: var(--app-color-text-muted);
 }
 

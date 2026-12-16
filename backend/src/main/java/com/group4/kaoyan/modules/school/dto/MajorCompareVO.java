@@ -25,5 +25,7 @@ public record MajorCompareVO(
         Integer lowestAdmittedScore,
         Integer avgAdmittedScore,
         Double ratio,
-        String sourceUrl) {
+        String sourceUrl,
+        /** RETEST=院系复试线 / SCHOOL=学校门类线 / NATIONAL=国家线 / null=未收录 */
+        String lineType) {
 }

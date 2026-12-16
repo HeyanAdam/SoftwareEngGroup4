@@ -15,5 +15,7 @@ public record AdmissionStatVO(
         Integer lowestAdmittedScore,
         Integer avgAdmittedScore,
         String sourceUrl,
-        Double ratio) {
+        Double ratio,
+        /** RETEST=院系复试线 / SCHOOL=学校门类线 / NATIONAL=国家线 / null=未收录 */
+        String lineType) {
 }
