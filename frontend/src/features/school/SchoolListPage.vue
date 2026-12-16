@@ -245,9 +245,9 @@ function toggleCompare(schoolId: number): void {
   selectedIds.value.push(schoolId)
 }
 
-/** 跳转到院校详情：deepLink SCHOOL 的落点由甲挂在 /report/schools/:id */
+/** 跳转到院校详情：走院校维度路由，避免 schoolId 被当成 schoolMajorId 串到别的学校 */
 function openDetail(school: SchoolSummary): void {
-  router.push({ name: 'ReportSchoolDetail', params: { schoolMajorId: String(school.id) } })
+  router.push({ name: 'ReportSchool', params: { schoolId: String(school.id) } })
 }
 
 /** 对比前列取「计算机科学与技术 081200」，保证是同一专业横向比 */
@@ -329,7 +329,7 @@ onMounted(() => search(1))
   display: flex;
   flex-direction: column;
   gap: var(--app-space-3);
-  padding: var(--app-space-4) var(--app-space-5);
+  padding: var(--app-space-4) var(--app-space-6);
   border: var(--app-border-width) solid var(--app-color-border);
   border-radius: var(--app-radius-lg);
   background: var(--app-gradient-surface);
@@ -420,7 +420,7 @@ onMounted(() => search(1))
   justify-content: space-between;
   gap: var(--app-space-4);
   margin-top: var(--app-space-2);
-  padding: var(--app-space-3) var(--app-space-5);
+  padding: var(--app-space-3) var(--app-space-6);
   border: var(--app-border-width) solid #d5e7cc;
   border-radius: var(--app-radius-pill);
   background: #fff;

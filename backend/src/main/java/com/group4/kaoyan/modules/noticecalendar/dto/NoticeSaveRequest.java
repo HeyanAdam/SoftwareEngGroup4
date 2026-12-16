@@ -6,5 +6,6 @@ public record NoticeSaveRequest(
         String category,
         Long schoolId,
         String summary,
-        String content) {
+        String content,
+        String sourceUrl) {
 }

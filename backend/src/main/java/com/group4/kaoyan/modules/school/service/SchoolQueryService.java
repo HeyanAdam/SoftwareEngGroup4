@@ -216,38 +216,67 @@ public class SchoolQueryService {
             }
         }
 
-        List<Long> esOrderedIds = StringUtils.hasText(keyword)
-                ? searchIndexService.searchSchoolIds(keyword.trim()) : null;
-        var wrapper = Wrappers.<School>lambdaQuery()
+        if (!StringUtils.hasText(keyword)) {
+            return schoolMapper.selectList(baseWrapper(province, level, allowedByMajor));
+        }
+
+        String kw = keyword.trim();
+        // 校名子串命中优先：中文校名靠分词召回不可靠（「四川师范大学」会被 ES 当成一个词，
+        // 「四川师范」就召不回来），而院校总量是百级，SQL LIKE 足够快且符合「搜什么出什么」的直觉。
+        List<School> byName = new ArrayList<>(schoolMapper.selectList(
+                baseWrapper(province, level, allowedByMajor).like(School::getName, kw)));
+        byName.sort(Comparator.comparingInt(s -> nameRank(s.getName(), kw)));
+
+        List<School> merged = new ArrayList<>(byName);
+        Set<Long> seen = byName.stream().map(School::getId)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        // ES 结果作为补充（简介、专业名、拼音等），排在名称命中之后，不重复
+        List<Long> esOrderedIds = searchIndexService.searchSchoolIds(kw);
+        if (esOrderedIds != null && !esOrderedIds.isEmpty()) {
+            Map<Long, School> byId = schoolMapper.selectList(
+                            baseWrapper(province, level, allowedByMajor).in(School::getId, esOrderedIds))
+                    .stream().collect(Collectors.toMap(School::getId, Function.identity()));
+            for (Long id : esOrderedIds) {
+                School school = byId.get(id);
+                if (school != null && seen.add(id)) {
+                    merged.add(school);
+                }
+            }
+        }
+
+        if (merged.isEmpty()) {
+            // 校名没命中时再看省市与简介，保证「搜四川」这类地域词也有结果
+            merged = schoolMapper.selectList(baseWrapper(province, level, allowedByMajor).and(w -> w
+                    .like(School::getProvince, kw).or().like(School::getCity, kw)
+                    .or().like(School::getIntro, kw)));
+        }
+        return merged;
+    }
+
+    /** 关键词排序：与关键词完全相同 > 以关键词开头 > 其余（都命中子串，保持 id 稳定顺序）。 */
+    private static int nameRank(String name, String keyword) {
+        if (name == null) {
+            return 3;
+        }
+        if (name.equals(keyword)) {
+            return 0;
+        }
+        if (name.startsWith(keyword)) {
+            return 1;
+        }
+        return 2;
+    }
+
+    private com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<School> baseWrapper(
+            String province, String level, Set<Long> allowedByMajor) {
+        return Wrappers.<School>lambdaQuery()
                 .eq(School::getDeleted, 0)
                 .eq(School::getPublishStatus, "PUBLISHED")
                 .eq(StringUtils.hasText(province), School::getProvince, province)
                 .eq(StringUtils.hasText(level), School::getLevel, level)
                 .in(allowedByMajor != null, School::getId, allowedByMajor == null ? List.of() : allowedByMajor)
                 .orderByAsc(School::getId);
-
-        List<School> schools;
-        if (StringUtils.hasText(keyword)) {
-            if (esOrderedIds != null && !esOrderedIds.isEmpty()) {
-                schools = schoolMapper.selectList(wrapper.in(School::getId, esOrderedIds));
-                Map<Long, Integer> rank = new HashMap<>();
-                for (int i = 0; i < esOrderedIds.size(); i++) {
-                    rank.put(esOrderedIds.get(i), i);
-                }
-                schools.sort(Comparator.comparingInt(s -> rank.getOrDefault(s.getId(), Integer.MAX_VALUE)));
-            } else if (esOrderedIds != null) {
-                // ES 正常返回但零命中：尊重检索结果，不再用 LIKE 兜底
-                return List.of();
-            } else {
-                String kw = keyword.trim();
-                schools = schoolMapper.selectList(wrapper.and(w -> w
-                        .like(School::getName, kw).or().like(School::getIntro, kw)
-                        .or().like(School::getProvince, kw).or().like(School::getCity, kw)));
-            }
-        } else {
-            schools = schoolMapper.selectList(wrapper);
-        }
-        return schools;
     }
 
     private Set<Long> intersect(Set<Long> left, Set<Long> right) {

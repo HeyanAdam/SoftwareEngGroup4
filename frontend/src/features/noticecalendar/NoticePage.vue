@@ -99,6 +99,9 @@
         </p>
         <p v-if="detail.summary" class="notice-detail__summary">{{ detail.summary }}</p>
         <div class="notice-detail__content">{{ detail.content }}</div>
+        <p v-if="detail.sourceUrl" class="notice-detail__source">
+          <a :href="detail.sourceUrl" target="_blank" rel="noreferrer">查看官方原文 →</a>
+        </p>
       </article>
       <p v-else class="notice-page__detail-loading">通知不存在或未发布</p>
     </el-drawer>
@@ -450,5 +453,12 @@ onMounted(async () => {
   line-height: 1.9;
   color: var(--app-color-text);
   white-space: pre-wrap;
+}
+
+.notice-detail__source {
+  margin-top: var(--app-space-4);
+  padding-top: var(--app-space-3);
+  border-top: var(--app-border-width) solid var(--app-color-border);
+  font-size: var(--app-font-size-sm);
 }
 </style>

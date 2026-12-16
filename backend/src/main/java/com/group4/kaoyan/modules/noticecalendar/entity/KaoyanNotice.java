@@ -26,6 +26,9 @@ public class KaoyanNotice {
 
     private String content;
 
+    /** 原文链接：真实通知必须能点回官方页面 */
+    private String sourceUrl;
+
     /** DRAFT / PUBLISHED */
     private String publishStatus;
 
