@@ -47,7 +47,7 @@
         <el-button @click="reset">重置</el-button>
       </div>
       <p class="school-list__hint">
-        最低院线取「最近一年、各专业里最低的那条」，只展示已核实来源的数据；没有来源的一律不填。
+        有院线的院校显示「院线」并附官方来源；暂未收录院线的院校显示「国家线」并注明，不编造数值。
       </p>
     </AppSectionCard>
 
@@ -58,7 +58,7 @@
       :error="errorText"
       :empty="!loading && !errorText && schools.length === 0"
       empty-title="没有符合条件的院校"
-      empty-description="换个关键词或放宽筛选条件试试；也可以先清空筛选看全部 30 所。"
+      empty-description="换个关键词或放宽筛选条件试试；也可以先清空筛选看全部院校。"
       @retry="search(page)"
     >
       <template #empty-actions>
@@ -88,12 +88,15 @@
 
           <div class="school-card__line">
             <span class="school-card__line-label">
-              {{ school.latestYear ? `${school.latestYear} 年最低院线` : '院线' }}
+              {{ lineLabel(school) }}
             </span>
             <strong class="school-card__line-value">
-              {{ school.minRetestLine === null ? '待补充' : `${school.minRetestLine} 分` }}
+              {{ lineValue(school) }}
             </strong>
           </div>
+          <p v-if="lineNote(school)" class="school-card__line-note">
+            {{ lineNote(school) }}
+          </p>
 
           <footer class="school-card__foot">
             <el-button link type="primary" @click="openDetail(school)">查看详情 →</el-button>
@@ -140,8 +143,10 @@
         <el-table-column label="年份" width="80">
           <template #default="{ row }">{{ row.latestYear ?? '—' }}</template>
         </el-table-column>
-        <el-table-column label="院线" width="80">
-          <template #default="{ row }">{{ dash(row.retestLine) }}</template>
+        <el-table-column label="院线" width="100">
+          <template #default="{ row }">
+            {{ row.retestLine === null ? '按国家线' : dash(row.retestLine) }}
+          </template>
         </el-table-column>
         <el-table-column label="国家线" width="90">
           <template #default="{ row }">{{ dash(row.nationalLine) }}</template>
@@ -230,6 +235,39 @@ function reset(): void {
   filters.majorName = ''
   filters.minScore = null
   search(1)
+}
+
+function lineLabel(school: SchoolSummary): string {
+  if (school.minRetestLine !== null) {
+    return school.latestYear ? `${school.latestYear} 年最低院线` : '最低院线'
+  }
+  if (showNationalLine(school)) {
+    return school.latestYear ? `${school.latestYear} 年国家线` : '国家线'
+  }
+  return '院线'
+}
+
+function lineValue(school: SchoolSummary): string {
+  if (school.minRetestLine !== null) {
+    return `${school.minRetestLine} 分`
+  }
+  if (showNationalLine(school)) {
+    return `${school.nationalLine} 分`
+  }
+  return '待核实'
+}
+
+/** 985 基本都是自划线院校，院线通常远高于国家线；没收录到就如实写「待核实」，
+ *  不能拿国家线冒充院线，否则会出现「南京大学 264 分」这种明显不对的展示。 */
+function showNationalLine(school: SchoolSummary): boolean {
+  return school.nationalLine !== null && school.level !== '985'
+}
+
+function lineNote(school: SchoolSummary): string {
+  if (school.minRetestLine !== null) {
+    return ''
+  }
+  return school.level === '985' ? '自划线院校，院线待核实' : '暂未收录该院院线，按国家线参考'
 }
 
 function toggleCompare(schoolId: number): void {
@@ -390,6 +428,12 @@ onMounted(() => search(1))
 }
 
 .school-card__line-label {
+  font-size: var(--app-font-size-xs);
+  color: var(--app-color-text-muted);
+}
+
+.school-card__line-note {
+  margin: var(--app-space-1) 0 0;
   font-size: var(--app-font-size-xs);
   color: var(--app-color-text-muted);
 }

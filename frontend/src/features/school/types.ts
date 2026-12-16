@@ -24,6 +24,8 @@ export interface SchoolSummary {
   majorNames: string[]
   minRetestLine: number | null
   latestYear: number | null
+  nationalLine: number | null
+  followsNationalLine: boolean
 }
 
 export interface AdmissionStat {
