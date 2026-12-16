@@ -43,6 +43,7 @@ public class StudyPlanService {
     private final StudyTaskMapper studyTaskMapper;
     private final UserStudyGoalMapper userStudyGoalMapper;
     private final UserProfileMapper userProfileMapper;
+    private final com.group4.kaoyan.modules.today.service.TodayCacheEvictor todayCacheEvictor;
     private final Clock studyClock;
 
     /**
@@ -108,6 +109,8 @@ public class StudyPlanService {
         // 生成 1~3 个任务
         generateTasks(userId, plan, goal);
 
+        // 计划生成/重新生成会改变今日页，事务提交后失效缓存
+        todayCacheEvictor.evictAfterCommit(userId);
         return today(userId);
     }
 
@@ -129,7 +132,11 @@ public class StudyPlanService {
             return existing;
         }
         UserStudyGoal goal = findActiveGoal(userId);
-        return createPlan(userId, date, goal == null ? "考研学习计划" : buildTitle(goal));
+        StudyPlan created = createPlan(userId, date,
+                goal == null ? "考研学习计划" : buildTitle(goal));
+        // 新建计划容器同样会让今日页 todayPlan 从 null 变为对象
+        todayCacheEvictor.evictAfterCommit(userId);
+        return created;
     }
 
     // ===== 内部方法 =====

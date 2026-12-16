@@ -37,7 +37,8 @@ class NotificationServiceTest {
     @BeforeEach
     void setUp() {
         mapper = mock(NotificationMapper.class);
-        service = new NotificationService(mapper, CLOCK);
+        service = new NotificationService(mapper,
+                mock(com.group4.kaoyan.modules.today.service.TodayCacheEvictor.class), CLOCK);
     }
 
     @Test
