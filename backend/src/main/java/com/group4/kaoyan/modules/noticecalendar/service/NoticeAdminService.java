@@ -85,7 +85,9 @@ public class NoticeAdminService {
                 notice.getSchoolId(), school == null ? null : school.getName(), notice.getSummary(),
                 notice.getContent(), notice.getSourceUrl(), notice.getPublishStatus(),
                 NoticeQueryService.toOffset(notice.getPublishAt()),
-                NoticeQueryService.toOffset(notice.getUpdateTime()));
+                NoticeQueryService.toOffset(notice.getUpdateTime()),
+                // 后台是编辑预览：草稿院校可能还没发布，不给跳转按钮，避免预览里点进空页
+                null);
     }
 
     @Transactional

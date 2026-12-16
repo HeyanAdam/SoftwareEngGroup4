@@ -45,12 +45,24 @@
 
     <AppSectionCard v-else title="政策与院校通知">
       <template #actions>
-        <el-select v-model="category" size="small" class="notice-page__filter" @change="loadNotices(1)">
-          <el-option label="全部" value="" />
-          <el-option label="政策" value="POLICY" />
-          <el-option label="院校" value="SCHOOL" />
-          <el-option label="考试" value="EXAM" />
-        </el-select>
+        <div class="notice-page__actions">
+          <span v-if="unreadCount > 0" class="notice-page__unread">未读 {{ unreadCount }} 条</span>
+          <el-button v-if="unreadCount > 0" link type="primary" size="small" @click="markAllRead">
+            全部已读
+          </el-button>
+          <el-select
+            v-model="category"
+            size="small"
+            class="notice-page__filter"
+            placeholder="全部"
+            @change="loadNotices(1)"
+          >
+            <el-option label="全部" value="" />
+            <el-option label="政策" value="POLICY" />
+            <el-option label="院校" value="SCHOOL" />
+            <el-option label="考试" value="EXAM" />
+          </el-select>
+        </div>
       </template>
 
       <AppAsyncState
@@ -63,8 +75,19 @@
         @retry="loadNotices(noticePage)"
       >
         <ul class="notice-list">
-          <li v-for="item in notices" :key="item.id" class="notice-list__item" @click="openNotice(item.id)">
+          <li
+            v-for="item in notices"
+            :key="item.id"
+            class="notice-list__item"
+            :class="{ 'notice-list__item--unread': !readIds.has(item.id) }"
+            @click="openNotice(item.id)"
+          >
             <div class="notice-list__head">
+              <span
+                class="notice-list__dot"
+                :class="{ 'notice-list__dot--read': readIds.has(item.id) }"
+                :aria-label="readIds.has(item.id) ? '已读' : '未读'"
+              />
               <span class="notice-list__tag" :class="`notice-list__tag--${CATEGORY_META[item.category]?.tone ?? 'policy'}`">
                 {{ CATEGORY_META[item.category]?.label ?? item.category }}
               </span>
@@ -95,7 +118,9 @@
         <p class="notice-detail__meta">
           <span>{{ CATEGORY_META[detail.category]?.label ?? detail.category }}</span>
           <span>{{ formatDateTime(detail.publishAt) }}</span>
-          <a v-if="detail.schoolId" href="#" @click.prevent="openSchool(detail.schoolId)">查看关联院校 →</a>
+          <a v-if="schoolLink" href="#" @click.prevent="goDeepLink">
+            {{ detail.deepLink?.label ?? '查看关联院校' }} →
+          </a>
         </p>
         <p v-if="detail.summary" class="notice-detail__summary">{{ detail.summary }}</p>
         <div class="notice-detail__content">{{ detail.content }}</div>
@@ -121,7 +146,14 @@ import AppPageHeader from '../../shared/components/AppPageHeader.vue'
 import AppSectionCard from '../../shared/components/AppSectionCard.vue'
 import AppAsyncState from '../../shared/components/AppAsyncState.vue'
 import { ApiError } from '../../shared/api/request'
+import { resolveDeepLink } from '../../shared/deeplink'
 import { getNotice, listCalendar, listNotices } from './api/notice.api'
+import {
+  loadReadIds,
+  markAllReadIds,
+  markReadId,
+  saveReadIds,
+} from './readState'
 import {
   CATEGORY_META,
   daysUntil,
@@ -152,6 +184,39 @@ const category = ref<NoticeCategory | ''>('')
 const drawerOpen = ref(false)
 const detail = ref<NoticeDetail | null>(null)
 const detailLoading = ref(false)
+
+/** 已读标记只存本地：通知是全站广播，学生侧没有「已读回执」接口，本地记录足够支撑未读角标 */
+const readIds = ref<Set<number>>(loadReadIds())
+
+const unreadCount = computed(() => notices.value.filter((item) => !readIds.value.has(item.id)).length)
+
+function markRead(id: number): void {
+  const next = markReadId(readIds.value, id)
+  if (next === readIds.value) return
+  readIds.value = next
+  saveReadIds(next)
+}
+
+function markAllRead(): void {
+  if (notices.value.length === 0) return
+  const next = markAllReadIds(readIds.value, notices.value.map((item) => item.id))
+  if (next === readIds.value) return
+  readIds.value = next
+  saveReadIds(next)
+}
+
+/** 详情里的站内跳转：一律过 resolveDeepLink，非法路径返回空串就不渲染入口 */
+const schoolLink = computed(() =>
+  detail.value?.deepLink ? resolveDeepLink(detail.value.deepLink, '') : '',
+)
+
+function goDeepLink(): void {
+  if (!schoolLink.value) {
+    ElMessage.warning('该跳转暂不可用')
+    return
+  }
+  router.push(schoolLink.value)
+}
 
 const pendingNoticeId = computed(() => {
   const raw = Number(route.query.notice)
@@ -189,6 +254,7 @@ async function openNotice(id: number): Promise<void> {
   drawerOpen.value = true
   detailLoading.value = true
   detail.value = null
+  markRead(id)
   try {
     detail.value = await getNotice(id)
   } catch (error) {
@@ -225,10 +291,6 @@ function handleTabChange(name: string | number): void {
   }
 }
 
-function openSchool(schoolId: number): void {
-  router.push({ name: 'ReportSchoolDetail', params: { schoolMajorId: String(schoolId) } })
-}
-
 onMounted(async () => {
   await Promise.all([loadCalendar(), loadNotices(1)])
   if (route.query.tab === 'notice') {
@@ -253,6 +315,17 @@ onMounted(async () => {
 
 .notice-page__tabs {
   --el-color-primary: var(--app-color-primary);
+}
+
+.notice-page__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--app-space-3);
+}
+
+.notice-page__unread {
+  font-size: var(--app-font-size-xs);
+  color: var(--app-color-primary-strong);
 }
 
 .notice-page__filter {
@@ -365,6 +438,22 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: var(--app-space-2);
+}
+
+.notice-list__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--app-color-primary);
+}
+
+.notice-list__dot--read {
+  background: #e3eae4;
+}
+
+.notice-list__item--unread .notice-list__title {
+  font-weight: 650;
 }
 
 .notice-list__tag {
