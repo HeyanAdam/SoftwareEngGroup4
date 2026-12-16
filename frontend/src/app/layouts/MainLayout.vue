@@ -75,6 +75,16 @@
             <span>报告</span>
           </el-menu-item>
 
+          <!-- 择校与资讯（成员丁）：按权限码显隐 -->
+          <el-menu-item v-if="hasPermission(PERMISSIONS.SCHOOL_VIEW)" index="/report/schools">
+            <span class="layout__nav-dot" aria-hidden="true"></span>
+            <span>择校</span>
+          </el-menu-item>
+          <el-menu-item v-if="hasPermission(PERMISSIONS.NOTICE_VIEW)" index="/notices">
+            <span class="layout__nav-dot" aria-hidden="true"></span>
+            <span>资讯</span>
+          </el-menu-item>
+
           <el-menu-item index="/me">
             <span class="layout__nav-dot" aria-hidden="true"></span>
             <span>我</span>
