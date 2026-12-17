@@ -84,7 +84,7 @@ FROM (
          'TODO' AS status, 80 AS priority, CAST(NULL AS DATETIME) AS completed_at,
          'RECOMMENDATION' AS source_type, 'KP_MATH1_SERIES_001' AS kp_code, CAST(NULL AS CHAR(64)) AS q_code
   UNION ALL
-  SELECT '数据结构基础复盘', '专业课', '数据结构基础', 25, 'DONE', 60, DATE_SUB(NOW(), INTERVAL 2 HOUR),
+  SELECT '数据结构基础复盘', '专业课', '数据结构基础', 25, 'COMPLETED', 60, DATE_SUB(NOW(), INTERVAL 2 HOUR),
          'PLAN', 'KP_DS_BASIC_001', NULL
   UNION ALL
   SELECT '栈与队列专项练习', '专业课', '栈与队列', 15, 'TODO', 70, NULL,
