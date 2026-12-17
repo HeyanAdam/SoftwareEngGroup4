@@ -54,6 +54,7 @@ class QuestionPracticeServiceTest {
     private StudyTaskMapper studyTaskMapper;
     private LearningEventService learningEventService;
     private KnowledgeStateService knowledgeStateService;
+    private com.group4.kaoyan.modules.today.service.TodayCacheEvictor todayCacheEvictor;
     private QuestionPracticeService service;
 
     @BeforeEach
@@ -66,10 +67,12 @@ class QuestionPracticeServiceTest {
         studyTaskMapper = mock(StudyTaskMapper.class);
         learningEventService = mock(LearningEventService.class);
         knowledgeStateService = mock(KnowledgeStateService.class);
+        todayCacheEvictor = mock(com.group4.kaoyan.modules.today.service.TodayCacheEvictor.class);
         Clock clock = Clock.fixed(NOW.toInstant(ZoneOffset.ofHours(8)), ZoneOffset.ofHours(8));
         service = new QuestionPracticeService(questionMapper, questionKpMapper, knowledgePointMapper,
                 attemptMapper, recommendationMapper, studyTaskMapper, learningEventService,
-                knowledgeStateService, new ObjectMapper(), clock);
+                knowledgeStateService, todayCacheEvictor,
+                new ObjectMapper(), clock);
 
         when(questionMapper.selectById(QUESTION_ID)).thenReturn(question());
         when(questionKpMapper.selectPrimaryKpIds(QUESTION_ID)).thenReturn(List.of(KP_ID));
@@ -120,6 +123,14 @@ class QuestionPracticeServiceTest {
 
         assertEquals(9L, result.attemptId());
         verify(attemptMapper, never()).insert(any());
+    }
+
+    @Test
+    @DisplayName("开始练习成功后失效今日页缓存（提交后执行）")
+    void startEvictsTodayCache() {
+        service.start(USER_ID, new StartAttemptRequest(QUESTION_ID, null, null));
+
+        verify(todayCacheEvictor).evictAfterCommit(USER_ID);
     }
 
     @Test
