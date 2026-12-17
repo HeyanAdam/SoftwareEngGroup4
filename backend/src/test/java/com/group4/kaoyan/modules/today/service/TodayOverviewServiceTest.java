@@ -10,6 +10,7 @@ import com.group4.kaoyan.modules.studyplan.dto.StudyPlanVO;
 import com.group4.kaoyan.modules.studyplan.dto.StudyTaskVO;
 import com.group4.kaoyan.modules.studyplan.dto.TodayStudySummary;
 import com.group4.kaoyan.modules.studyplan.service.StudyPlanService;
+import com.group4.kaoyan.modules.school.service.SchoolMajorLookupService;
 import com.group4.kaoyan.modules.today.dto.TodayOverviewVO;
 import com.group4.kaoyan.modules.today.dto.WeakKnowledgePointVO;
 import com.group4.kaoyan.modules.today.dto.WrongQuestionVO;
@@ -54,6 +55,7 @@ class TodayOverviewServiceTest {
     private TodayChatMapper todayChatMapper;
     private UserMapper userMapper;
     private UserStudyGoalMapper userStudyGoalMapper;
+    private SchoolMajorLookupService schoolMajorLookupService;
     private TodayCacheService todayCacheService;
 
     @BeforeEach
@@ -67,6 +69,9 @@ class TodayOverviewServiceTest {
         todayChatMapper = mock(TodayChatMapper.class);
         userMapper = mock(UserMapper.class);
         userStudyGoalMapper = mock(UserStudyGoalMapper.class);
+        schoolMajorLookupService = mock(SchoolMajorLookupService.class);
+        lenient().when(schoolMajorLookupService.findBySchoolIdAndName(any(), any()))
+                .thenReturn(Optional.empty());
         todayCacheService = mock(TodayCacheService.class);
         when(todayCacheService.get(USER_ID)).thenReturn(Optional.empty());
     }
@@ -86,6 +91,8 @@ class TodayOverviewServiceTest {
         assertEquals(USER_ID, vo.user().userId());
         assertEquals("演示学生", vo.user().nickname());
         assertEquals("电子科技大学", vo.user().targetSchool().schoolName());
+        assertEquals(7L, vo.user().targetSchool().schoolMajorId());
+        assertEquals("101|201|301|408", vo.user().targetSchool().examSubjects());
         assertEquals(LocalDate.of(2027, 12, 25), vo.countdown().examDate());
         assertEquals(374, vo.countdown().daysUntilExam());
         assertNull(vo.countdown().nearestMilestone());
@@ -204,7 +211,7 @@ class TodayOverviewServiceTest {
         return new TodayOverviewService(studyPlanService, recommendationService,
                 personaOverviewService, notificationService, knowledgeStateQueryService,
                 wrongQuestionQueryService, todayChatMapper, userMapper, userStudyGoalMapper,
-                todayCacheService, sources, clock);
+                schoolMajorLookupService, todayCacheService, sources, clock);
     }
 
     private void stubHappyPath() {
@@ -228,10 +235,15 @@ class TodayOverviewServiceTest {
 
         UserStudyGoal goal = new UserStudyGoal();
         goal.setUserId(USER_ID);
+        goal.setTargetSchoolId(1L);
         goal.setTargetSchoolName("电子科技大学");
         goal.setTargetMajor("计算机科学与技术");
         goal.setExamDate(LocalDate.of(2027, 12, 25));
         when(userStudyGoalMapper.selectByUserId(USER_ID, 1)).thenReturn(List.of(goal));
+        // 院校表按「院校 id + 专业名称」解析出 school_major.id 与考试科目
+        when(schoolMajorLookupService.findBySchoolIdAndName(1L, "计算机科学与技术"))
+                .thenReturn(Optional.of(new SchoolMajorLookupService.SchoolMajorBrief(
+                        7L, "081200", "计算机科学与技术", "101|201|301|408")));
     }
 
     private StudyPlanVO plan() {

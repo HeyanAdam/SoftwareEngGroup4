@@ -8,6 +8,7 @@ import com.group4.kaoyan.modules.persona.dto.PersonaSettingsVO;
 import com.group4.kaoyan.modules.persona.service.PersonaOverviewService;
 import com.group4.kaoyan.modules.recommendation.dto.RecommendationVO;
 import com.group4.kaoyan.modules.recommendation.service.RecommendationService;
+import com.group4.kaoyan.modules.school.service.SchoolMajorLookupService;
 import com.group4.kaoyan.modules.studyplan.dto.StudyPlanVO;
 import com.group4.kaoyan.modules.studyplan.dto.StudyTaskVO;
 import com.group4.kaoyan.modules.studyplan.dto.TodayStudySummary;
@@ -75,6 +76,7 @@ public class TodayOverviewService {
     private final TodayChatMapper todayChatMapper;
     private final UserMapper userMapper;
     private final UserStudyGoalMapper userStudyGoalMapper;
+    private final SchoolMajorLookupService schoolMajorLookupService;
     private final TodayCacheService todayCacheService;
     private final List<TodayNoticeSource> noticeSources;
     private final Clock studyClock;
@@ -373,9 +375,22 @@ public class TodayOverviewService {
         if (goal == null) {
             return null;
         }
-        // schoolMajorId / examSubjects 依赖丁的院校表（V32），未合并前保持 null。
+        // 目标记录只存了院校 id + 专业名称，deepLink 要的 school_major.id 在这里解析；
+        // 院校表异常时降级为 null，不影响今日页其它区块。
+        Long schoolMajorId = null;
+        String examSubjects = null;
+        try {
+            var major = schoolMajorLookupService
+                    .findBySchoolIdAndName(goal.getTargetSchoolId(), goal.getTargetMajor());
+            if (major.isPresent()) {
+                schoolMajorId = major.get().id();
+                examSubjects = major.get().examSubjects();
+            }
+        } catch (RuntimeException e) {
+            log.debug("目标专业解析失败，schoolMajorId 留空：{}", e.getMessage());
+        }
         return new TodayOverviewVO.TargetSchool(
-                null, goal.getTargetSchoolName(), goal.getTargetMajor(), null);
+                schoolMajorId, goal.getTargetSchoolName(), goal.getTargetMajor(), examSubjects);
     }
 
     private static String nicknameOf(SysUser user) {
