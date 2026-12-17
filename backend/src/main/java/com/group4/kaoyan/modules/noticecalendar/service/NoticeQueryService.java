@@ -3,7 +3,7 @@ package com.group4.kaoyan.modules.noticecalendar.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.common.web.PageResult;
-import com.group4.kaoyan.modules.noticecalendar.dto.DeepLinkVO;
+import com.group4.kaoyan.modules.noticecalendar.dto.NoticeDeepLinkVO;
 import com.group4.kaoyan.modules.noticecalendar.dto.NoticeDetailVO;
 import com.group4.kaoyan.modules.noticecalendar.dto.NoticeSummaryVO;
 import com.group4.kaoyan.modules.noticecalendar.entity.KaoyanNotice;
@@ -84,7 +84,7 @@ public class NoticeQueryService {
      * <p>院校得先能打开（已发布、未删除），并且至少有一个专业，否则 {@code /report/schools/{id}}
      * 会落空，不如老老实实返回 null，前端就不渲染按钮。</p>
      */
-    private DeepLinkVO schoolDeepLink(School school) {
+    private NoticeDeepLinkVO schoolDeepLink(School school) {
         if (school == null
                 || !"PUBLISHED".equals(school.getPublishStatus())
                 || Integer.valueOf(1).equals(school.getDeleted())) {
@@ -95,7 +95,7 @@ public class NoticeQueryService {
                 .eq(SchoolMajor::getDeleted, 0)
                 .orderByAsc(SchoolMajor::getId)
                 .last("LIMIT 1"));
-        return major == null ? null : DeepLinkVO.school(major.getId(), school.getName());
+        return major == null ? null : NoticeDeepLinkVO.school(major.getId(), school.getName());
     }
 
     private Map<Long, School> loadSchools(List<KaoyanNotice> rows) {

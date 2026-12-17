@@ -19,5 +19,5 @@ public record NoticeDetailVO(
         String publishStatus,
         OffsetDateTime publishAt,
         OffsetDateTime updateTime,
-        DeepLinkVO deepLink) {
+        NoticeDeepLinkVO deepLink) {
 }
