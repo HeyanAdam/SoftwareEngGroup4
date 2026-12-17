@@ -70,7 +70,7 @@
             </el-menu-item>
           </el-sub-menu>
 
-          <!-- 报告：概览 / 择校 / 资讯（择校与资讯收在报告下，不占一级菜单） -->
+          <!-- 报告：概览 / 择校（择校收在报告下，不占一级菜单） -->
           <el-sub-menu index="nav-report">
             <template #title>
               <span class="layout__nav-dot" aria-hidden="true"></span>
@@ -80,10 +80,13 @@
             <el-menu-item v-if="hasPermission(PERMISSIONS.SCHOOL_VIEW)" index="/report/schools">
               择校对比
             </el-menu-item>
-            <el-menu-item v-if="hasPermission(PERMISSIONS.NOTICE_VIEW)" index="/notices">
-              资讯提醒
-            </el-menu-item>
           </el-sub-menu>
+
+          <!-- 资讯提醒：与报告同级的一级入口 -->
+          <el-menu-item v-if="hasPermission(PERMISSIONS.NOTICE_VIEW)" index="/notices">
+            <span class="layout__nav-dot" aria-hidden="true"></span>
+            <span>资讯提醒</span>
+          </el-menu-item>
 
           <el-menu-item index="/me">
             <span class="layout__nav-dot" aria-hidden="true"></span>
