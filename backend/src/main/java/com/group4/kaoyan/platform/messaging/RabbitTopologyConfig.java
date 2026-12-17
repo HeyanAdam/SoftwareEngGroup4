@@ -54,6 +54,15 @@ public class RabbitTopologyConfig {
     public static final String IMAGE_QUESTION_DLQ_ROUTING_KEY = "image.question.dead";
     public static final int IMAGE_QUESTION_RETRY_TTL_MILLIS = 30_000;
 
+    // 复试训练：面试作答分析队列（失败 30 秒延迟重试，超限进死信）
+    public static final String INTERVIEW_ANALYZE_QUEUE = "kaoyan.interview.analyze.queue";
+    public static final String INTERVIEW_ANALYZE_ROUTING_KEY = "interview.analyze.task";
+    public static final String INTERVIEW_ANALYZE_RETRY_QUEUE = "kaoyan.interview.analyze.retry";
+    public static final String INTERVIEW_ANALYZE_RETRY_ROUTING_KEY = "interview.analyze.retry";
+    public static final String INTERVIEW_ANALYZE_DLQ = "kaoyan.interview.analyze.dlq";
+    public static final String INTERVIEW_ANALYZE_DLQ_ROUTING_KEY = "interview.analyze.dead";
+    public static final int INTERVIEW_ANALYZE_RETRY_TTL_MILLIS = 30_000;
+
     // 死信
     public static final String DLX_EXCHANGE = "kaoyan.dlx";
     public static final String DLQ_QUEUE = "kaoyan.doc.parse.dlq";
@@ -195,6 +204,51 @@ public class RabbitTopologyConfig {
                                                   DirectExchange kaoyanDlxExchange) {
         return BindingBuilder.bind(imageQuestionDeadLetterQueue).to(kaoyanDlxExchange)
                 .with(IMAGE_QUESTION_DLQ_ROUTING_KEY);
+    }
+
+    // ---------- 复试训练作答分析 ----------
+
+    @Bean
+    public Queue interviewAnalyzeQueue() {
+        return QueueBuilder.durable(INTERVIEW_ANALYZE_QUEUE)
+                .withArgument("x-dead-letter-exchange", DLX_EXCHANGE)
+                .withArgument("x-dead-letter-routing-key", INTERVIEW_ANALYZE_DLQ_ROUTING_KEY)
+                .build();
+    }
+
+    @Bean
+    public Queue interviewAnalyzeDeadLetterQueue() {
+        return new Queue(INTERVIEW_ANALYZE_DLQ);
+    }
+
+    /** 失败 → 停留 30 秒 → 回到 kaoyan.direct/interview.analyze.task。 */
+    @Bean
+    public Queue interviewAnalyzeRetryQueue() {
+        return QueueBuilder.durable(INTERVIEW_ANALYZE_RETRY_QUEUE)
+                .withArgument("x-message-ttl", INTERVIEW_ANALYZE_RETRY_TTL_MILLIS)
+                .withArgument("x-dead-letter-exchange", EXCHANGE)
+                .withArgument("x-dead-letter-routing-key", INTERVIEW_ANALYZE_ROUTING_KEY)
+                .build();
+    }
+
+    @Bean
+    public Binding interviewAnalyzeBinding(Queue interviewAnalyzeQueue, DirectExchange kaoyanExchange) {
+        return BindingBuilder.bind(interviewAnalyzeQueue).to(kaoyanExchange)
+                .with(INTERVIEW_ANALYZE_ROUTING_KEY);
+    }
+
+    @Bean
+    public Binding interviewAnalyzeRetryBinding(Queue interviewAnalyzeRetryQueue,
+                                                DirectExchange kaoyanDlxExchange) {
+        return BindingBuilder.bind(interviewAnalyzeRetryQueue).to(kaoyanDlxExchange)
+                .with(INTERVIEW_ANALYZE_RETRY_ROUTING_KEY);
+    }
+
+    @Bean
+    public Binding interviewAnalyzeDeadLetterBinding(Queue interviewAnalyzeDeadLetterQueue,
+                                                     DirectExchange kaoyanDlxExchange) {
+        return BindingBuilder.bind(interviewAnalyzeDeadLetterQueue).to(kaoyanDlxExchange)
+                .with(INTERVIEW_ANALYZE_DLQ_ROUTING_KEY);
     }
 
     // ---------- 搜索索引同步 ----------

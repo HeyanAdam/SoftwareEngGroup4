@@ -44,8 +44,12 @@ import java.util.stream.IntStream;
 @RequiredArgsConstructor
 public class FileService {
 
+    /** 复试训练作答录像/录音场景（浏览器 MediaRecorder 产出 webm/mp4 等媒体文件）。 */
+    public static final String INTERVIEW = "interview";
+
     public static final Set<String> SCENES = Set.of(
-            "AVATAR", "QUESTION_IMAGE", "STUDY_MATERIAL", "KNOWLEDGE_DOCUMENT", "CHAT_ATTACHMENT");
+            "AVATAR", "QUESTION_IMAGE", "STUDY_MATERIAL", "KNOWLEDGE_DOCUMENT", "CHAT_ATTACHMENT",
+            INTERVIEW);
 
     /**
      * 场景 -> 允许的扩展名白名单。
@@ -60,7 +64,8 @@ public class FileService {
             "CHAT_ATTACHMENT", Set.of("png", "jpg", "jpeg", "webp", "pdf"),
             "STUDY_MATERIAL", Set.of("pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx",
                     "txt", "md", "zip"),
-            "KNOWLEDGE_DOCUMENT", Set.of("pdf", "doc", "docx", "ppt", "pptx", "txt", "md", "zip"));
+            "KNOWLEDGE_DOCUMENT", Set.of("pdf", "doc", "docx", "ppt", "pptx", "txt", "md", "zip"),
+            INTERVIEW, Set.of("webm", "mp4", "wav", "m4a", "mov"));
 
     /** 拍照搜题题目图片场景（固定值，不接受前端传别的值）。 */
     public static final String QUESTION_IMAGE = "QUESTION_IMAGE";

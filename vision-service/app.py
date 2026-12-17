@@ -16,6 +16,17 @@
     }
 
 识别不出文字时返回 422 + {"detail": "..."}，后端按不可重试失败处理。
+
+另提供本地音频转写接口（faster-whisper，CPU int8 即可跑）：
+    POST /transcribe  multipart/form-data  file=<音频>
+返回（与后端 LocalTranscribeClient 契约一致）：
+    {
+      "text": "全文",
+      "charCount": 123,
+      "durationSeconds": 45.6,
+      "segments": [{"start": 0, "end": 1500, "text": "..."}]   # start/end 为毫秒
+    }
+安全约束：只接受上传文件（不收 URL，防 SSRF）；大小 ≤200MB；扩展名/contentType 白名单。
 """
 
 from __future__ import annotations
@@ -23,7 +34,10 @@ from __future__ import annotations
 import io
 import json
 import logging
+import os
 import re
+import tempfile
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +45,7 @@ import numpy as np
 import httpx
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from PIL import Image
+from starlette.concurrency import run_in_threadpool
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 log = logging.getLogger("vision")
@@ -116,6 +131,167 @@ def get_ocr() -> Any:
             _ocr_engine = PaddleOCR(use_angle_cls=False, lang="ch", show_log=False)
         log.info("PaddleOCR 初始化完成")
     return _ocr_engine
+
+
+# ---------------------------------------------------------------------------
+# 音频转写（faster-whisper）：懒加载 + 线程安全，仿 get_ocr() 模式
+# ---------------------------------------------------------------------------
+
+WHISPER_MODEL_SIZE = os.environ.get("WHISPER_MODEL_SIZE", "small")
+WHISPER_COMPUTE_TYPE = os.environ.get("WHISPER_COMPUTE_TYPE", "int8")
+WHISPER_MODEL_DIR = Path(os.environ.get("WHISPER_MODEL_DIR", str(BASE_DIR / ".whisper-cache")))
+
+MAX_AUDIO_BYTES = 200 * 1024 * 1024  # 200MB
+ALLOWED_AUDIO_EXTENSIONS = {".webm", ".mp4", ".wav", ".m4a", ".mov", ".ogg", ".mp3"}
+ALLOWED_AUDIO_CONTENT_TYPES = {
+    "audio/webm", "video/webm",
+    "audio/mp4", "video/mp4",
+    "audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave",
+    "audio/m4a", "audio/x-m4a",
+    "audio/ogg", "video/ogg", "application/ogg",
+    "audio/mpeg", "audio/mp3",
+    "video/quicktime",
+}
+# curl 等客户端可能不带/乱带 contentType，这类通用值不作为拒绝依据（扩展名仍必须在白名单内）
+GENERIC_CONTENT_TYPES = {"", "application/octet-stream"}
+
+_whisper_model: Any = None
+_whisper_lock = threading.Lock()
+_whisper_error: str | None = None
+
+
+def get_whisper() -> Any:
+    """WhisperModel 懒加载：首次调用会下载/加载模型（small int8 约几百 MB），之后常驻内存。
+
+    模型缓存在 WHISPER_MODEL_DIR（默认服务目录下 .whisper-cache），不写系统盘。
+    加载失败不缓存失败状态之外的东西，下次请求会重试；/health 通过 _whisper_error 反映。
+    """
+    global _whisper_model, _whisper_error
+    if _whisper_model is None:
+        with _whisper_lock:
+            if _whisper_model is None:
+                from faster_whisper import WhisperModel
+
+                WHISPER_MODEL_DIR.mkdir(parents=True, exist_ok=True)
+                try:
+                    model = WhisperModel(
+                        WHISPER_MODEL_SIZE,
+                        device="auto",  # 有 CUDA 用 GPU，否则 CPU
+                        compute_type=WHISPER_COMPUTE_TYPE,
+                        download_root=str(WHISPER_MODEL_DIR),
+                    )
+                except Exception:
+                    # 只记异常类名用于 /health 展示，绝不把堆栈/内部路径透给客户端
+                    _whisper_error = "load_failed"
+                    log.exception("Whisper 模型加载失败（size=%s compute=%s dir=%s）",
+                                  WHISPER_MODEL_SIZE, WHISPER_COMPUTE_TYPE, WHISPER_MODEL_DIR)
+                    raise HTTPException(status_code=503, detail="语音转写模型未就绪，请稍后重试或检查模型缓存目录")
+                _whisper_model = model
+                _whisper_error = None
+                log.info("Whisper 初始化完成 size=%s compute=%s dir=%s",
+                         WHISPER_MODEL_SIZE, WHISPER_COMPUTE_TYPE, WHISPER_MODEL_DIR)
+    return _whisper_model
+
+
+def _decode_audio_16k(audio_path: Path) -> np.ndarray:
+    """用 PyAV 解码为 16kHz 单声道 float32。
+
+    不走 faster_whisper.audio.decode_audio：它调用 av.open(..., metadata_errors="ignore")，
+    而 PyAV 19 已移除该参数，直接传路径会 TypeError。
+    """
+    import av
+    from av.audio.resampler import AudioResampler
+
+    resampler = AudioResampler(format="flt", layout="mono", rate=16000)
+    chunks: list[np.ndarray] = []
+    with av.open(str(audio_path)) as container:
+        if not container.streams.audio:
+            raise ValueError("no audio stream")
+        for frame in container.decode(container.streams.audio[0]):
+            for out in resampler.resample(frame):
+                chunks.append(out.to_ndarray().reshape(-1))
+    for out in resampler.resample(None):
+        chunks.append(out.to_ndarray().reshape(-1))
+    if not chunks:
+        raise ValueError("empty audio")
+    return np.concatenate(chunks).astype(np.float32)
+
+
+def _transcribe_path(model: Any, audio_path: Path) -> dict[str, Any]:
+    """同步转写（放线程池里跑），language=None 让 whisper 自动检测（中文场景为主）。"""
+    try:
+        audio = _decode_audio_16k(audio_path)
+        segments_iter, info = model.transcribe(audio, language=None, vad_filter=True)
+        segments: list[dict[str, Any]] = []
+        pieces: list[str] = []
+        for seg in segments_iter:
+            text = (seg.text or "").strip()
+            segments.append({
+                "start": int(round(seg.start * 1000)),
+                "end": int(round(seg.end * 1000)),
+                "text": text,
+            })
+            if text:
+                pieces.append(text)
+    except HTTPException:
+        raise
+    except Exception:
+        # 文件损坏 / 解码失败等，统一 400，不泄漏堆栈
+        log.exception("音频转写失败 path=%s", audio_path.name)
+        raise HTTPException(status_code=400, detail="音频解码或转写失败，请确认文件未损坏且格式受支持")
+
+    full_text = "".join(pieces)
+    duration = float(getattr(info, "duration", 0.0) or 0.0)
+    # 转写为空（静音）是合法结果：返回 text=""、segments=[]，由后端判定失败
+    return {
+        "text": full_text,
+        "charCount": len(re.sub(r"\s+", "", full_text)),
+        "durationSeconds": duration,
+        "segments": segments,
+    }
+
+
+@app.post("/transcribe")
+async def transcribe(file: UploadFile = File(...)) -> dict[str, Any]:
+    """本地音频转写：multipart/form-data 字段名 file（与后端 LocalTranscribeClient 对齐）。
+
+    安全：只接受上传文件，绝不接受 URL 参数（防 SSRF）；≤200MB；扩展名/contentType 白名单；
+    临时文件 tempfile 落盘，finally 必删。
+    """
+    filename = file.filename or ""
+    ext = Path(filename).suffix.lower()
+    content_type = (file.content_type or "").split(";")[0].strip().lower()
+
+    if ext not in ALLOWED_AUDIO_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"不支持的音频扩展名：{ext or '(无)'}，仅支持 {'/'.join(sorted(ALLOWED_AUDIO_EXTENSIONS))}",
+        )
+    if content_type not in ALLOWED_AUDIO_CONTENT_TYPES | GENERIC_CONTENT_TYPES:
+        raise HTTPException(status_code=400, detail=f"不支持的音频 contentType：{content_type}")
+
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(prefix="vs-audio-", suffix=ext, delete=False) as tmp:
+            tmp_path = Path(tmp.name)
+            total = 0
+            while chunk := await file.read(1024 * 1024):
+                total += len(chunk)
+                if total > MAX_AUDIO_BYTES:
+                    raise HTTPException(status_code=400, detail="音频文件超过 200MB 限制")
+                tmp.write(chunk)
+        if total == 0:
+            raise HTTPException(status_code=400, detail="音频文件为空")
+
+        # 模型加载（可能触发下载）和转写都是重 CPU/IO 操作，全部放线程池，避免阻塞事件循环
+        model = await run_in_threadpool(get_whisper)
+        result = await run_in_threadpool(_transcribe_path, model, tmp_path)
+        log.info("转写完成 duration=%.2fs segments=%d charCount=%d",
+                 result["durationSeconds"], len(result["segments"]), result["charCount"])
+        return result
+    finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
 
 
 def run_ocr(image_bytes: bytes) -> list[str]:
@@ -222,7 +398,18 @@ def build_confidence(base_score: float, subject_score: float, line_count: int) -
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "knowledgePoints": str(len(DICTIONARY))}
+    # whisper 状态只是附加信息：未加载/加载失败都不影响 status=ok（PaddleOCR 主功能优先）
+    if _whisper_model is not None:
+        whisper_state = "ready"
+    elif _whisper_error:
+        whisper_state = f"error({_whisper_error})"
+    else:
+        whisper_state = "not_loaded"
+    return {
+        "status": "ok",
+        "knowledgePoints": str(len(DICTIONARY)),
+        "whisper": whisper_state,
+    }
 
 
 @app.post("/recognize")

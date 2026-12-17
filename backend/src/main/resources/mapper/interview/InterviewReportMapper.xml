@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.group4.kaoyan.modules.interview.mapper.InterviewReportMapper">
+
+    <resultMap id="BaseResultMap" type="com.group4.kaoyan.modules.interview.entity.InterviewReport">
+        <id column="id" property="id"/>
+        <result column="session_id" property="sessionId"/>
+        <result column="user_id" property="userId"/>
+        <result column="total_score" property="totalScore"/>
+        <result column="logic_score" property="logicScore"/>
+        <result column="completeness_score" property="completenessScore"/>
+        <result column="expression_score" property="expressionScore"/>
+        <result column="professional_score" property="professionalScore"/>
+        <result column="transcript" property="transcript"/>
+        <result column="sentence_feedback" property="sentenceFeedback"
+                typeHandler="com.group4.kaoyan.common.mybatis.JsonTypeHandler"/>
+        <result column="suggestions" property="suggestions"
+                typeHandler="com.group4.kaoyan.common.mybatis.JsonTypeHandler"/>
+        <result column="speak_rate" property="speakRate"/>
+        <result column="filler_count" property="fillerCount"/>
+        <result column="long_pause_count" property="longPauseCount"/>
+        <result column="model_name" property="modelName"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <!-- INSERT IGNORE：重复消费撞 uk_report_session 时静默忽略，绝不产生第二份报告 -->
+    <insert id="insertIgnore" parameterType="com.group4.kaoyan.modules.interview.entity.InterviewReport"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT IGNORE INTO interview_report
+            (session_id, user_id, total_score, logic_score, completeness_score,
+             expression_score, professional_score, transcript, sentence_feedback, suggestions,
+             speak_rate, filler_count, long_pause_count, model_name, create_time)
+        VALUES
+            (#{sessionId}, #{userId}, #{totalScore}, #{logicScore}, #{completenessScore},
+             #{expressionScore}, #{professionalScore}, #{transcript},
+             #{sentenceFeedback, typeHandler=com.group4.kaoyan.common.mybatis.JsonTypeHandler},
+             #{suggestions, typeHandler=com.group4.kaoyan.common.mybatis.JsonTypeHandler},
+             #{speakRate}, #{fillerCount}, #{longPauseCount}, #{modelName}, #{createTime})
+    </insert>
+
+    <select id="selectBySessionId" resultMap="BaseResultMap">
+        SELECT id, session_id, user_id, total_score, logic_score, completeness_score,
+               expression_score, professional_score, transcript, sentence_feedback, suggestions,
+               speak_rate, filler_count, long_pause_count, model_name, create_time
+        FROM interview_report
+        WHERE session_id = #{sessionId}
+    </select>
+</mapper>

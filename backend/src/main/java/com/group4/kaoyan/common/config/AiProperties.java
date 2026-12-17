@@ -44,6 +44,10 @@ public class AiProperties {
         private String localVisionUrl = "http://127.0.0.1:8300/recognize";
         /** 本地识别超时（秒）：OCR 首张图要加载模型，给足 60 秒 */
         private int localVisionTimeoutSeconds = 60;
+        /** 本地转写服务地址（复试训练 ASR），由 vision-service 的 /transcribe 提供 */
+        private String localTranscribeUrl = "http://127.0.0.1:8300/transcribe";
+        /** 本地转写超时（秒）：Whisper 转写整段作答很慢，给足 300 秒 */
+        private int localTranscribeTimeoutSeconds = 300;
     }
 
     /**

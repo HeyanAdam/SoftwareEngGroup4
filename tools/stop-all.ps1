@@ -1,5 +1,5 @@
 <#
-停止由 tools\start-all.ps1 启动的后端和前端进程。
+停止由 tools\ 开发脚本记录的后端和前端进程（logs\dev-processes.json）。
 
 用法：
   pwsh tools\stop-all.ps1

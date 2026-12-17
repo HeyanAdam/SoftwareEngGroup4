@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.group4.kaoyan.modules.interview.mapper.InterviewQuestionMapper">
+
+    <resultMap id="BaseResultMap" type="com.group4.kaoyan.modules.interview.entity.InterviewQuestion">
+        <id column="id" property="id"/>
+        <result column="subject" property="subject"/>
+        <result column="category" property="category"/>
+        <result column="content" property="content"/>
+        <result column="reference_points" property="referencePoints"/>
+        <result column="difficulty" property="difficulty"/>
+        <result column="prepare_seconds" property="prepareSeconds"/>
+        <result column="answer_seconds" property="answerSeconds"/>
+        <result column="publish_status" property="publishStatus"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, subject, category, content, reference_points, difficulty,
+        prepare_seconds, answer_seconds, publish_status, create_time
+    </sql>
+
+    <select id="selectPublished" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM interview_question
+        WHERE publish_status = 'PUBLISHED'
+        <if test="subject != null and subject != ''">AND subject = #{subject}</if>
+        <if test="category != null and category != ''">AND category = #{category}</if>
+        ORDER BY category, id
+    </select>
+
+    <select id="selectPublishedById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM interview_question
+        WHERE id = #{id} AND publish_status = 'PUBLISHED'
+    </select>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM interview_question
+        WHERE id = #{id}
+    </select>
+</mapper>

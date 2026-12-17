@@ -33,7 +33,7 @@ spring:
   # ========== MySQL 数据源配置 ==========
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: ${DB_URL:jdbc:mysql://localhost:3306/kaoyan_ai?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
+    url: ${DB_URL:jdbc:mysql://localhost:3306/kaoyan_ai?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false&connectionCollation=utf8mb4_general_ci}
     username: ${DB_USERNAME:kaoyan}
     password: ${DB_PASSWORD:kaoyan123}
     hikari:
@@ -186,6 +186,9 @@ kaoyan:
     # vision-provider=local 时调本机识别服务（vision-service：PaddleOCR + 知识点词典）
     local-vision-url: ${AI_LOCAL_VISION_URL:http://127.0.0.1:8300/recognize}
     local-vision-timeout-seconds: ${AI_LOCAL_VISION_TIMEOUT:60}
+    # 复试训练：调本机转写服务（vision-service：faster-whisper），转写慢、超时给足
+    local-transcribe-url: ${AI_LOCAL_TRANSCRIBE_URL:http://127.0.0.1:8300/transcribe}
+    local-transcribe-timeout-seconds: ${AI_LOCAL_TRANSCRIBE_TIMEOUT:300}
   # 对话生成：DeepSeek（OpenAI 兼容 /chat/completions，见 OpenAiLlmClient）
   llm:
     base-url: ${LLM_BASE_URL:https://api.deepseek.com/v1}
