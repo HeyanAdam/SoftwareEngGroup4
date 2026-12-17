@@ -51,6 +51,7 @@ const MENU_ITEMS: AdminMenuItem[] = [
   { path: '/admin/roles', label: '角色权限', permission: 'admin:role:list' },
   { path: '/admin/permissions', label: '权限字典', permission: 'admin:role:list' },
   { path: '/admin/logs', label: '登录日志', permission: 'admin:user:list' },
+  { path: '/admin/notices', label: '通知发布', permission: 'notice:publish' },
 ]
 
 const visibleMenuItems = computed(() =>

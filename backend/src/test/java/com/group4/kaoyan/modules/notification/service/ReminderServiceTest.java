@@ -5,6 +5,7 @@ import com.group4.kaoyan.modules.notification.dto.CreateNotificationResult;
 import com.group4.kaoyan.modules.notification.dto.NotificationVO;
 import com.group4.kaoyan.modules.notification.dto.TaskReminderSource;
 import com.group4.kaoyan.modules.notification.mapper.ReminderSourceMapper;
+import com.group4.kaoyan.modules.noticecalendar.service.CalendarReminderService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -35,7 +36,8 @@ class ReminderServiceTest {
         TaskReminderSource task = task(NOW.plusMinutes(30));
         when(sources.selectDueTaskSources(any(), anyInt())).thenReturn(List.of(task));
         when(creation.createAndPush(any())).thenReturn(result(true), result(false));
-        ReminderService service = new ReminderService(sources, creation, CLOCK);
+        ReminderService service =
+                new ReminderService(sources, creation, mock(CalendarReminderService.class), CLOCK);
 
         assertEquals(1, service.executeDueTaskReminders());
         assertEquals(0, service.executeDueTaskReminders());
@@ -56,7 +58,8 @@ class ReminderServiceTest {
                 .thenReturn(List.of(task(NOW.plusMinutes(30))))
                 .thenReturn(List.of(task(NOW.plusMinutes(20))));
         when(creation.createAndPush(any())).thenReturn(result(true));
-        ReminderService service = new ReminderService(sources, creation, CLOCK);
+        ReminderService service =
+                new ReminderService(sources, creation, mock(CalendarReminderService.class), CLOCK);
 
         service.executeDueTaskReminders();
         service.executeDueTaskReminders();
@@ -66,6 +69,20 @@ class ReminderServiceTest {
         verify(creation, times(2)).createAndPush(captor.capture());
         assertNotEquals(captor.getAllValues().get(0).dedupKey(),
                 captor.getAllValues().get(1).dedupKey());
+    }
+
+    @Test
+    @DisplayName("日历节点提醒走 ReminderService 统一入口，不另起扫描循环")
+    void calendarNodeRemindersGoThroughUnifiedEntry() {
+        ReminderSourceMapper sources = mock(ReminderSourceMapper.class);
+        NotificationCreationService creation = mock(NotificationCreationService.class);
+        CalendarReminderService calendar = mock(CalendarReminderService.class);
+        when(calendar.execute()).thenReturn(3);
+        ReminderService service = new ReminderService(sources, creation, calendar, CLOCK);
+
+        assertEquals(3, service.executeCalendarNodeReminders());
+        verify(calendar).execute();
+        verifyNoInteractions(creation);
     }
 
     private TaskReminderSource task(LocalDateTime dueAt) {

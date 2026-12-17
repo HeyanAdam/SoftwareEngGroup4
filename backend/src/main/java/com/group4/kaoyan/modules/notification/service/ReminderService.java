@@ -5,6 +5,7 @@ import com.group4.kaoyan.modules.notification.dto.DailyPlanReminderSource;
 import com.group4.kaoyan.modules.notification.dto.ExamReminderSource;
 import com.group4.kaoyan.modules.notification.dto.TaskReminderSource;
 import com.group4.kaoyan.modules.notification.mapper.ReminderSourceMapper;
+import com.group4.kaoyan.modules.noticecalendar.service.CalendarReminderService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -18,7 +19,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 每日计划、任务截止/逾期和考试节点提醒。
+ * 每日计划、任务截止/逾期、考试日期与考研日历节点提醒的统一扫描入口。
+ *
+ * <p>所有提醒类型都在这里编排：各定时 Job 只调本类的方法，不自己查库、不自己拼通知。
+ * 日历节点扫描委托给 {@link CalendarReminderService}，节奏同样是提前 7 / 3 / 1 / 0 天。</p>
  */
 @Slf4j
 @Service
@@ -30,6 +34,7 @@ public class ReminderService {
 
     private final ReminderSourceMapper reminderSourceMapper;
     private final NotificationCreationService notificationCreationService;
+    private final CalendarReminderService calendarReminderService;
     private final Clock studyClock;
 
     public int executeDailyPlanReminders() {
@@ -130,6 +135,15 @@ public class ReminderService {
             }
         }
         return created;
+    }
+
+    /**
+     * 考研日历节点提醒：把扫描委托给日历模块，避免在 ReminderService 里再复制一套节点查询。
+     *
+     * <p>幂等键由日历模块生成（用户 + 节点日期 + 提前天数），重复调用不会多出通知。</p>
+     */
+    public int executeCalendarNodeReminders() {
+        return calendarReminderService.execute();
     }
 
     private String taskDedupKey(String type, TaskReminderSource source) {

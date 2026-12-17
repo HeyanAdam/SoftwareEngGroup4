@@ -48,7 +48,7 @@ public record TodayOverviewVO(
     public record UserBrief(Long userId, String nickname, TargetSchool targetSchool) {
     }
 
-    /** 目标院校；{@code schoolMajorId} 等丁的院校表（V32）合并后回填，现阶段为 null。 */
+    /** 目标院校；{@code schoolMajorId} 由院校表（V32）按院校 + 专业名称解析，查不到时为 null。 */
     public record TargetSchool(
             Long schoolMajorId,
             String schoolName,

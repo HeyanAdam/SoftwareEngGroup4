@@ -1,6 +1,6 @@
 package com.group4.kaoyan.modules.today.service;
 
-import com.group4.kaoyan.modules.today.dto.PageResult;
+import com.group4.kaoyan.common.web.PageResult;
 import com.group4.kaoyan.modules.today.dto.WeakKnowledgePointVO;
 import com.group4.kaoyan.modules.today.entity.KnowledgeStateRow;
 import com.group4.kaoyan.modules.today.mapper.KnowledgeStateQueryMapper;
