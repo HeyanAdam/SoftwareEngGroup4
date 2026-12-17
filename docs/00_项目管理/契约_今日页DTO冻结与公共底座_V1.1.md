@@ -3,14 +3,14 @@
 > 维护人：组长
 > 生效时间：D1（2026-12-15）
 > 上游文档：《契约_今日页与三条业务线_V1.0》《团队执行契约》《组长_执行操作手册》
-> 本文档只做三件事：**冻结 DTO**、**裁定文档之间打架的地方**、**记录 D1 公共底座交付了什么**。
+> 本文档做四件事：**冻结 DTO**、**裁定文档之间打架的地方**、**记录 D1 公共底座交付了什么**、**保证同一口径同步回 V1.0 与六人手册**。
 > 冻结之后：新增字段可以（必须登记在本文件第 3 节），改字段名/类型/删除字段必须走《团队执行契约》第 10 节契约变更流程。
 
 ---
 
 ## 1. 这次裁定的四个冲突
 
-D1 对文档时发现四处互相矛盾，按《团队执行契约》第 2 节优先级 + 组长当天裁定权处理，结论如下。**四件事都以本文档为准**，原文档不改口径、只加变更记录指向这里。
+D1 对文档时发现四处互相矛盾，按《团队执行契约》第 2 节优先级 + 组长当天裁定权处理，结论如下。**四件事都以本文档为准，并已同步到 V1.0 和六人执行手册**；本表保留为裁定记录。
 
 | # | 冲突 | 裁定 | 理由 |
 |---|---|---|---|
@@ -73,7 +73,7 @@ todayPlan:  planId:number, planDate:"yyyy-MM-dd", title:string,
             summary: { completedTasks:number, totalTasks:number, studyMinutes:number, streakDays:number },
             tasks: Task[]
 Task:       id:number, title:string, subject:string, estimatedMinutes:number,
-            status:"TODO"|"DOING"|"DONE"|"SKIPPED", overdue:boolean, priority:number, version:number,
+            status:"TODO"|"IN_PROGRESS"|"COMPLETED"|"CANCELLED", overdue:boolean, priority:number, version:number,
             knowledgePointId:number|null, questionId:number|null, sourceType:string|null,
             deepLink: DeepLink|null
 
@@ -197,15 +197,15 @@ public interface TodayNoticeSource {
 
 | 手册 4.8 要求 | V36 现状 | 数据 |
 |---|---|---|
-| 一名有完整权限的学生 | ✅ | `student_demo` + STUDENT 角色 + V35 的 8 条学生权限 |
+| 一名有完整权限的学生 | ✅ | `student_demo` + STUDENT 角色，共 21 条学生权限（含 V35 新增的 8 条） |
 | 目标院校与考试日期 | ✅（文字字段） | 电子科技大学 / 计算机科学与技术 / `2027-12-25`（倒计时 375 天，正好对上契约示例） |
-| 今日至少 4 个任务 | ✅ | 4 条，1 DONE + 3 TODO，其中 2 条带 `question_id` |
+| 今日至少 4 个任务 | ✅ | 4 条，1 COMPLETED + 3 TODO，其中 2 条带 `question_id` |
 | 3 个薄弱知识点 | ✅ | 级数的敛散性 0.32 / 数据结构基础 0.45 / 栈与队列 0.28 |
 | 2 道未掌握错题 | ✅ | `Q_DS_STACKQUEUE_001/002`，`correct=0`、`mastered=0`、带 `last_wrong_at` |
 | 1 条 ACTIVE 推荐 | ✅ | 「同类题强化：栈和队列」，`score=0.86`，指向 `Q_DS_STACKQUEUE_003` |
 | 1 条未读通知 | ✅ | 「预报名开始」，`is_read=0` |
 | 1 条最近答疑 | ✅ | 会话「级数为什么是条件收敛」+ 1 条 user 消息 |
-| 至少一场模考数据 | ⏳ 依赖 V31 | 丙在 `V31__mock_exam.sql` 里补（`mock_paper` 一条 SUBMITTED + 5 题） |
+| 至少一场模考数据 | ⏳ 依赖 V31 | 丙在 `V31__mock_exam.sql` 里补（`mock_paper` 一条 SCORED + 5 题） |
 | 一题院校对比所需数据 | ⏳ 依赖 V32 | 丁补 2 所院校 + 3 年 `school_admission_stat` |
 | 一条复试分析报告 | ⏳ 依赖 V34 | 戊补一条 FINISHED 会话 + `interview_report` |
 
@@ -223,7 +223,7 @@ public interface TodayNoticeSource {
 迁移总数=32  失败=0
 建表数=40
 sys_permission=33  sys_role_permission=46  knowledge_point=3  question=5
-student_demo: 今日任务=4(1 DONE)  知识点状态=3  错题(去重)=2  ACTIVE 推荐=1  未读通知=1
+student_demo: 今日任务=4(1 COMPLETED)  知识点状态=3  错题(去重)=2  ACTIVE 推荐=1  未读通知=1
 ```
 
 V30 专项（先插旧数据再迁移）：
@@ -250,7 +250,7 @@ V36 幂等：连续执行 2 次，任务仍 4 条、状态 3 条、错题 2 条�
 公共扩展：question_attempt 已加 source/source_ref_id/mastered/last_wrong_at（V30），乙丙可以直接用。
 
 路由、MainLayout、access 只由甲修改；/today 是默认落地页。
-乙定义 /today/overview；丁实现 TodayNoticeSource（接口已在 modules/today/port）。
+乙实现 /today/overview 聚合；丁实现 TodayNoticeSource（接口已在 modules/today/port）。
 deepLink 唯一出口：frontend/src/shared/deeplink.ts，禁止在页面拼路径。
 新接口：时间带 +08:00，日期 yyyy-MM-dd，分页 items+total、page 从 1，空列表 []。
 
