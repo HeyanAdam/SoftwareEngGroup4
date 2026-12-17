@@ -8,6 +8,7 @@ import com.group4.kaoyan.modules.user.entity.UserProfile;
 import com.group4.kaoyan.modules.user.entity.UserStudyGoal;
 import com.group4.kaoyan.modules.user.mapper.UserProfileMapper;
 import com.group4.kaoyan.modules.user.mapper.UserStudyGoalMapper;
+import com.group4.kaoyan.modules.today.service.TodayCacheEvictor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -32,6 +33,7 @@ public class UserProfileService {
 
     private final UserProfileMapper profileMapper;
     private final UserStudyGoalMapper goalMapper;
+    private final TodayCacheEvictor todayCacheEvictor;
 
     // ============ 画像 ============
 
@@ -118,6 +120,8 @@ public class UserProfileService {
         } catch (DuplicateKeyException e) {
             throw new BizException(409, "该年度目标已存在");
         }
+        // 目标院校 / 考试日期变化 → 今日页 user 与 countdown 需要重算
+        todayCacheEvictor.evictAfterCommit(userId);
         return goal;
     }
 
@@ -145,6 +149,7 @@ public class UserProfileService {
         } catch (DuplicateKeyException e) {
             throw new BizException(409, "该年度目标已存在");
         }
+        todayCacheEvictor.evictAfterCommit(userId);
         return goalMapper.selectById(id);
     }
 
@@ -153,6 +158,7 @@ public class UserProfileService {
         if (goalMapper.logicDelete(id, userId) == 0) {
             throw new BizException(404, "备考目标不存在");
         }
+        todayCacheEvictor.evictAfterCommit(userId);
     }
 
     // ============ 内部 ============
