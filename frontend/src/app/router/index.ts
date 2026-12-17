@@ -268,32 +268,11 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '报告' },
       },
       {
-        // 择校列表（成员丁）：筛选 + 多校对比
-        path: 'report/schools',
-        name: 'ReportSchools',
-        component: () => import('../../features/school/SchoolListPage.vue'),
-        meta: { title: '择校', permission: SCHOOL_PERMISSION },
-      },
-      {
-        // 院校维度详情（列表点进来）：school.id
-        path: 'report/schools/school/:schoolId',
-        name: 'ReportSchool',
-        component: () => import('../../features/school/SchoolDetailPage.vue'),
-        meta: { title: '院校详情', permission: SCHOOL_PERMISSION },
-      },
-      {
-        // deepLink SCHOOL 落点（V1.1 §4）：school_major.id
+        // deepLink SCHOOL 落点（V1.1 §4）：等甲按手册模板统一挂载
         path: 'report/schools/:schoolMajorId',
         name: 'ReportSchoolDetail',
-        component: () => import('../../features/school/SchoolDetailPage.vue'),
+        component: () => import('../components/RoutePlaceholder.vue'),
         meta: { title: '院校专业详情', permission: SCHOOL_PERMISSION },
-      },
-      {
-        // 资讯与提醒（成员丁）：?tab=calendar 直达日历，?notice=12 直达通知详情
-        path: 'notices',
-        name: 'Notices',
-        component: () => import('../../features/noticecalendar/NoticePage.vue'),
-        meta: { title: '资讯', permission: PERMISSIONS.NOTICE_VIEW },
       },
       {
         path: 'me',
