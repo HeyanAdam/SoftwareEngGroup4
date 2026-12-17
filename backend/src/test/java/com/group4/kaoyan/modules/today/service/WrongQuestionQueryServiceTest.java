@@ -3,7 +3,7 @@ package com.group4.kaoyan.modules.today.service;
 import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.common.ErrorCode;
 import com.group4.kaoyan.modules.today.dto.MarkMasteredResult;
-import com.group4.kaoyan.modules.today.dto.PageResult;
+import com.group4.kaoyan.common.web.PageResult;
 import com.group4.kaoyan.modules.today.dto.WrongQuestionVO;
 import com.group4.kaoyan.modules.today.entity.WrongQuestionRow;
 import com.group4.kaoyan.modules.today.mapper.WrongQuestionQueryMapper;

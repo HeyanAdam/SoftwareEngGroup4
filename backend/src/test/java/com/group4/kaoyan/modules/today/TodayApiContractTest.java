@@ -10,7 +10,7 @@ import com.group4.kaoyan.modules.today.controller.KnowledgeStateController;
 import com.group4.kaoyan.modules.today.controller.TodayController;
 import com.group4.kaoyan.modules.today.controller.WrongQuestionController;
 import com.group4.kaoyan.modules.today.dto.DeepLinkVO;
-import com.group4.kaoyan.modules.today.dto.PageResult;
+import com.group4.kaoyan.common.web.PageResult;
 import com.group4.kaoyan.modules.today.dto.TodayOverviewVO;
 import com.group4.kaoyan.modules.today.dto.WeakKnowledgePointVO;
 import com.group4.kaoyan.modules.today.port.TodayNoticeItem;

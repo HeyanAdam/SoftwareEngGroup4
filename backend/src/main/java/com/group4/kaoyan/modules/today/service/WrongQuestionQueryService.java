@@ -6,7 +6,7 @@ import com.group4.kaoyan.common.StudyTimeUtils;
 import com.group4.kaoyan.common.mybatis.PageQuery;
 import com.group4.kaoyan.modules.today.dto.DeepLinkVO;
 import com.group4.kaoyan.modules.today.dto.MarkMasteredResult;
-import com.group4.kaoyan.modules.today.dto.PageResult;
+import com.group4.kaoyan.common.web.PageResult;
 import com.group4.kaoyan.modules.today.dto.WrongQuestionVO;
 import com.group4.kaoyan.modules.today.entity.WrongQuestionRow;
 import com.group4.kaoyan.modules.today.mapper.WrongQuestionQueryMapper;

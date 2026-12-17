@@ -5,7 +5,7 @@ import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.common.security.PermissionConstants;
 import com.group4.kaoyan.common.security.SecurityUtils;
 import com.group4.kaoyan.modules.today.dto.MarkMasteredResult;
-import com.group4.kaoyan.modules.today.dto.PageResult;
+import com.group4.kaoyan.common.web.PageResult;
 import com.group4.kaoyan.modules.today.dto.WrongQuestionVO;
 import com.group4.kaoyan.modules.today.service.WrongQuestionQueryService;
 import lombok.RequiredArgsConstructor;

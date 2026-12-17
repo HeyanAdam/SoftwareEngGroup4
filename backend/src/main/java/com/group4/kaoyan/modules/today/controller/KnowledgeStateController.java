@@ -4,7 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.common.security.PermissionConstants;
 import com.group4.kaoyan.common.security.SecurityUtils;
-import com.group4.kaoyan.modules.today.dto.PageResult;
+import com.group4.kaoyan.common.web.PageResult;
 import com.group4.kaoyan.modules.today.dto.WeakKnowledgePointVO;
 import com.group4.kaoyan.modules.today.service.KnowledgeStateQueryService;
 import lombok.RequiredArgsConstructor;

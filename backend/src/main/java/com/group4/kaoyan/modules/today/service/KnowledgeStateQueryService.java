@@ -4,7 +4,7 @@ import com.group4.kaoyan.common.mybatis.PageQuery;
 import com.group4.kaoyan.common.StudyTimeUtils;
 import com.group4.kaoyan.modules.learning.service.KnowledgeStateService;
 import com.group4.kaoyan.modules.today.dto.DeepLinkVO;
-import com.group4.kaoyan.modules.today.dto.PageResult;
+import com.group4.kaoyan.common.web.PageResult;
 import com.group4.kaoyan.modules.today.dto.WeakKnowledgePointVO;
 import com.group4.kaoyan.modules.today.entity.KnowledgeStateRow;
 import com.group4.kaoyan.modules.today.mapper.KnowledgeStateQueryMapper;

@@ -10,6 +10,11 @@ import java.util.List;
  */
 public record PageResult<T>(List<T> items, long total) {
 
+    /** 统一兜底：items 为 null 时返回空列表，避免前端拿到 null 报错。 */
+    public PageResult {
+        items = items == null ? List.of() : List.copyOf(items);
+    }
+
     public static <T> PageResult<T> of(List<T> items, long total) {
         return new PageResult<>(items, total);
     }
