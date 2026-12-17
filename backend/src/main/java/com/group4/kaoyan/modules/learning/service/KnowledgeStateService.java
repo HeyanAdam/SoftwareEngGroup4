@@ -196,12 +196,19 @@ public class KnowledgeStateService {
     }
 
     private String labelOf(UserKnowledgeState state) {
-        int evidence = nvl(state.getEvidenceCount());
-        // 证据不足时不展示“薄弱”，避免第一次提问就给学生贴标签
-        if (evidence < 2) {
+        return labelOf(nvl(state.getMasteryScore()), nvl(state.getEvidenceCount()));
+    }
+
+    /**
+     * 可复用的薄弱标签口径（报告页、今日页、知识状态列表共用一份阈值）。
+     *
+     * <p>证据不足（{@code < 2}）返回 {@code null}，不在第一次提问就贴“薄弱”标签；
+     * 掌握度 {@code < 0.30} → 继续巩固，{@code 0.30 ~ 0.60} → 针对练习，{@code > 0.60} → 专项突破。</p>
+     */
+    public static String labelOf(BigDecimal mastery, int evidence) {
+        if (evidence < 2 || mastery == null) {
             return null;
         }
-        BigDecimal mastery = nvl(state.getMasteryScore());
         if (mastery.compareTo(new BigDecimal("0.30")) < 0) {
             return "继续巩固";
         }
