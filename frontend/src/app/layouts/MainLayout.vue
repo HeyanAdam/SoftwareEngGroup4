@@ -70,10 +70,20 @@
             </el-menu-item>
           </el-sub-menu>
 
-          <el-menu-item index="/report">
-            <span class="layout__nav-dot" aria-hidden="true"></span>
-            <span>报告</span>
-          </el-menu-item>
+          <!-- 报告：概览 / 择校 / 资讯（择校与资讯收在报告下，不占一级菜单） -->
+          <el-sub-menu index="nav-report">
+            <template #title>
+              <span class="layout__nav-dot" aria-hidden="true"></span>
+              <span>报告</span>
+            </template>
+            <el-menu-item index="/report">报告概览</el-menu-item>
+            <el-menu-item v-if="hasPermission(PERMISSIONS.SCHOOL_VIEW)" index="/report/schools">
+              择校对比
+            </el-menu-item>
+            <el-menu-item v-if="hasPermission(PERMISSIONS.NOTICE_VIEW)" index="/notices">
+              资讯提醒
+            </el-menu-item>
+          </el-sub-menu>
 
           <el-menu-item index="/me">
             <span class="layout__nav-dot" aria-hidden="true"></span>
