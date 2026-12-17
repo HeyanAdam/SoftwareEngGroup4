@@ -41,6 +41,7 @@ class StudyPlanServiceTest {
     private StudyTaskMapper studyTaskMapper;
     private UserStudyGoalMapper userStudyGoalMapper;
     private UserProfileMapper userProfileMapper;
+    private com.group4.kaoyan.modules.today.service.TodayCacheEvictor todayCacheEvictor;
     private Clock clock;
     private StudyPlanService service;
 
@@ -54,10 +55,12 @@ class StudyPlanServiceTest {
         studyTaskMapper = mock(StudyTaskMapper.class);
         userStudyGoalMapper = mock(UserStudyGoalMapper.class);
         userProfileMapper = mock(UserProfileMapper.class);
+        todayCacheEvictor = mock(com.group4.kaoyan.modules.today.service.TodayCacheEvictor.class);
         // 固定 Clock 到 2026-11-26 10:00 +08:00
         clock = Clock.fixed(NOW.toInstant(ZoneOffset.ofHours(8)), ZoneOffset.ofHours(8));
         service = new StudyPlanService(
-                studyPlanMapper, studyTaskMapper, userStudyGoalMapper, userProfileMapper, clock);
+                studyPlanMapper, studyTaskMapper, userStudyGoalMapper, userProfileMapper,
+                todayCacheEvictor, clock);
     }
 
     @Test
@@ -213,6 +216,8 @@ class StudyPlanServiceTest {
         verify(studyPlanMapper, times(1)).insert(any(StudyPlan.class));
         // 应该插入了至少 1 个任务(从 english/math 识别出 2 科)
         verify(studyTaskMapper, atLeast(1)).insert(any(StudyTask.class));
+        // 计划生成后要失效今日页缓存
+        verify(todayCacheEvictor).evictAfterCommit(USER_ID);
     }
 
     @Test

@@ -101,7 +101,9 @@ class RecommendationServiceTest {
         service = new RecommendationService(
                 recommendationMapper, recommendationEngine, serviceTaskMapper,
                 studyPlanService, chatService, knowledgePointMapper, questionMapper,
-                learningEventService, knowledgeStateService, delivery, new ObjectMapper(), clock);
+                learningEventService, knowledgeStateService, delivery,
+                mock(com.group4.kaoyan.modules.today.service.TodayCacheEvictor.class),
+                new ObjectMapper(), clock);
 
         // engine 默认查询空
         when(engineTaskMapper.selectById(anyLong())).thenReturn(null);
@@ -514,7 +516,9 @@ class RecommendationServiceTest {
         RecommendationService lateService = new RecommendationService(
                 recommendationMapper, recommendationEngine, serviceTaskMapper, studyPlanService,
                 chatService, knowledgePointMapper, questionMapper, learningEventService,
-                knowledgeStateService, delivery, new ObjectMapper(), lateClock);
+                knowledgeStateService, delivery,
+                mock(com.group4.kaoyan.modules.today.service.TodayCacheEvictor.class),
+                new ObjectMapper(), lateClock);
         UserRecommendation rec = rec(1L, "ACTIVE", new BigDecimal("0.9"));
         when(recommendationMapper.selectByIdForUpdate(1L)).thenReturn(rec);
 
