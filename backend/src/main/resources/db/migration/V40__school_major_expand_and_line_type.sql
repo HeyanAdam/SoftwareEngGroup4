@@ -336,3 +336,20 @@ UPDATE `school_major` SET `major_name`='计算机技术' WHERE `major_code`='085
 UPDATE `school_major` SET `major_name`='人工智能' WHERE `major_code`='085410' AND (`major_name` IS NULL OR `major_name`='');
 UPDATE `school_major` SET `major_name`='网络与信息安全' WHERE `major_code`='085412' AND (`major_name` IS NULL OR `major_name`='');
 UPDATE `school_major` SET `major_name`='网络空间安全' WHERE `major_code`='083900' AND (`major_name` IS NULL OR `major_name`='');
+
+-- ============================================================
+-- 六、985 自划线院校「未收录院线」不标国家线（原 V42 并入，2026-12-17）
+--     上面第 14 行的兜底把 retest_line 为空的记录统一标成 NATIONAL，
+--     但 985 自划线院校「没有收录院线」不等于「执行国家线」。
+--     此处把这些记录改回 NULL，前端显示「待核实」，避免出现
+--     「四川大学 计算机技术 264 分」这类明显错误的展示。
+--     必须放在本文件所有 insert/update 之后执行，才是最终状态。
+-- ============================================================
+
+UPDATE `school_admission_stat` st
+JOIN `school_major` m ON st.`school_major_id`=m.`id`
+JOIN `school` s ON m.`school_id`=s.`id`
+SET st.`line_type` = NULL
+WHERE st.`year` = 2026
+  AND st.`retest_line` IS NULL
+  AND s.`level` = '985';
