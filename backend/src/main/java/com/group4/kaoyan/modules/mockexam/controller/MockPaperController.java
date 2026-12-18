@@ -4,12 +4,15 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.common.security.PermissionConstants;
 import com.group4.kaoyan.common.security.SecurityUtils;
-import com.group4.kaoyan.modules.mockexam.dto.CreateMockPaperRequest;
-import com.group4.kaoyan.modules.mockexam.dto.MockPaperDetail;
-import com.group4.kaoyan.modules.mockexam.dto.MockPaperPage;
-import com.group4.kaoyan.modules.mockexam.dto.MockPaperReport;
-import com.group4.kaoyan.modules.mockexam.dto.SubmitMockPaperRequest;
-import com.group4.kaoyan.modules.mockexam.service.MockExamService;
+import com.group4.kaoyan.common.web.PageResult;
+import com.group4.kaoyan.modules.mockexam.dto.CreatePaperRequest;
+import com.group4.kaoyan.modules.mockexam.dto.PaperDetailVO;
+import com.group4.kaoyan.modules.mockexam.dto.PaperListItemVO;
+import com.group4.kaoyan.modules.mockexam.dto.SubmitPaperRequest;
+import com.group4.kaoyan.modules.mockexam.dto.SubmitPaperResult;
+import com.group4.kaoyan.modules.mockexam.service.MockPaperAssembleService;
+import com.group4.kaoyan.modules.mockexam.service.MockPaperQueryService;
+import com.group4.kaoyan.modules.mockexam.service.MockPaperSubmitService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,44 +22,49 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 学生模考：组卷、答题、同步交卷和成绩查询。所有数据按当前登录用户隔离。 */
+/**
+ * 模考 Controller（手册 §6.1、§7.1、§8）。
+ *
+ * <p>权限码：{@code mock:view}（列表、详情、报告）、{@code mock:create}（生成、交卷），
+ * V35 已给 STUDENT 落库。资源归属由 Service 按登录态过滤。</p>
+ */
 @RestController
-@RequestMapping("/api/v1/mock-papers")
+@RequestMapping("/api/v1")
 @RequiredArgsConstructor
 public class MockPaperController {
 
-    private final MockExamService mockExamService;
+    private final MockPaperAssembleService assembleService;
+    private final MockPaperQueryService queryService;
+    private final MockPaperSubmitService submitService;
 
-    @SaCheckPermission(PermissionConstants.MOCK_VIEW)
-    @GetMapping
-    public R<MockPaperPage> list(
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return R.ok(mockExamService.list(SecurityUtils.currentUserId(), page, size));
-    }
-
+    /** 生成模拟卷，返回不含答案与解析的试卷详情。 */
     @SaCheckPermission(PermissionConstants.MOCK_CREATE)
-    @PostMapping
-    public R<MockPaperDetail> create(@RequestBody CreateMockPaperRequest request) {
-        return R.ok(mockExamService.create(SecurityUtils.currentUserId(), request));
+    @PostMapping("/mock-papers")
+    public R<PaperDetailVO> create(@RequestBody CreatePaperRequest request) {
+        return R.ok(assembleService.assemble(SecurityUtils.currentUserId(), request));
     }
 
-    @SaCheckPermission(PermissionConstants.MOCK_VIEW)
-    @GetMapping("/{paperId}")
-    public R<MockPaperDetail> detail(@PathVariable Long paperId) {
-        return R.ok(mockExamService.detail(SecurityUtils.currentUserId(), paperId));
-    }
-
-    @SaCheckPermission(PermissionConstants.MOCK_VIEW)
-    @GetMapping("/{paperId}/report")
-    public R<MockPaperReport> report(@PathVariable Long paperId) {
-        return R.ok(mockExamService.report(SecurityUtils.currentUserId(), paperId));
-    }
-
+    /** 同步交卷判分，对外状态恒为 SCORED。 */
     @SaCheckPermission(PermissionConstants.MOCK_CREATE)
-    @PostMapping("/{paperId}/submit")
-    public R<MockPaperReport> submit(@PathVariable Long paperId,
-                                     @RequestBody SubmitMockPaperRequest request) {
-        return R.ok(mockExamService.submit(SecurityUtils.currentUserId(), paperId, request));
+    @PostMapping("/mock-papers/{paperId}/submit")
+    public R<SubmitPaperResult> submit(@PathVariable Long paperId,
+                                       @RequestBody SubmitPaperRequest request) {
+        return R.ok(submitService.submit(SecurityUtils.currentUserId(), paperId, request));
+    }
+
+    /** 试卷详情；已交卷时同时返回报告。 */
+    @SaCheckPermission(PermissionConstants.MOCK_VIEW)
+    @GetMapping("/mock-papers/{paperId}")
+    public R<PaperDetailVO> detail(@PathVariable Long paperId) {
+        return R.ok(queryService.detail(SecurityUtils.currentUserId(), paperId));
+    }
+
+    /** 我的模拟卷列表，page 从 1 开始，响应 {items, total}。 */
+    @SaCheckPermission(PermissionConstants.MOCK_VIEW)
+    @GetMapping("/mock-papers")
+    public R<PageResult<PaperListItemVO>> list(
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer size) {
+        return R.ok(queryService.page(SecurityUtils.currentUserId(), page, size));
     }
 }

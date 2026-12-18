@@ -1,220 +1,222 @@
 <template>
   <div class="mock-home" data-persona-avoid>
-    <AppPageHeader title="模拟考试" description="按科目生成一套模拟卷，交卷后立即判分并回流错题" />
-
-    <AppSectionCard title="生成一套模拟卷">
-      <div class="mock-home__create">
-        <el-select v-model="subject" placeholder="选择科目" class="mock-home__field">
-          <el-option v-for="item in subjects" :key="item" :label="item" :value="item" />
-        </el-select>
-        <el-select v-model="questionCount" class="mock-home__count">
-          <el-option v-for="count in countOptions" :key="count" :label="`${count} 题`" :value="count" />
-        </el-select>
-        <el-button
-          type="primary"
-          :loading="creating"
-          :disabled="!subject || !hasPermission(PERMISSIONS.MOCK_CREATE)"
-          @click="createPaper"
-        >
-          生成并开始考试
-        </el-button>
-      </div>
-      <p class="mock-home__hint">
-        每套试卷满分 100 分。组卷优先匹配薄弱点，并降低最近 7 天做过的题的抽取权重。
-      </p>
-    </AppSectionCard>
-
-    <AppSectionCard title="我的模拟卷">
+    <AppPageHeader title="模考训练" :description="`共 ${total} 场模考`">
       <template #actions>
-        <el-button size="small" :loading="loading" @click="loadHistory">刷新</el-button>
+        <el-button size="small" :loading="loading" @click="reload">刷新</el-button>
       </template>
-      <AppAsyncState
-        :loading="loading && !papers.length"
-        :error="historyError"
-        :empty="!loading && !papers.length"
-        empty-title="还没有模拟卷"
-        empty-description="选择科目和题量，生成第一套模拟卷。"
-        @retry="loadHistory"
-      >
-        <div class="mock-home__list">
-          <article v-for="paper in papers" :key="paper.paperId" class="mock-home__paper">
-            <div class="mock-home__paper-main">
-              <div class="mock-home__paper-title">
-                <h3>{{ paper.title }}</h3>
-                <el-tag size="small" :type="paper.status === 'SCORED' ? 'success' : 'warning'" effect="plain">
-                  {{ paper.status === 'SCORED' ? '已判分' : '待作答' }}
-                </el-tag>
-              </div>
-              <p>
-                {{ paper.subject }} · {{ paper.questionCount }} 题
-                <template v-if="paper.status === 'SCORED'">
-                  · {{ formatScore(paper.score) }} / {{ formatScore(paper.totalScore) }} 分
-                </template>
-              </p>
-            </div>
-            <el-button type="primary" plain @click="openPaper(paper)">
-              {{ paper.status === 'SCORED' ? '查看报告' : '继续作答' }}
+    </AppPageHeader>
+
+    <section class="mock-home__create">
+      <span class="mock-home__create-title">生成新试卷</span>
+      <el-select v-model="form.subject" size="small" style="width: 160px">
+        <el-option v-for="item in MOCK_SUBJECTS" :key="item" :label="item" :value="item" />
+      </el-select>
+      <el-select v-model="form.questionCount" size="small" style="width: 120px">
+        <el-option
+          v-for="item in QUESTION_COUNT_OPTIONS"
+          :key="item"
+          :label="`${item} 道题`"
+          :value="item"
+        />
+      </el-select>
+      <el-input
+        v-model="knowledgePointInput"
+        size="small"
+        placeholder="优先知识点 ID（可选）"
+        clearable
+        style="width: 200px"
+      />
+      <el-button type="primary" size="small" :loading="creating" @click="handleCreate">
+        生成并开始
+      </el-button>
+    </section>
+
+    <AppAsyncState
+      :loading="loading && !loaded"
+      :error="errorMessage"
+      :empty="loaded && rows.length === 0"
+      empty-title="还没有模考记录"
+      empty-description="选择学科和题量生成第一套模拟卷"
+      @retry="reload"
+    >
+      <ul class="mock-home__list">
+        <li v-for="item in rows" :key="item.paperId" class="mock-home__row">
+          <div class="mock-home__row-main">
+            <span class="mock-home__title">{{ item.title }}</span>
+            <span class="mock-home__muted">
+              {{ item.subject }} · {{ item.questionCount }} 题 · {{ statusLabel(item.status) }}
+              <template v-if="item.score != null">
+                · {{ item.score }} / {{ item.totalScore }} 分
+              </template>
+              <template v-if="item.submittedAt"> · {{ item.submittedAt }}</template>
+            </span>
+          </div>
+          <div class="mock-home__actions">
+            <el-button size="small" @click="open(item)">
+              {{ item.status === 'SCORED' ? '查看报告' : '继续作答' }}
             </el-button>
-          </article>
-        </div>
-      </AppAsyncState>
-    </AppSectionCard>
+          </div>
+        </li>
+      </ul>
+
+      <el-pagination
+        v-if="total > size"
+        class="mock-home__pager"
+        layout="prev, pager, next"
+        :current-page="page"
+        :page-size="size"
+        :total="total"
+        @current-change="handlePageChange"
+      />
+    </AppAsyncState>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import AppAsyncState from '../../shared/components/AppAsyncState.vue'
 import AppPageHeader from '../../shared/components/AppPageHeader.vue'
-import AppSectionCard from '../../shared/components/AppSectionCard.vue'
-import { PERMISSIONS } from '../../shared/constants/permissions'
-import { usePermission } from '../../shared/utils/permission'
-import { fetchPracticeCatalog } from '../practice/api/practice.api'
-import { createMockPaper, fetchMockPapers } from './api/mockExam.api'
-import type { MockPaperSummary } from './types'
+import { createMockPaper, listMockPapers } from './api/mockExam.api'
+import { MOCK_SUBJECTS, QUESTION_COUNT_OPTIONS } from './types'
+import type { PaperListItem, PaperStatus } from './types'
 
 const router = useRouter()
-const { hasPermission } = usePermission()
-const subjects = ref<string[]>([])
-const subject = ref('')
-const questionCount = ref(5)
-const countOptions = [5, 6, 7, 8, 9, 10]
-const papers = ref<MockPaperSummary[]>([])
+
+const rows = ref<PaperListItem[]>([])
+const total = ref(0)
+const page = ref(1)
+const size = 20
 const loading = ref(false)
+const loaded = ref(false)
 const creating = ref(false)
-const historyError = ref('')
+const errorMessage = ref('')
+const knowledgePointInput = ref('')
 
-function formatScore(value: number | null): string {
-  return value == null ? '—' : Number(value).toFixed(0)
+const form = reactive<{ subject: string; questionCount: number }>({
+  subject: MOCK_SUBJECTS[0],
+  questionCount: 5,
+})
+
+const STATUS_LABELS: Record<PaperStatus, string> = {
+  CREATED: '待开始',
+  ANSWERING: '答题中',
+  SUBMITTED: '已提交',
+  SCORED: '已判分',
 }
 
-async function loadSubjects(): Promise<void> {
-  try {
-    const catalog = await fetchPracticeCatalog('', 1, 50)
-    subjects.value = catalog.subjects ?? []
-    if (!subject.value && subjects.value.length) subject.value = subjects.value[0]
-  } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : '科目加载失败')
-  }
+function statusLabel(status: PaperStatus): string {
+  return STATUS_LABELS[status] ?? status
 }
 
-async function loadHistory(): Promise<void> {
+async function load(): Promise<void> {
   loading.value = true
-  historyError.value = ''
+  errorMessage.value = ''
   try {
-    papers.value = (await fetchMockPapers()).items ?? []
-  } catch (error) {
-    historyError.value = error instanceof Error ? error.message : '模拟卷加载失败'
-    papers.value = []
+    const res = await listMockPapers(page.value, size)
+    rows.value = res.items
+    total.value = res.total
+    loaded.value = true
+  } catch (err) {
+    errorMessage.value = err instanceof Error ? err.message : '模考列表加载失败'
+    rows.value = []
+    loaded.value = true
   } finally {
     loading.value = false
   }
 }
 
-async function createPaper(): Promise<void> {
-  if (!subject.value || creating.value) return
+function reload(): void {
+  page.value = 1
+  void load()
+}
+
+function handlePageChange(next: number): void {
+  page.value = next
+  void load()
+}
+
+/** 生成成功直接进答题页；后端校验失败（题量越界、题库不足）按可读错误提示 */
+async function handleCreate(): Promise<void> {
+  if (creating.value) return
+  const kpText = knowledgePointInput.value.trim()
+  const knowledgePointId = kpText === '' ? undefined : Number(kpText)
+  if (knowledgePointId !== undefined && (!Number.isInteger(knowledgePointId) || knowledgePointId <= 0)) {
+    ElMessage.warning('优先知识点 ID 必须是正整数')
+    return
+  }
   creating.value = true
   try {
     const paper = await createMockPaper({
-      subject: subject.value,
-      questionCount: questionCount.value,
+      subject: form.subject,
+      questionCount: form.questionCount,
+      ...(knowledgePointId !== undefined ? { knowledgePointId } : {}),
     })
+    ElMessage.success('试卷已生成')
     await router.push(`/practice/mock/${paper.paperId}`)
-  } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : '组卷失败')
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : '生成失败，请稍后重试')
   } finally {
     creating.value = false
   }
 }
 
-function openPaper(paper: MockPaperSummary): void {
-  const suffix = paper.status === 'SCORED' ? '/report' : ''
-  void router.push(`/practice/mock/${paper.paperId}${suffix}`)
+function open(item: PaperListItem): void {
+  const target =
+    item.status === 'SCORED'
+      ? `/practice/mock/${item.paperId}/report`
+      : `/practice/mock/${item.paperId}`
+  void router.push(target)
 }
 
-onMounted(() => {
-  void loadSubjects()
-  void loadHistory()
-})
+onMounted(load)
 </script>
 
 <style scoped>
-.mock-home {
-  display: flex;
-  flex-direction: column;
-  gap: var(--app-space-4);
-}
-
 .mock-home__create {
   display: flex;
   align-items: center;
-  gap: 10px;
   flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: var(--app-space-4);
 }
-
-.mock-home__field {
-  width: min(260px, 100%);
+.mock-home__create-title {
+  font-weight: 600;
 }
-
-.mock-home__count {
-  width: 110px;
-}
-
-.mock-home__hint {
-  margin: 12px 0 0;
-  color: var(--app-color-text-muted);
-  font-size: 12px;
-  line-height: 1.65;
-}
-
 .mock-home__list {
-  display: flex;
-  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-
-.mock-home__paper {
+.mock-home__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 14px 0;
+  gap: 12px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--app-color-border);
 }
-
-.mock-home__paper-title {
+.mock-home__row-main {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
 }
-
-.mock-home__paper h3 {
-  margin: 0;
-  font-size: 15px;
+.mock-home__title {
+  font-weight: 600;
 }
-
-.mock-home__paper p {
-  margin: 6px 0 0;
+.mock-home__muted {
   color: var(--app-color-text-muted);
   font-size: 12px;
 }
-
-@media (max-width: 600px) {
-  .mock-home__create {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .mock-home__field,
-  .mock-home__count {
-    width: 100%;
-  }
-
-  .mock-home__paper {
-    align-items: stretch;
-    flex-direction: column;
-  }
+.mock-home__actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.mock-home__pager {
+  margin-top: var(--app-space-4);
+  justify-content: flex-end;
 }
 </style>

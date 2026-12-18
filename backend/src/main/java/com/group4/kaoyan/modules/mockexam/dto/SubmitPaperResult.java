@@ -1,15 +1,13 @@
 package com.group4.kaoyan.modules.mockexam.dto;
 
 import java.math.BigDecimal;
-import java.time.OffsetDateTime;
 
-public record MockPaperSummary(
+/** 交卷结果，status 对外恒为 SCORED。 */
+public record SubmitPaperResult(
         Long paperId,
-        String title,
-        String subject,
         String status,
-        int questionCount,
         BigDecimal score,
         BigDecimal totalScore,
-        OffsetDateTime submittedAt) {
+        Integer correctCount,
+        Integer questionCount) {
 }
