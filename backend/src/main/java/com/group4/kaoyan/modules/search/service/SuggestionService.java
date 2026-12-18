@@ -5,24 +5,20 @@ import com.group4.kaoyan.modules.search.SearchConstants;
 import com.group4.kaoyan.modules.search.SearchProperties;
 import com.group4.kaoyan.modules.search.client.ElasticsearchSearchClient;
 import com.group4.kaoyan.modules.search.dto.SuggestionResponse;
-import com.group4.kaoyan.modules.search.entity.SearchHistory;
-import com.group4.kaoyan.modules.search.mapper.SearchHistoryMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * 搜索联想采用搜索框建议列表：先返回与输入有字面前缀关系的内容建议并高亮输入部分，
- * 再把受控词表纠错结果作为普通建议追加（不额外显示“纠错”标签或改动说明）。
- * 内容类联想（知识点、资料标题）走 Elasticsearch completion suggester，
- * 行为类联想（最近搜索、热门搜索）与兜底拼写纠正保持原有实现。
+ * 搜索框联想只返回与当前输入有关的已发布内容（知识点、资料标题）及受控词表纠错。
+ * 最近搜索与热门搜索在搜索首页单独展示，不再混入内容联想，避免“二重”下面出现
+ * 与输入无字面关系的历史词“中值”。
  *
  * <p>completion 字段在索引期写入 {@code input / weight / contexts}：
  * 知识点权重 100、资料标题 60，ES 按权重与前缀匹配度排序；定位信息靠返回文本与
@@ -38,7 +34,6 @@ public class SuggestionService {
     private static final List<String> SUBJECT_CODES =
             List.of(SearchConstants.SUBJECT_MATH1, SearchConstants.SUBJECT_CS408);
 
-    private final SearchHistoryMapper searchHistoryMapper;
     private final ElasticsearchSearchClient client;
     private final SearchService searchService;
     private final SearchCorrectionService correctionService;
@@ -49,45 +44,32 @@ public class SuggestionService {
         if (keyword.length() > 100) {
             keyword = keyword.substring(0, 100);
         }
+        if (keyword.isBlank()) {
+            return new SuggestionResponse(List.of());
+        }
         int limit = Math.max(1, properties.getMaxSuggestions());
         Map<String, SuggestionResponse.SuggestionItem> deduped = new LinkedHashMap<>();
         List<SuggestionResponse.SuggestionItem> ordered = new ArrayList<>();
 
-        String correction = keyword.isBlank() ? null
-                : correctionService.correct(keyword, normalizedSubject(subjectCode));
+        String correction = correctionService.correct(keyword, normalizedSubject(subjectCode));
 
-        // 1. 最近搜索（用户行为数据，留在 MySQL，量级只有几条）
-        for (SearchHistory history : searchHistoryMapper.selectRecent(userId, keyword, limit)) {
-            add(ordered, deduped, item(SearchConstants.KIND_RECENT_SEARCH,
-                    history.getKeyword(), keyword, null, null, subjectCode));
-        }
-
-        // 2. 知识点 / 资料标题：ES completion suggester
-        if (!keyword.isBlank()) {
-            for (SuggestionResponse.SuggestionItem suggestion : esSuggestions(keyword, subjectCode, limit)) {
-                if (suggestion.text().equals(keyword) || suggestion.text().equals(correction)) {
-                    // 与用户输入一模一样（索引里就是把错字写进去了）或与纠正词重复的条目没有价值
-                    continue;
-                }
-                add(ordered, deduped, suggestion);
+        // 1. 知识点 / 资料标题：ES completion suggester
+        for (SuggestionResponse.SuggestionItem suggestion : esSuggestions(keyword, subjectCode, limit)) {
+            if (suggestion.text().equals(keyword) || suggestion.text().equals(correction)) {
+                // 与用户输入一模一样或与纠正词重复的条目没有价值
+                continue;
             }
+            add(ordered, deduped, suggestion);
         }
 
-        // 3. 纠错词作为普通联想项追加；只有它确实包含用户输入时才由 emphasize 标红。
+        // 2. 纠错词作为普通联想项追加；只有它确实包含用户输入时才由 emphasize 标红。
         if (correction != null) {
             add(ordered, deduped, item(SearchConstants.KIND_CORRECTION,
                     correction, keyword, null, null, subjectCode));
         }
 
-        // 4. 热门搜索
-        LocalDateTime since = LocalDateTime.now().minusDays(Math.max(1, properties.getHotSearchDays()));
-        for (SearchHistory history : searchHistoryMapper.selectHot(since, subjectCode, limit)) {
-            add(ordered, deduped, item(SearchConstants.KIND_HOT_SEARCH,
-                    history.getKeyword(), keyword, null, null, subjectCode));
-        }
-
-        // 5. 兜底拼写纠正：词表纠错没命中、前面也没有联想时才用 ES term suggester
-        if (ordered.isEmpty() && !keyword.isBlank()) {
+        // 3. 兜底拼写纠正：词表纠错没命中、前面也没有联想时才用 ES term suggester
+        if (ordered.isEmpty()) {
             String fallback = searchService.spellSuggestion(keyword, SearchConstants.TYPE_ALL);
             if (fallback != null) {
                 add(ordered, deduped, item(SearchConstants.KIND_CORRECTION,
@@ -100,7 +82,7 @@ public class SuggestionService {
 
     /**
      * 一次 completion 查询同时打资料与题目读别名；索引/别名还没建好或 ES 不可用时，
-     * 联想降级为最近搜索 + 热门搜索，不能因为联想把整个搜索入口打成 503。
+     * 联想降级为空或纠错词，不能因为联想把整个搜索入口打成 503。
      */
     private List<SuggestionResponse.SuggestionItem> esSuggestions(String keyword, String subjectCode,
                                                                   int limit) {
@@ -147,7 +129,7 @@ public class SuggestionService {
             }
             return items;
         } catch (Exception e) {
-            log.warn("ES completion 联想不可用，降级为最近/热门搜索：{}", e.getMessage());
+            log.warn("ES completion 联想不可用，当前不返回内容联想：{}", e.getMessage());
             return List.of();
         }
     }

@@ -65,4 +65,17 @@ public interface DashboardMetricsMapper {
     /** 每日聊天消息数，只返回有数据的日期。 */
     List<DailyCountDTO> dailyChatMessages(@Param("start") LocalDateTime start,
                                           @Param("end") LocalDateTime end);
+
+    /** 已完成判分的刷题/模考提交总数。 */
+    long countPracticeAttempts();
+
+    /** 已完成判分且正确的题数。 */
+    long countCorrectAttempts();
+
+    /** 至少提交过一次答案的学生数。 */
+    long countActivePracticeUsers();
+
+    /** 每日完成作答数。 */
+    List<DailyCountDTO> dailyPracticeAttempts(@Param("start") LocalDateTime start,
+                                               @Param("end") LocalDateTime end);
 }

@@ -50,7 +50,9 @@ const TABS: Array<{ value: KnowledgeTab; label: string }> = [
         </template>
         <template v-else>
           <h3 class="kb-header__name">知识库管理</h3>
-          <p class="kb-header__desc">请选择或新建一个知识库开始管理文档、知识点与题库。</p>
+          <p class="kb-header__desc">
+            题库和知识点是全局内容，可直接管理；上传文档与检索测试需先新建或选择一个知识库。
+          </p>
         </template>
       </div>
 
@@ -75,12 +77,17 @@ const TABS: Array<{ value: KnowledgeTab; label: string }> = [
     </div>
 
     <el-tabs
-      v-if="knowledgeBase"
       :model-value="activeTab"
       class="kb-header__tabs"
       @update:model-value="(value: string | number) => emit('change-tab', value as KnowledgeTab)"
     >
-      <el-tab-pane v-for="tab in TABS" :key="tab.value" :label="tab.label" :name="tab.value" />
+      <el-tab-pane
+        v-for="tab in TABS"
+        :key="tab.value"
+        :label="tab.label"
+        :name="tab.value"
+        :disabled="!knowledgeBase && ['documents', 'tasks', 'retrieval'].includes(tab.value)"
+      />
     </el-tabs>
   </section>
 </template>

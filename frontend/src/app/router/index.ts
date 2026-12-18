@@ -208,14 +208,22 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'learn/bank',
         name: 'LearnBank',
-        component: () => import('../components/RoutePlaceholder.vue'),
-        meta: { title: '题库', permission: PERMISSIONS.QUESTION_VIEW },
+        // 题库是内容池，不是学生功能；旧书签统一回到学生“刷题”入口。
+        redirect: '/practice',
+        meta: { title: '刷题练习' },
       },
       {
         path: 'learn/files',
         name: 'LearnFiles',
-        component: () => import('../../features/file/FilePage.vue'),
-        meta: { title: '文件', permission: PERMISSIONS.FILE_VIEW },
+        // 原始文件管理表只保留给管理后台，学生附件放在答疑会话内。
+        redirect: '/learn/docs',
+        meta: { title: '资料' },
+      },
+      {
+        path: 'practice',
+        name: 'PracticeHome',
+        component: () => import('../../features/practice/PracticeHomePage.vue'),
+        meta: { title: '刷题练习', permission: PERMISSIONS.QUESTION_VIEW },
       },
       {
         path: 'practice/wrong',
@@ -224,41 +232,39 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '错题本' },
       },
       {
-        // deepLink QUESTION 落点（V1.1 §4）：缺了就是点进去 404，D1 先建壳
         path: 'practice/question/:questionId',
         name: 'PracticeQuestion',
-        component: () => import('../components/RoutePlaceholder.vue'),
+        component: () => import('../../features/practice/QuestionPracticePage.vue'),
         meta: { title: '做题', permission: PERMISSIONS.QUESTION_VIEW },
       },
       {
         path: 'practice/mock',
         name: 'PracticeMock',
-        component: () => import('../components/RoutePlaceholder.vue'),
+        component: () => import('../../features/mockexam/MockExamHomePage.vue'),
         meta: { title: '模考', permission: MOCK_PERMISSION },
       },
       {
         path: 'practice/mock/:paperId',
         name: 'PracticeMockPaper',
-        component: () => import('../components/RoutePlaceholder.vue'),
+        component: () => import('../../features/mockexam/MockExamTakingPage.vue'),
         meta: { title: '模考答题', permission: MOCK_PERMISSION },
       },
       {
         path: 'practice/mock/:paperId/report',
         name: 'PracticeMockReport',
-        component: () => import('../components/RoutePlaceholder.vue'),
+        component: () => import('../../features/mockexam/MockExamReportPage.vue'),
         meta: { title: '模考报告', permission: MOCK_PERMISSION },
       },
       {
         path: 'practice/interview',
         name: 'PracticeInterview',
-        component: () => import('../components/RoutePlaceholder.vue'),
+        component: () => import('../../features/interview/InterviewHomePage.vue'),
         meta: { title: '复试训练', permission: INTERVIEW_PERMISSION },
       },
       {
-        // deepLink INTERVIEW 落点（V1.1 §4）
         path: 'practice/interview/:sessionId',
         name: 'PracticeInterviewSession',
-        component: () => import('../components/RoutePlaceholder.vue'),
+        component: () => import('../../features/interview/InterviewSessionPage.vue'),
         meta: { title: '复试会话', permission: INTERVIEW_PERMISSION },
       },
       {

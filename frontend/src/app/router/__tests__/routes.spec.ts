@@ -30,6 +30,7 @@ const SHELL_ROUTES: Array<[path: string, name: string]> = [
   ['/learn/docs', 'LearnDocs'],
   ['/learn/bank', 'LearnBank'],
   ['/learn/files', 'LearnFiles'],
+  ['/practice', 'PracticeHome'],
   ['/practice/wrong', 'PracticeWrong'],
   ['/practice/question/1024', 'PracticeQuestion'],
   ['/practice/mock', 'PracticeMock'],
@@ -89,7 +90,7 @@ function redirectTargetOf(record: RouteRecordRaw): string | null {
 }
 
 describe('路由壳：主线路径', () => {
-  it('手册 §4.1 的 15 条路径全部能解析到对应路由，不落 NotFound', () => {
+  it('学生主线路径全部能解析到对应路由，不落 NotFound', () => {
     for (const [path, name] of SHELL_ROUTES) {
       const resolved = router.resolve(path)
       expect(resolved.name, `${path} 未命中 ${name}`).toBe(name)
@@ -142,6 +143,13 @@ describe('路由壳：旧地址兼容', () => {
         `${path} 必须挂真实组件`,
       ).toBeTruthy()
     }
+  })
+
+  it('题库管理与原始文件表不再作为学生页面，旧入口重定向到刷题和资料', () => {
+    const bank = children.find((child) => child.path === 'learn/bank')
+    const files = children.find((child) => child.path === 'learn/files')
+    expect(redirectTargetOf(bank!)).toBe('/practice')
+    expect(redirectTargetOf(files!)).toBe('/learn/docs')
   })
 })
 

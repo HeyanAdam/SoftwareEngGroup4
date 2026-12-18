@@ -33,6 +33,12 @@ public class DashboardCardsVO {
     private Long conversations;
     private Long chatMessages;
     private Long todayChatMessages;
+    /** 已完成作答（PRACTICE 与 MOCK 均计入），不依赖具体题型。 */
+    private Long practiceAttempts;
+    /** 上述已完成作答中判为正确的题数。 */
+    private Long correctAttempts;
+    /** 至少提交过一次答案的学生数。 */
+    private Long activePracticeUsers;
 
     /** 全 0 的合法空卡片，字段齐全，避免降级时前端出现 null/空白。 */
     public static DashboardCardsVO empty() {
@@ -48,6 +54,9 @@ public class DashboardCardsVO {
         cards.setConversations(0L);
         cards.setChatMessages(0L);
         cards.setTodayChatMessages(0L);
+        cards.setPracticeAttempts(0L);
+        cards.setCorrectAttempts(0L);
+        cards.setActivePracticeUsers(0L);
         return cards;
     }
 }

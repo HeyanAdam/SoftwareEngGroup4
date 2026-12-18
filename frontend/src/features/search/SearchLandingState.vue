@@ -20,7 +20,7 @@
       </div>
     </div>
 
-    <div class="landing__group">
+    <div v-if="hot.length && availableSubjects.length" class="landing__group">
       <h2 class="landing__title">热门搜索</h2>
       <div class="landing__chips">
         <button
@@ -35,29 +35,19 @@
       </div>
     </div>
 
-    <div class="landing__group">
+    <div v-if="availableSubjects.length" class="landing__group">
       <h2 class="landing__title">按科目浏览</h2>
       <div class="landing__chips">
         <button
-          v-for="subject in subjects"
+          v-for="subject in availableSubjects"
           :key="subject.code"
           type="button"
-          class="landing__chip"
-          :class="{
-            'landing__chip--active': subject.documentCount > 0,
-            'landing__chip--disabled': subject.documentCount === 0,
-          }"
-          :disabled="subject.documentCount === 0"
-          :title="
-            subject.documentCount > 0
-              ? `浏览${subject.name}全部资料（${subject.documentCount} 份）`
-              : `${subject.name}资料尚未导入，导入后自动开放搜索`
-          "
+          class="landing__chip landing__chip--active"
+          :title="`浏览${subject.name}全部资料（${subject.documentCount} 份）`"
           @click="emit('selectSubject', subject.code)"
         >
           {{ subject.name }}
-          <template v-if="subject.documentCount > 0">（{{ subject.documentCount }}）</template>
-          <template v-else>（暂未收录）</template>
+          （{{ subject.documentCount }}）
         </button>
       </div>
     </div>
@@ -83,13 +73,16 @@ const props = withDefaults(
 )
 
 const intro = computed(() => {
-  const available = props.subjects.filter((subject) => subject.documentCount > 0)
-  if (!available.length) {
-    return '搜索已发布的讲义、知识卡和练习题。知识库资料尚未导入，导入后即可按科目浏览。'
+  if (!availableSubjects.value.length) {
+    return '输入关键词，查找已发布的讲义、知识卡和练习题。'
   }
-  const names = available.map((subject) => subject.name).join('、')
+  const names = availableSubjects.value.map((subject) => subject.name).join('、')
   return `搜索已发布的讲义、知识卡和练习题。当前知识库收录的是${names}资料。`
 })
+
+const availableSubjects = computed(() =>
+  props.subjects.filter((subject) => subject.documentCount > 0),
+)
 
 const emit = defineEmits<{
   select: [word: string]
@@ -178,8 +171,4 @@ const emit = defineEmits<{
   color: var(--app-color-primary-strong);
 }
 
-.landing__chip--disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
 </style>

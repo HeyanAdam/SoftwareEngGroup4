@@ -1,4 +1,4 @@
-import { adminGet, adminPost, adminPut } from '../../../../shared/api/request'
+import { adminAuthGet, adminGet, adminPost, adminPut } from '../../../../shared/api/request'
 import type { NoticeCategory, NoticeDetail, NoticePageResult } from '../../../noticecalendar/types'
 
 /** 后台列表项：比学生端多 publishStatus / updateTime */
@@ -32,6 +32,21 @@ export function adminListNotices(params: {
   size?: number
 }): Promise<NoticePageResult<NoticeAdminSummary>> {
   return adminGet<NoticePageResult<NoticeAdminSummary>>('/notices', { params })
+}
+
+/**
+ * 通知表单的院校下拉。
+ *
+ * `/schools` 是学生与后台都可读的公共业务路径，不在 `/admin` 前缀下；
+ * 必须仍用后台 axios 实例携带 sa_admin_token，否则纯后台会话会因没有
+ * sa_token 被当成学生 401 并跳到登录页。
+ */
+export function adminListSchoolOptions(): Promise<{
+  items: Array<{ id: number; name: string }>
+}> {
+  return adminAuthGet<{ items: Array<{ id: number; name: string }> }>('/schools', {
+    params: { page: 1, size: 100 },
+  })
 }
 
 export function adminGetNotice(id: number): Promise<NoticeDetail> {

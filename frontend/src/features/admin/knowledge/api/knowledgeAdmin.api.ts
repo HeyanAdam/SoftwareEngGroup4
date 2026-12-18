@@ -14,6 +14,7 @@ import { adminDel, adminGet, adminPost, adminPut, adminRequest } from '../../../
 import type { ApiResult } from '../../../../shared/types/auth'
 import { knowledgeAdminMock } from './knowledgeAdmin.mock'
 import type {
+  BatchQuestionResult,
   CreateKnowledgeBasePayload,
   CreateKnowledgePointPayload,
   CreateQuestionPayload,
@@ -61,6 +62,8 @@ export const KNOWLEDGE_ADMIN_PATHS = {
   questionImport: '/questions/import',
   approveQuestion: (id: number) => `/questions/${id}/approve`,
   publishQuestion: (id: number) => `/questions/${id}/publish`,
+  batchApproveQuestion: '/questions/batch-approve',
+  batchPublishQuestion: '/questions/batch-publish',
 } as const
 
 /**
@@ -344,6 +347,22 @@ export function approveQuestion(id: number): Promise<Question> {
 export function publishQuestion(id: number): Promise<Question> {
   if (KNOWLEDGE_ADMIN_MOCK) return knowledgeAdminMock.publishQuestion(id)
   return adminPost<Question>(KNOWLEDGE_ADMIN_PATHS.publishQuestion(id))
+}
+
+export function batchApproveQuestions(ids: number[]): Promise<BatchQuestionResult> {
+  if (KNOWLEDGE_ADMIN_MOCK) {
+    const requested = new Set(ids).size
+    return Promise.resolve({ requested, processed: requested, skipped: 0, errors: [] })
+  }
+  return adminPost<BatchQuestionResult>(KNOWLEDGE_ADMIN_PATHS.batchApproveQuestion, { ids })
+}
+
+export function batchPublishQuestions(ids: number[]): Promise<BatchQuestionResult> {
+  if (KNOWLEDGE_ADMIN_MOCK) {
+    const requested = new Set(ids).size
+    return Promise.resolve({ requested, processed: requested, skipped: 0, errors: [] })
+  }
+  return adminPost<BatchQuestionResult>(KNOWLEDGE_ADMIN_PATHS.batchPublishQuestion, { ids })
 }
 
 export function removeQuestion(id: number): Promise<null> {

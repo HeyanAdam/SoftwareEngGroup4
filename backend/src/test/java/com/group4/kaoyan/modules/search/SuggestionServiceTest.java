@@ -3,8 +3,6 @@ package com.group4.kaoyan.modules.search;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.group4.kaoyan.modules.search.client.ElasticsearchSearchClient;
 import com.group4.kaoyan.modules.search.dto.SuggestionResponse;
-import com.group4.kaoyan.modules.search.entity.SearchHistory;
-import com.group4.kaoyan.modules.search.mapper.SearchHistoryMapper;
 import com.group4.kaoyan.modules.search.service.SearchCorrectionService;
 import com.group4.kaoyan.modules.search.service.SearchService;
 import com.group4.kaoyan.modules.search.service.SuggestionService;
@@ -13,15 +11,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -33,7 +28,6 @@ import static org.mockito.Mockito.when;
 class SuggestionServiceTest {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private SearchHistoryMapper historyMapper;
     private ElasticsearchSearchClient client;
     private SearchService searchService;
     private SearchProperties properties;
@@ -42,16 +36,12 @@ class SuggestionServiceTest {
 
     @BeforeEach
     void setUp() {
-        historyMapper = mock(SearchHistoryMapper.class);
         client = mock(ElasticsearchSearchClient.class);
         searchService = mock(SearchService.class);
         properties = new SearchProperties();
         correctionService = mock(SearchCorrectionService.class);
-        service = new SuggestionService(historyMapper, client, searchService, correctionService,
-                properties);
+        service = new SuggestionService(client, searchService, correctionService, properties);
         when(client.isEnabled()).thenReturn(true);
-        when(historyMapper.selectRecent(anyLong(), anyString(), anyInt())).thenReturn(List.of());
-        when(historyMapper.selectHot(any(), anyString(), anyInt())).thenReturn(List.of());
     }
 
     @Test
@@ -138,34 +128,23 @@ class SuggestionServiceTest {
     }
 
     @Test
-    @DisplayName("ES 不可用时联想降级为最近/热门搜索，不抛异常")
+    @DisplayName("ES 不可用时不把历史词塞进内容联想，也不抛异常")
     void degradesWhenEsFails() throws Exception {
-        SearchHistory recent = new SearchHistory();
-        recent.setKeyword("极限");
-        recent.setCreatedAt(LocalDateTime.now());
-        when(historyMapper.selectRecent(anyLong(), anyString(), anyInt())).thenReturn(List.of(recent));
         when(client.search(anyString(), anyMap())).thenThrow(new RuntimeException("connection refused"));
 
         SuggestionResponse response = service.suggest(1L, "极限", "ALL");
 
-        assertEquals(1, response.items().size());
-        assertEquals(SearchConstants.KIND_RECENT_SEARCH, response.items().get(0).kind());
-        assertEquals("<em>极限</em>", response.items().get(0).highlight());
+        assertEquals(0, response.items().size());
     }
 
     @Test
-    @DisplayName("ES 关闭时直接跳过 completion，只留行为类联想")
+    @DisplayName("ES 关闭时直接跳过 completion，不伪造内容联想")
     void skipsCompletionWhenDisabled() {
         when(client.isEnabled()).thenReturn(false);
-        SearchHistory hot = new SearchHistory();
-        hot.setKeyword("拉格朗日中值定理");
-        hot.setCreatedAt(LocalDateTime.now());
-        when(historyMapper.selectHot(any(), anyString(), anyInt())).thenReturn(List.of(hot));
 
         SuggestionResponse response = service.suggest(1L, "拉格", "ALL");
 
-        assertEquals(1, response.items().size());
-        assertEquals(SearchConstants.KIND_HOT_SEARCH, response.items().get(0).kind());
+        assertEquals(0, response.items().size());
         verify(client, never()).search(anyString(), anyMap());
     }
 
@@ -225,20 +204,19 @@ class SuggestionServiceTest {
 
     @Test
     @DisplayName("联想上限截断到配置值")
-    void limitRespected() {
+    void limitRespected() throws Exception {
         properties.setMaxSuggestions(2);
-        SearchHistory h1 = new SearchHistory();
-        h1.setKeyword("a");
-        SearchHistory h2 = new SearchHistory();
-        h2.setKeyword("b");
-        SearchHistory h3 = new SearchHistory();
-        h3.setKeyword("c");
-        when(historyMapper.selectRecent(anyLong(), anyString(), anyInt()))
-                .thenReturn(List.of(h1, h2, h3));
+        when(client.search(anyString(), anyMap())).thenReturn(objectMapper.readTree("""
+                {"suggest":{"items":[{"text":"极","options":[
+                  {"text":"极限一","_source":{"title":"极限一","knowledgePointNames":["极限一"],"knowledgePointIds":[1]}},
+                  {"text":"极限二","_source":{"title":"极限二","knowledgePointNames":["极限二"],"knowledgePointIds":[2]}},
+                  {"text":"极限三","_source":{"title":"极限三","knowledgePointNames":["极限三"],"knowledgePointIds":[3]}}
+                ]}]}}
+                """));
 
-        SuggestionResponse response = service.suggest(1L, "", "ALL");
+        SuggestionResponse response = service.suggest(1L, "极", "ALL");
 
         assertEquals(2, response.items().size());
-        assertEquals("a", response.items().get(0).highlight());
+        assertEquals("极限一", response.items().get(0).text());
     }
 }

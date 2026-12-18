@@ -2,6 +2,9 @@ package com.group4.kaoyan.modules.question.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.common.ErrorCode;
 import com.group4.kaoyan.common.StudyTimeUtils;
@@ -68,6 +71,36 @@ public class QuestionPracticeService {
     private final TodayCacheEvictor todayCacheEvictor;
     private final ObjectMapper objectMapper;
     private final Clock studyClock;
+
+    /** 学生端练习目录：只查询已审核、已发布题目，绝不返回答案与解析。 */
+    public QuestionCatalogPage catalog(String subject, int pageNum, int pageSize) {
+        int safePage = Math.max(1, pageNum);
+        int safeSize = Math.max(1, Math.min(50, pageSize));
+        String normalizedSubject = subject == null ? "" : subject.trim();
+        LambdaQueryWrapper<Question> query = new LambdaQueryWrapper<Question>()
+                .eq(Question::getReviewStatus, KnowledgeConstants.REVIEW_APPROVED)
+                .eq(Question::getPublishStatus, KnowledgeConstants.PUBLISH_PUBLISHED)
+                .eq(!normalizedSubject.isBlank(), Question::getSubject, normalizedSubject)
+                .orderByDesc(Question::getUpdateTime)
+                .orderByAsc(Question::getId);
+        IPage<Question> result = questionMapper.selectPage(new Page<>(safePage, safeSize), query);
+        List<QuestionCatalogItem> items = result.getRecords().stream()
+                .map(this::toCatalogItem)
+                .toList();
+        return new QuestionCatalogPage(items, result.getTotal(), questionMapper.selectPublishedSubjects());
+    }
+
+    private QuestionCatalogItem toCatalogItem(Question question) {
+        List<QuestionPracticeVO.KnowledgePointBrief> points = new ArrayList<>();
+        for (Long kpId : questionKpMapper.selectPrimaryKpIds(question.getId())) {
+            KnowledgePoint kp = knowledgePointMapper.selectById(kpId);
+            if (kp != null) {
+                points.add(new QuestionPracticeVO.KnowledgePointBrief(kp.getId(), kp.getName()));
+            }
+        }
+        return new QuestionCatalogItem(question.getId(), question.getStem(), question.getSubject(),
+                question.getType(), question.getDifficulty(), points);
+    }
 
     public QuestionPracticeVO practice(Long questionId) {
         Question question = requirePracticeable(questionId);
