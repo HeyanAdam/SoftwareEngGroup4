@@ -12,6 +12,7 @@ import com.group4.kaoyan.modules.notification.dto.NotificationReadResult;
 import com.group4.kaoyan.modules.notification.dto.NotificationVO;
 import com.group4.kaoyan.modules.notification.entity.UserNotification;
 import com.group4.kaoyan.modules.notification.mapper.NotificationMapper;
+import com.group4.kaoyan.modules.today.service.TodayCacheEvictor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -31,10 +32,13 @@ import java.util.Set;
 public class NotificationService {
 
     private static final Set<String> TYPES = Set.of(
-            "TASK_DUE", "TASK_OVERDUE", "DAILY_PLAN", "WEEKLY_REPORT", "EXAM_MILESTONE");
+            "TASK_DUE", "TASK_OVERDUE", "DAILY_PLAN", "WEEKLY_REPORT", "EXAM_MILESTONE",
+            // 政策/院校通知广播（成员丁，V33）：后台发布 → MQ → 站内通知
+            "NOTICE");
     private static final Set<String> SEVERITIES = Set.of("INFO", "WARNING", "URGENT");
 
     private final NotificationMapper notificationMapper;
+    private final TodayCacheEvictor todayCacheEvictor;
     private final Clock studyClock;
 
     public long unreadCount(Long userId) {
@@ -95,6 +99,8 @@ public class NotificationService {
         if (created == null) {
             throw new IllegalStateException("通知已写入但无法重新读取");
         }
+        // 新通知会改变今日页未读角标，事务提交后失效缓存
+        todayCacheEvictor.evictAfterCommit(command.userId());
         return new CreateNotificationResult(true, toVO(created),
                 notificationMapper.countUnread(command.userId()));
     }
@@ -112,12 +118,15 @@ public class NotificationService {
         if (!Boolean.TRUE.equals(notification.getRead())) {
             notificationMapper.markRead(id, userId, LocalDateTime.now(studyClock));
         }
+        // 未读数改变 → 今日页 badges 要跟着变
+        todayCacheEvictor.evictAfterCommit(userId);
         return new NotificationReadResult(id, true, notificationMapper.countUnread(userId));
     }
 
     @Transactional
     public NotificationReadAllResult markAllRead(Long userId) {
         int updated = notificationMapper.markAllRead(userId, LocalDateTime.now(studyClock));
+        todayCacheEvictor.evictAfterCommit(userId);
         return new NotificationReadAllResult(updated, notificationMapper.countUnread(userId));
     }
 

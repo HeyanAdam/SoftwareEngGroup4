@@ -30,14 +30,16 @@ public interface QuestionAttemptMapper {
 
     @Insert("INSERT INTO question_attempt "
             + "(user_id, question_id, recommendation_id, task_id, answer, correct, status, "
-            + " started_at, submitted_at, duration_seconds) "
+            + " started_at, submitted_at, duration_seconds, source, source_ref_id, mastered, last_wrong_at) "
             + "VALUES (#{userId}, #{questionId}, #{recommendationId}, #{taskId}, #{answer}, #{correct}, "
-            + " #{status}, #{startedAt}, #{submittedAt}, #{durationSeconds})")
+            + " #{status}, #{startedAt}, #{submittedAt}, #{durationSeconds}, "
+            + " COALESCE(#{source}, 'PRACTICE'), #{sourceRefId}, COALESCE(#{mastered}, 0), #{lastWrongAt})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(QuestionAttempt attempt);
 
     @Update("UPDATE question_attempt SET answer = #{answer}, correct = #{correct}, status = #{status}, "
-            + " submitted_at = #{submittedAt}, duration_seconds = #{durationSeconds} "
+            + " submitted_at = #{submittedAt}, duration_seconds = #{durationSeconds}, "
+            + " last_wrong_at = #{lastWrongAt} "
             + "WHERE id = #{id} AND user_id = #{userId} AND status = 'STARTED'")
     int submit(QuestionAttempt attempt);
 }

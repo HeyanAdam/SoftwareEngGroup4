@@ -120,6 +120,13 @@ const routes: RouteRecordRaw[] = [
         component: () => import('../../features/admin/knowledge/AdminKnowledgePage.vue'),
         meta: { permission: 'kb:view' },
       },
+      {
+        // 资讯提醒（成员丁）：发布政策/院校/考试通知
+        path: 'notices',
+        name: 'AdminNotices',
+        component: () => import('../../features/admin/notice/AdminNoticePage.vue'),
+        meta: { permission: PERMISSIONS.NOTICE_PUBLISH },
+      },
     ],
   },
   {
@@ -261,11 +268,32 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '报告' },
       },
       {
-        // deepLink SCHOOL 落点（V1.1 §4）
+        // 择校列表（报告下的二级入口）
+        path: 'report/schools',
+        name: 'ReportSchools',
+        component: () => import('../../features/school/SchoolListPage.vue'),
+        meta: { title: '择校对比', permission: SCHOOL_PERMISSION },
+      },
+      {
+        // 院校维度详情（列表点进来）：school.id
+        path: 'report/schools/school/:schoolId',
+        name: 'ReportSchool',
+        component: () => import('../../features/school/SchoolDetailPage.vue'),
+        meta: { title: '院校详情', permission: SCHOOL_PERMISSION },
+      },
+      {
+        // deepLink SCHOOL 落点（V1.1 §4）：school_major.id
         path: 'report/schools/:schoolMajorId',
         name: 'ReportSchoolDetail',
-        component: () => import('../components/RoutePlaceholder.vue'),
+        component: () => import('../../features/school/SchoolDetailPage.vue'),
         meta: { title: '院校专业详情', permission: SCHOOL_PERMISSION },
+      },
+      {
+        // 资讯与提醒（报告下二级入口）：?tab=calendar 直达日历，?notice=12 直达详情
+        path: 'notices',
+        name: 'Notices',
+        component: () => import('../../features/noticecalendar/NoticePage.vue'),
+        meta: { title: '资讯提醒', permission: PERMISSIONS.NOTICE_VIEW },
       },
       {
         path: 'me',

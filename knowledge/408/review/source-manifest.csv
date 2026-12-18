@@ -1,0 +1,13 @@
+source_id,source_type,title,publisher,year,url,license_note,accessed_at,raw_sha256,commit_allowed
+S001,REAL_EXAM,2021 年考研 408 计算机学科专业基础综合真题及答案,中国教育在线考研频道,2021,https://kaoyan.eol.cn/shiti/zhuanyeke/202508/t20250828_2687027.shtml,公开页面·仅用于题目核对与引用,2026-12-14T22:40:00+08:00,,false
+S002,REAL_EXAM,2022 年考研 408 计算机学科专业基础综合真题及答案,中国教育在线考研频道,2022,https://kaoyan.eol.cn/shiti/zhuanyeke/202508/t20250828_2687034.shtml,公开页面·仅用于题目结构核对,2026-12-14T22:40:00+08:00,,false
+S003,REAL_EXAM,2020 年 408 答案解析,koolearn,2020,http://vedio.koolearn.com/upload/vedio/material/kaoyanzt/2020kyjsj_da.pdf,公开 PDF·不得整卷转载,2026-12-14T22:40:00+08:00,,false
+S004,REAL_EXAM,2019 年 408 答案解析,koolearn,2019,http://vedio.koolearn.com/upload/vedio/material/kaoyanzt/2019kyjsj_da.pdf,公开 PDF·不得整卷转载,2026-12-14T22:40:00+08:00,,false
+S005,REAL_EXAM,2024 考研 408 真题答案解析,厦门工学院,2024,https://www.xit.edu.cn/_upload/article/files/c1/ce/26986f79493495bbaacba9738587/a8cb9e6f-c4a0-4c42-a4b1-b1d78afc8e77.pdf,高校公开资料·仅用于核对,2026-12-14T22:40:00+08:00,,false
+S006,REAL_EXAM,2015/2016 年 408 答案解析,欧新宇数据结构课程,2016,http://datastructure.ouxinyu.cn/PastPapers/Answer2016.pdf,公开 PDF·仅用于核对,2026-12-14T22:40:00+08:00,,false
+S007,REAL_EXAM,2009 年 408 选择题与综合题解析,西安交通大学公开资产,2009,https://weiyihong007.github.io/xjtu-cshonor-assets/utils/xjtu-cshonor-utils/%E5%8D%87%E5%AD%A6/%E8%80%83%E7%A0%94%E7%9B%B8%E5%85%B3/%E7%AD%94%E6%A1%88/2009%E7%AD%94%E6%A1%88.pdf,公开 PDF·仅用于核对,2026-12-14T22:40:00+08:00,,false
+S008,REAL_EXAM,2020 年全国硕士研究生招生考试 408 试题,static.kaoyan.cn,2020,https://static.kaoyan.cn/file/question/2024/11/01/4ac258c89c617e8140a59e89b1df44ae.pdf,公开 PDF·仅用于核对,2026-12-14T22:40:00+08:00,,false
+S009,REAL_EXAM,2017 / 2026 年 408 真题解析页,N 诺考研,2026,https://noobdream.com/Practice/exam_solution/42490/,公开网页·仅用于核对,2026-12-14T22:40:00+08:00,,false
+S010,REAL_EXAM,2016 年考研 408 计算机网络部分真题解析,博客园,2016,https://www.cnblogs.com/double-wjl/p/12130349.html,公开博客·仅用于核对,2026-12-14T22:40:00+08:00,,false
+S011,OPEN_COURSE,408 计算机网络题库（历年真题+章节题库）,创世中文网,2018,https://m.chuangshi.qq.com/read/27053437/2,公开连载页面·仅用于核对,2026-12-14T22:40:00+08:00,,false
+S012,TEAM_ORIGINAL,团队原创练习题（AI 辅助起草，待人工复核）,本团队,2026,,-,2026-12-14T22:40:00+08:00,,true

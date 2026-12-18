@@ -78,6 +78,43 @@
       "publishStatus": {
         "type": "keyword"
       },
+      "province": {
+        "type": "keyword"
+      },
+      "city": {
+        "type": "keyword"
+      },
+      "level": {
+        "type": "keyword"
+      },
+      "schoolType": {
+        "type": "keyword"
+      },
+      "majorIds": {
+        "type": "long"
+      },
+      "majorNames": {
+        "type": "text",
+        "analyzer": "ik_max_word",
+        "search_analyzer": "ik_smart",
+        "fields": {
+          "keyword": {
+            "type": "keyword",
+            "ignore_above": 256
+          }
+        }
+      },
+      "majorCodes": {
+        "type": "keyword"
+      },
+      "latestRetestLine": {
+        "type": "integer"
+      },
+      "enrollmentSummary": {
+        "type": "text",
+        "analyzer": "ik_max_word",
+        "search_analyzer": "ik_smart"
+      },
       "updatedAt": {
         "type": "date",
         "format": "strict_date_optional_time||epoch_millis"

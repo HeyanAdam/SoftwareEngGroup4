@@ -10,6 +10,7 @@ import com.group4.kaoyan.modules.studyplan.dto.StudyTaskVO;
 import com.group4.kaoyan.modules.studyplan.dto.StudyTaskWriteRequest;
 import com.group4.kaoyan.modules.studyplan.entity.StudyTask;
 import com.group4.kaoyan.modules.studyplan.mapper.StudyTaskMapper;
+import com.group4.kaoyan.modules.today.service.TodayCacheEvictor;
 import com.group4.kaoyan.platform.realtime.delivery.RealtimeDeliveryPort;
 import com.group4.kaoyan.platform.realtime.delivery.RealtimeOutboundMessage;
 import com.group4.kaoyan.platform.realtime.protocol.RealtimeProtocol;
@@ -41,6 +42,7 @@ public class StudyTaskService {
     private final RecommendationEngine recommendationEngine;
     private final RealtimeDeliveryPort delivery;
     private final StudyPlanService studyPlanService;
+    private final TodayCacheEvictor todayCacheEvictor;
     private final Clock studyClock;
 
     @Transactional
@@ -62,6 +64,7 @@ public class StudyTaskService {
         task.setCreateTime(now);
         task.setUpdateTime(now);
         studyTaskMapper.insert(task);
+        todayCacheEvictor.evictAfterCommit(userId);
 
         StudyTask created = studyTaskMapper.selectById(task.getId());
         return StudyPlanService.toTaskVO(created == null ? task : created, now);
@@ -80,6 +83,7 @@ public class StudyTaskService {
         if (studyTaskMapper.updateDetailsWithVersion(update, expectedVersion) == 0) {
             throw conflictOrNotFound(userId, taskId);
         }
+        todayCacheEvictor.evictAfterCommit(userId);
 
         StudyTask saved = studyTaskMapper.selectById(taskId);
         return StudyPlanService.toTaskVO(saved == null ? existing : saved,
@@ -92,6 +96,7 @@ public class StudyTaskService {
         if (studyTaskMapper.logicDelete(taskId, userId, expectedVersion) == 0) {
             throw conflictOrNotFound(userId, taskId);
         }
+        todayCacheEvictor.evictAfterCommit(userId);
     }
 
     @Transactional
@@ -122,6 +127,9 @@ public class StudyTaskService {
         // 4. 返回最新
         StudyTask updated = studyTaskMapper.selectById(taskId);
         StudyTaskVO vo = StudyPlanService.toTaskVO(updated, LocalDateTime.now(studyClock));
+
+        // 状态影响今日页角标与计划汇总：提交后主动失效，不必等 60 秒 TTL
+        todayCacheEvictor.evictAfterCommit(userId);
 
         // 5. 事务提交后触发推荐生成和推送
         if ("COMPLETED".equals(req.status())) {

@@ -81,7 +81,7 @@ class StudyTaskServiceTest {
 
         service = new StudyTaskService(
                 studyTaskMapper, recommendationMapper, recommendationEngine,
-                delivery, studyPlanService, clock);
+                delivery, studyPlanService, mock(com.group4.kaoyan.modules.today.service.TodayCacheEvictor.class), clock);
     }
 
     @Test
