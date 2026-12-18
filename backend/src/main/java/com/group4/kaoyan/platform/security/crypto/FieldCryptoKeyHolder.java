@@ -2,7 +2,6 @@ package com.group4.kaoyan.platform.security.crypto;
 
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 /**
@@ -20,22 +19,22 @@ import org.springframework.stereotype.Component;
 @Component
 public class FieldCryptoKeyHolder {
 
-    private final Environment environment;
+    private final SecretProvider secretProvider;
 
     private static volatile byte[] dbKey;
     private static volatile byte[] blindIndexKey;
 
-    public FieldCryptoKeyHolder(Environment environment) {
-        this.environment = environment;
+    public FieldCryptoKeyHolder(SecretProvider secretProvider) {
+        this.secretProvider = secretProvider;
     }
 
     /** public 仅为让单测能手工触发一次初始化（生产由 Spring 调用）。 */
     @PostConstruct
     public void init() {
         dbKey = SecretKeys.decodeOrNull(SecretKeys.DB_KEY_PROPERTY,
-                environment.getProperty(SecretKeys.DB_KEY_PROPERTY));
+                secretProvider.get(SecretKeys.DB_KEY_PROPERTY));
         blindIndexKey = SecretKeys.decodeOrNull(SecretKeys.BLIND_INDEX_KEY_PROPERTY,
-                environment.getProperty(SecretKeys.BLIND_INDEX_KEY_PROPERTY));
+                secretProvider.get(SecretKeys.BLIND_INDEX_KEY_PROPERTY));
 
         if (dbKey == null) {
             // 不在这里抛异常：没有配置密钥的项目（比如只跑单测）也能启动，

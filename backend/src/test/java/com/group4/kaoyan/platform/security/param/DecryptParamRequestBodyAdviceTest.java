@@ -52,7 +52,7 @@ class DecryptParamRequestBodyAdviceTest {
     }
 
     private static RsaParamCipher newCipher() {
-        RsaParamCipher cipher = new RsaParamCipher(new MockEnvironment());
+        RsaParamCipher cipher = new RsaParamCipher(new com.group4.kaoyan.platform.security.crypto.EnvironmentSecretProvider(new MockEnvironment()));
         cipher.init();
         return cipher;
     }

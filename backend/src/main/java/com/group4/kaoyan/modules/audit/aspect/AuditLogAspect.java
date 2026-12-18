@@ -6,6 +6,7 @@ import com.group4.kaoyan.common.web.RequestContext;
 import com.group4.kaoyan.modules.audit.annotation.AuditLog;
 import com.group4.kaoyan.modules.audit.entity.AuditLogRecord;
 import com.group4.kaoyan.modules.audit.service.AuditLogService;
+import com.group4.kaoyan.platform.security.privacy.SensitiveTexts;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -94,6 +95,9 @@ public class AuditLogAspect {
         if (json == null) {
             return null;
         }
+        // 审计表不能成为敏感数据的泄露渠道：邮箱/手机号/密码/token 一律脱敏后再落库
+        // （否则"字段加密"会被这条旁路绕过）。安全策略第 2 条延伸。
+        json = SensitiveTexts.maskJson(json);
         if (json.length() <= AFTER_JSON_MAX) {
             return json;
         }

@@ -10,8 +10,10 @@ import com.group4.kaoyan.modules.file.entity.FileUploadSession;
 import com.group4.kaoyan.modules.file.mapper.FileObjectMapper;
 import com.group4.kaoyan.modules.file.mapper.UploadPartMapper;
 import com.group4.kaoyan.modules.file.mapper.UploadSessionMapper;
+import com.group4.kaoyan.platform.security.upload.ArchiveInspector;
 import com.group4.kaoyan.platform.security.upload.ContentTypes;
 import com.group4.kaoyan.platform.security.upload.FileSignatureValidator;
+import com.group4.kaoyan.platform.security.upload.MalwareScanner;
 import com.group4.kaoyan.platform.storage.StorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -83,6 +85,8 @@ public class FileService {
     private final UploadSessionMapper sessionMapper;
     private final UploadPartMapper partMapper;
     private final StorageService storageService;
+    /** 病毒扫描扩展点：默认是空实现（available=false 时直接跳过，不白读文件）。 */
+    private final MalwareScanner malwareScanner;
 
     // ============ 小文件直传 / 秒传 ============
 
@@ -111,6 +115,8 @@ public class FileService {
         // 安全策略第 3 条：扩展名只是"声明"，必须读文件头确认内容真是这个类型。
         // 否则把 shell.html 改名成 a.png 就能绕过上面的白名单。
         requireMatchingSignature(ext, file);
+        // 安全策略第 3 条补充：压缩包/Office 文档还要看包里有没有宏、是不是压缩炸弹
+        requireSafeArchiveContent(ext, file, filename);
         String objectKey = buildObjectKey(scene, userId, ext);
         // 安全策略第 3 条：Content-Type 由服务端按扩展名决定，不采信客户端声明值。
         // 客户端可声明 text/html 让浏览器把上传的图片当网页渲染（存储型 XSS）。
@@ -303,6 +309,8 @@ public class FileService {
         // 只读前 16 字节就关闭流，不会把整个文件拉下来。
         try {
             requireMatchingSignature(ext, finalKey);
+            // 压缩包类还要复查包内结构（宏 / 压缩炸弹 / zip slip）
+            requireSafeArchiveContent(ext, finalKey, session.getOriginalFilename());
         } catch (RuntimeException e) {
             // 合并出来的对象是不合规内容（或读不回来），必须立刻删掉，不能留在存储里
             storageService.delete(finalKey);
@@ -498,6 +506,62 @@ public class FileService {
     private void requireSignature(String ext, byte[] head) {
         if (!FileSignatureValidator.matches(ext, head)) {
             throw new BizException(415, "文件内容与扩展名 ." + ext + " 不符");
+        }
+    }
+
+    /**
+     * 压缩包/Office 文档的包内检查 + 病毒扫描（直传版）。
+     *
+     * <p>两种情况才读全文：扩展名是 zip/docx/xlsx/pptx（要查宏与压缩炸弹），
+     * 或者项目接入真的扫描引擎（{@code malwareScanner.available()}）。其余直接跳过，
+     * 不为了"看起来严格"白读一遍几十 MB 的图片。</p>
+     */
+    private void requireSafeArchiveContent(String ext, MultipartFile file, String filename) {
+        boolean inspectArchive = ArchiveInspector.needsInspection(ext);
+        if (!inspectArchive && !malwareScanner.available()) {
+            return;
+        }
+        if (inspectArchive) {
+            try (InputStream in = file.getInputStream()) {
+                ArchiveInspector.requireSafeArchive(in, filename);
+            } catch (IOException e) {
+                throw new BizException(400, "读取压缩包失败：" + e.getMessage());
+            }
+        }
+        if (malwareScanner.available()) {
+            try (InputStream in = file.getInputStream()) {
+                String threat = malwareScanner.scan(in, filename);
+                if (threat != null) {
+                    throw new BizException(415, "文件未通过安全扫描：" + threat);
+                }
+            } catch (IOException e) {
+                throw new BizException(400, "读取文件失败：" + e.getMessage());
+            }
+        }
+    }
+
+    /** 压缩包/Office 文档的包内检查 + 病毒扫描（分片合并版，从对象存储读回）。 */
+    private void requireSafeArchiveContent(String ext, String objectKey, String filename) {
+        boolean inspectArchive = ArchiveInspector.needsInspection(ext);
+        if (!inspectArchive && !malwareScanner.available()) {
+            return;
+        }
+        if (inspectArchive) {
+            try (InputStream in = storageService.download(objectKey)) {
+                ArchiveInspector.requireSafeArchive(in, filename);
+            } catch (IOException e) {
+                throw new BizException(400, "读取合并后的压缩包失败：" + e.getMessage());
+            }
+        }
+        if (malwareScanner.available()) {
+            try (InputStream in = storageService.download(objectKey)) {
+                String threat = malwareScanner.scan(in, filename);
+                if (threat != null) {
+                    throw new BizException(415, "文件未通过安全扫描：" + threat);
+                }
+            } catch (IOException e) {
+                throw new BizException(400, "读取合并后的文件失败：" + e.getMessage());
+            }
         }
     }
 

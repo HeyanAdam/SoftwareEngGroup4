@@ -3,7 +3,7 @@ package com.group4.kaoyan.platform.security.param;
 import com.group4.kaoyan.common.BizException;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.core.env.Environment;
+import com.group4.kaoyan.platform.security.crypto.SecretProvider;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.Cipher;
@@ -42,20 +42,26 @@ public class RsaParamCipher {
     private static final String OAEP_TRANSFORMATION = "RSA/ECB/OAEPWithSHA-256AndMGF1Padding";
     private static final String PKCS1_TRANSFORMATION = "RSA/ECB/PKCS1Padding";
 
-    private final Environment environment;
+    private final SecretProvider secretProvider;
 
     private volatile PrivateKey privateKey;
     private volatile PublicKey publicKey;
 
-    public RsaParamCipher(Environment environment) {
-        this.environment = environment;
+    public RsaParamCipher(SecretProvider secretProvider) {
+        this.secretProvider = secretProvider;
     }
 
     /** public 仅为让单测能手工初始化（生产由 Spring 调用）。 */
     @PostConstruct
     public void init() {
-        String privateBase64 = environment.getProperty("kaoyan.security.rsa-private-key", "");
-        String publicBase64 = environment.getProperty("kaoyan.security.rsa-public-key", "");
+        String privateBase64 = secretProvider.get("kaoyan.security.rsa-private-key");
+        String publicBase64 = secretProvider.get("kaoyan.security.rsa-public-key");
+        if (privateBase64 == null) {
+            privateBase64 = "";
+        }
+        if (publicBase64 == null) {
+            publicBase64 = "";
+        }
         try {
             if (!privateBase64.isBlank()) {
                 KeyFactory factory = KeyFactory.getInstance("RSA");

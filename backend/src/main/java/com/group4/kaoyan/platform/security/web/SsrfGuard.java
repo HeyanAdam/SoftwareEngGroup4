@@ -73,6 +73,51 @@ public final class SsrfGuard {
         return url;
     }
 
+    /**
+     * 更严格的一档：在 {@link #requireSafeExternalUrl} 的基础上，把域名解析成 IP 再校验一次。
+     *
+     * <p><b>为什么还需要这一档</b>：<code>requireSafeExternalUrl</code> 只看字面主机名，
+     * 挡不住"域名指向 127.0.0.1"和 <b>DNS 重绑定</b>——攻击者让域名第一次解析到公网 IP
+     * 骗过校验，第二次解析到内网地址再发请求。所以**真正要发起请求的代码**必须用这个版本，
+     * 且最好只用解析出来的 IP 去连接（不再解析第二次）。</p>
+     *
+     * <p>本方法与 {@code requireSafeExternalUrl} 的分工：保存用户链接用前者（快、不阻塞），
+     * 服务端发起请求前用后者（慢一点，但挡得住重绑定）。</p>
+     */
+    public static String requireSafeResolvedUrl(String raw) {
+        String url = requireSafeExternalUrl(raw);
+        if (url == null || url.isBlank()) {
+            return url;
+        }
+        int schemeEnd = url.indexOf("://");
+        String host = extractHost(url.substring(schemeEnd + 3));
+        try {
+            InetAddress[] addresses = InetAddress.getAllByName(host);
+            if (addresses.length == 0) {
+                throw new BizException(400, "链接主机无法解析");
+            }
+            for (InetAddress address : addresses) {
+                if (isBlockedAddress(address)) {
+                    throw new BizException(400, "链接主机解析到内网地址，已拒绝");
+                }
+            }
+        } catch (BizException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BizException(400, "链接主机无法解析：" + host);
+        }
+        return url;
+    }
+
+    /** 地址层面的判断，字面校验与解析后校验共用同一套规则。 */
+    public static boolean isBlockedAddress(InetAddress address) {
+        return address.isAnyLocalAddress()      // 0.0.0.0
+                || address.isLoopbackAddress()  // 127.0.0.0/8、::1
+                || address.isSiteLocalAddress() // 10/8、172.16/12、192.168/16
+                || address.isLinkLocalAddress() // 169.254/16、fe80::/10
+                || address.isMulticastAddress();
+    }
+
     /** 抽取 host：去掉 userinfo、端口、路径；IPv6 的方括号也一并去掉。 */
     static String extractHost(String authorityAndPath) {
         String authority = authorityAndPath;
@@ -120,11 +165,7 @@ public final class SsrfGuard {
         }
         try {
             InetAddress address = InetAddress.getByName(value);
-            return address.isAnyLocalAddress()      // 0.0.0.0
-                    || address.isLoopbackAddress()  // 127.0.0.0/8、::1
-                    || address.isSiteLocalAddress() // 10/8、172.16/12、192.168/16
-                    || address.isLinkLocalAddress() // 169.254/16、fe80::/10
-                    || address.isMulticastAddress();
+            return isBlockedAddress(address);
         } catch (Exception e) {
             // 解析不了的 IP 字面量一律按不安全处理
             return true;

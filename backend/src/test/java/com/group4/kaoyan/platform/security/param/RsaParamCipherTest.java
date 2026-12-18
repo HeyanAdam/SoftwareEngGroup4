@@ -30,7 +30,7 @@ class RsaParamCipherTest {
 
     /** 未配置密钥时启动生成临时密钥对，模拟本地/答辩环境。 */
     private static RsaParamCipher newCipher() {
-        RsaParamCipher cipher = new RsaParamCipher(new MockEnvironment());
+        RsaParamCipher cipher = new RsaParamCipher(new com.group4.kaoyan.platform.security.crypto.EnvironmentSecretProvider(new MockEnvironment()));
         cipher.init();
         return cipher;
     }

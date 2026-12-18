@@ -25,6 +25,6 @@ public final class TestKeyBootstrap {
                 .withProperty(SecretKeys.DB_KEY_PROPERTY, Base64.getEncoder().encodeToString(DB_KEY))
                 .withProperty(SecretKeys.BLIND_INDEX_KEY_PROPERTY,
                         Base64.getEncoder().encodeToString("blind-index-key-0123456789abcdef".getBytes()));
-        new FieldCryptoKeyHolder(env).init();
+        new FieldCryptoKeyHolder(new com.group4.kaoyan.platform.security.crypto.EnvironmentSecretProvider(env)).init();
     }
 }

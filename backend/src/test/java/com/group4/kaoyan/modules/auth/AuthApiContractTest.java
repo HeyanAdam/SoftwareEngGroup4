@@ -66,7 +66,7 @@ class AuthApiContractTest {
     void setUp() {
         // 第 5 个依赖是参数解密公钥服务（安全策略第 4 条）
         AuthController controller = new AuthController(authService, captchaService, emailCodeService,
-                authRateLimitService, new com.group4.kaoyan.platform.security.param.RsaParamCipher(new org.springframework.mock.env.MockEnvironment()));
+                authRateLimitService, new com.group4.kaoyan.platform.security.param.RsaParamCipher(new com.group4.kaoyan.platform.security.crypto.EnvironmentSecretProvider(new org.springframework.mock.env.MockEnvironment())));
         mvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new AuthExceptionHandler())
                 // 显式只装 JSON 转换器：工程里同时有 jackson-dataformat-xml，
