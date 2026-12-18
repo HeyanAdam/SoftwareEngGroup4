@@ -254,8 +254,12 @@ public class QuestionPracticeService {
         }
     }
 
-    /** 判分：统一 trim + 大写；多选题按集合比较，判断题归一化。 */
-    static boolean judge(String answer, String correctAnswer, String type) {
+    /**
+     * 判分：统一 trim + 大写；多选题按集合比较，判断题归一化。
+     *
+     * <p>公开为 public 供模考交卷复用同一套判分口径，避免在模考模块复制第二套规则。</p>
+     */
+    public static boolean judge(String answer, String correctAnswer, String type) {
         if (correctAnswer == null) {
             return false;
         }
