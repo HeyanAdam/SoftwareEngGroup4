@@ -184,6 +184,11 @@ kaoyan:
     config-key: ${KAOYAN_CONFIG_KEY:}
     db-key: ${KAOYAN_DB_KEY:}
     blind-index-key: ${KAOYAN_BLIND_INDEX_KEY:}
+    # ========== 接口参数 RSA 解密（安全策略第 4 条）==========
+    # Base64 的 PKCS#8 私钥 / X.509 公钥。生产必须用环境变量注入固定密钥：
+    # 留空时启动会生成临时密钥对，只适合本地演示，重启后旧密文就解不开了。
+    rsa-private-key: ${KAOYAN_RSA_PRIVATE_KEY:}
+    rsa-public-key: ${KAOYAN_RSA_PUBLIC_KEY:}
   # ========== 跨域白名单（安全修复 2026-12-14）==========
   # 原 WebConfig 为 allowedOriginPatterns("*") + allowCredentials(true)，任意站点可带凭证跨域。
   # 现在只认这里列出的源，多个用英文逗号分隔；生产用 KAOYAN_CORS_ALLOWED_ORIGINS 注入正式域名。
