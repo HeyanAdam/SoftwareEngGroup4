@@ -170,6 +170,20 @@ springdoc:
     path: /swagger-ui.html
 
 kaoyan:
+  # ========== 敏感配置加密（安全策略第 1 条）==========
+  # 三把密钥互相独立，仓库里一律不放真实值：
+  #   config-key       配置项加密（yml 里的 ENC(...)）
+  #   db-key           数据库敏感字段加密（sys_user.email 的 TypeHandler）
+  #   blind-index-key  盲索引 HMAC（email_hash），用于密文场景下的等值查询
+  # 生成方式：
+  #   java -cp target/kaoyan-backend-1.0.0.jar \
+  #        com.group4.kaoyan.platform.security.crypto.ConfigCipherCli gen-key
+  # 注入方式：环境变量 KAOYAN_CONFIG_KEY / KAOYAN_DB_KEY / KAOYAN_BLIND_INDEX_KEY，
+  # 或写进 deploy/.env（该文件已被 .gitignore 排除）。
+  security:
+    config-key: ${KAOYAN_CONFIG_KEY:}
+    db-key: ${KAOYAN_DB_KEY:}
+    blind-index-key: ${KAOYAN_BLIND_INDEX_KEY:}
   # ========== 跨域白名单（安全修复 2026-12-14）==========
   # 原 WebConfig 为 allowedOriginPatterns("*") + allowCredentials(true)，任意站点可带凭证跨域。
   # 现在只认这里列出的源，多个用英文逗号分隔；生产用 KAOYAN_CORS_ALLOWED_ORIGINS 注入正式域名。
