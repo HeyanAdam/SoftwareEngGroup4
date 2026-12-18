@@ -15,3 +15,11 @@
 ALTER TABLE `sys_user`
     ADD COLUMN `email_hash` CHAR(64) NULL COMMENT '邮箱盲索引：HMAC-SHA256(小写邮箱)，用于加密后等值查询',
     ADD KEY `idx_sys_user_email_hash` (`email_hash`);
+
+-- 3. 登录日志里的历史明文邮箱就地脱敏（新写入的由 LoginLogService 直接写脱敏值）。
+--    登录日志只需要"看得出是哪个账号"，不需要还原，所以用脱敏而不是加密。
+--    NOT LIKE '%***%' 保证幂等：已经脱敏过的行不会被重复处理。
+UPDATE `sys_login_log`
+SET `account` = CONCAT(LEFT(`account`, 1), '***', SUBSTRING(`account`, LOCATE('@', `account`)))
+WHERE `account` LIKE '%@%'
+  AND `account` NOT LIKE '%***%';
