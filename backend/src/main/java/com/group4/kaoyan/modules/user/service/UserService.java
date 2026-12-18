@@ -7,6 +7,7 @@ import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.modules.auth.service.SessionService;
 import com.group4.kaoyan.modules.user.entity.SysUser;
 import com.group4.kaoyan.modules.user.mapper.UserMapper;
+import com.group4.kaoyan.platform.security.crypto.EmailBlindIndex;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -36,7 +37,10 @@ public class UserService {
         SysUser update = new SysUser();
         update.setId(userId);
         update.setNickname(nickname);
+        // email 由 TypeHandler 加密入库；这里同步维护盲索引，否则改邮箱后
+        // 邮箱登录/找回密码会查不到人（安全策略第 2 条）
         update.setEmail(email);
+        update.setEmailHash(EmailBlindIndex.of(email));
         update.setAvatar(avatar);
         update.setUpdateTime(LocalDateTime.now());
         userMapper.updateById(update);

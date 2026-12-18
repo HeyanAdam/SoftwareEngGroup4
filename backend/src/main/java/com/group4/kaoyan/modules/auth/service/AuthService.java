@@ -27,6 +27,7 @@ import com.group4.kaoyan.modules.auth.vo.RegisterVO;
 import com.group4.kaoyan.modules.user.entity.SysUser;
 import com.group4.kaoyan.modules.user.mapper.UserMapper;
 import com.group4.kaoyan.modules.user.mapper.UserProfileMapper;
+import com.group4.kaoyan.platform.security.crypto.EmailBlindIndex;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -192,6 +193,8 @@ public class AuthService {
         SysUser user = new SysUser();
         user.setUsername(username);
         user.setEmail(email);
+        // 邮箱以密文入库，查询走 email_hash 盲索引（安全策略第 2 条）
+        user.setEmailHash(EmailBlindIndex.of(email));
         user.setPasswordHash(BCrypt.hashpw(request.getPassword()));
         user.setNickname(AuthTexts.normalizeNickname(request.getNickname(), username));
         user.setStatus(1);
@@ -298,9 +301,19 @@ public class AuthService {
         return findByEmail(account.toLowerCase(Locale.ROOT));
     }
 
+    /**
+     * 按邮箱查用户。
+     *
+     * <p>email 列现在是 AES-GCM 密文（IV 随机，同值不同密文），不能再
+     * {@code LOWER(email) = ?}；改用 email_hash 盲索引等值匹配。</p>
+     */
     private SysUser findByEmail(String email) {
+        String hash = EmailBlindIndex.of(email);
+        if (hash == null) {
+            return null;
+        }
         return userMapper.selectOne(Wrappers.<SysUser>lambdaQuery()
-                .apply("LOWER(email) = {0}", email)
+                .eq(SysUser::getEmailHash, hash)
                 .last("LIMIT 1"));
     }
 
@@ -308,8 +321,13 @@ public class AuthService {
         return userMapper.selectCount(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getUsername, username));
     }
 
+    /** 注册查重：同样走 email_hash，保持与 findByEmail 一致的查询口径。 */
     private long countByEmail(String email) {
-        return userMapper.selectCount(Wrappers.<SysUser>lambdaQuery().apply("LOWER(email) = {0}", email));
+        String hash = EmailBlindIndex.of(email);
+        if (hash == null) {
+            return 0;
+        }
+        return userMapper.selectCount(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getEmailHash, hash));
     }
 
     private SysRole findRole(String roleCode) {
