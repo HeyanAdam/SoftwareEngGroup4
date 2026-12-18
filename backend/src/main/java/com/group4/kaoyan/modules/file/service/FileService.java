@@ -10,6 +10,8 @@ import com.group4.kaoyan.modules.file.entity.FileUploadSession;
 import com.group4.kaoyan.modules.file.mapper.FileObjectMapper;
 import com.group4.kaoyan.modules.file.mapper.UploadPartMapper;
 import com.group4.kaoyan.modules.file.mapper.UploadSessionMapper;
+import com.group4.kaoyan.platform.security.upload.ContentTypes;
+import com.group4.kaoyan.platform.security.upload.FileSignatureValidator;
 import com.group4.kaoyan.platform.storage.StorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -106,9 +108,13 @@ public class FileService {
 
         String ext = extensionOf(filename);
         requireAllowedExtension(scene, ext);
+        // 安全策略第 3 条：扩展名只是"声明"，必须读文件头确认内容真是这个类型。
+        // 否则把 shell.html 改名成 a.png 就能绕过上面的白名单。
+        requireMatchingSignature(ext, file);
         String objectKey = buildObjectKey(scene, userId, ext);
-        String contentType = file.getContentType() == null
-                ? "application/octet-stream" : file.getContentType();
+        // 安全策略第 3 条：Content-Type 由服务端按扩展名决定，不采信客户端声明值。
+        // 客户端可声明 text/html 让浏览器把上传的图片当网页渲染（存储型 XSS）。
+        String contentType = ContentTypes.of(ext);
 
         // 先对象后记录：顺序不能反，否则会出现"有记录没文件"
         try (InputStream in = file.getInputStream()) {
@@ -184,8 +190,7 @@ public class FileService {
         session.setUserId(userId);
         session.setOriginalFilename(filename);
         session.setFileSize(command.fileSize());
-        session.setContentType(command.contentType() == null
-                ? "application/octet-stream" : command.contentType());
+        session.setContentType(ContentTypes.of(ext));
         session.setFileHash(command.fileHash());
         session.setPartSize(partSize);
         session.setPartCount(partCount);
@@ -292,6 +297,17 @@ public class FileService {
             sessionMapper.updateStatus(sessionId, FileUploadSession.STATUS_FAILED);
             // 分片保留，前端可重试合并
             throw new BizException(500, "分片合并失败：" + e.getMessage());
+        }
+
+        // 安全策略第 3 条：分片是绕过直传校验的通道，合并后必须再验一次文件头。
+        // 只读前 16 字节就关闭流，不会把整个文件拉下来。
+        try {
+            requireMatchingSignature(ext, finalKey);
+        } catch (RuntimeException e) {
+            // 合并出来的对象是不合规内容（或读不回来），必须立刻删掉，不能留在存储里
+            storageService.delete(finalKey);
+            sessionMapper.updateStatus(sessionId, FileUploadSession.STATUS_FAILED);
+            throw new BizException(400, "文件内容与扩展名不符，已拒绝：" + e.getMessage());
         }
 
         FileObject file = new FileObject();
@@ -449,6 +465,39 @@ public class FileService {
         }
         if (ext == null || !allowed.contains(ext)) {
             throw new BizException(415, "不支持的文件类型，允许：" + String.join("/", allowed));
+        }
+    }
+
+    /**
+     * 魔数校验（直传版）：读文件头，确认内容与扩展名一致。
+     *
+     * <p>单独抽出来是因为直传和分片合并两条路径都要用，且校验口径必须完全一致。</p>
+     */
+    private void requireMatchingSignature(String ext, MultipartFile file) {
+        byte[] head;
+        try (InputStream in = file.getInputStream()) {
+            head = in.readNBytes(FileSignatureValidator.HEAD_LENGTH);
+        } catch (IOException e) {
+            throw new BizException(400, "读取文件内容失败：" + e.getMessage());
+        }
+        requireSignature(ext, head);
+    }
+
+    /** 魔数校验（分片合并版）：合并后从对象存储读回前 16 字节。 */
+    private void requireMatchingSignature(String ext, String objectKey) {
+        byte[] head;
+        try (InputStream in = storageService.download(objectKey)) {
+            head = in.readNBytes(FileSignatureValidator.HEAD_LENGTH);
+        } catch (IOException e) {
+            throw new BizException(400, "读取合并文件失败：" + e.getMessage());
+        }
+        requireSignature(ext, head);
+    }
+
+    /** 与扩展名不匹配时统一报 415，避免把"是不是合法图片"的探测结果暴露成不同错误码。 */
+    private void requireSignature(String ext, byte[] head) {
+        if (!FileSignatureValidator.matches(ext, head)) {
+            throw new BizException(415, "文件内容与扩展名 ." + ext + " 不符");
         }
     }
 
