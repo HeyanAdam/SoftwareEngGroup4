@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 /**
  * 管理端题库接口（契约 11.5）。
  *
@@ -29,6 +31,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class QuestionAdminController {
 
     private final QuestionAdminService questionAdminService;
+
+    public record BatchIdsRequest(List<Long> ids) {
+    }
 
     @SaCheckPermission("kb:view")
     @GetMapping
@@ -78,10 +83,24 @@ public class QuestionAdminController {
     }
 
     @SaCheckPermission("doc:upload")
+    @AuditLog(module = "kb", action = "BATCH_APPROVE_QUESTION", resourceType = "QUESTION")
+    @PostMapping("/batch-approve")
+    public R<QuestionAdminService.BatchResult> batchApprove(@RequestBody BatchIdsRequest request) {
+        return R.ok(questionAdminService.batchApprove(request == null ? null : request.ids()));
+    }
+
+    @SaCheckPermission("doc:upload")
     @AuditLog(module = "kb", action = "PUBLISH_QUESTION", resourceType = "QUESTION")
     @PostMapping("/{questionId}/publish")
     public R<QuestionAdminService.QuestionVO> publish(@PathVariable Long questionId) {
         return R.ok(questionAdminService.publish(questionId));
+    }
+
+    @SaCheckPermission("doc:upload")
+    @AuditLog(module = "kb", action = "BATCH_PUBLISH_QUESTION", resourceType = "QUESTION")
+    @PostMapping("/batch-publish")
+    public R<QuestionAdminService.BatchResult> batchPublish(@RequestBody BatchIdsRequest request) {
+        return R.ok(questionAdminService.batchPublish(request == null ? null : request.ids()));
     }
 
     @SaCheckPermission("doc:delete")

@@ -1,19 +1,24 @@
 <template>
-  <div class="dashboard-page">
+  <div class="dashboard-page" :class="{ 'dashboard-page--screen': screenMode }">
     <header class="dashboard-page__head">
       <div class="dashboard-page__title-wrap">
-        <h2 class="dashboard-page__title">运营概览</h2>
+        <h2 class="dashboard-page__title">{{ screenMode ? '平台数据大屏' : '运营概览' }}</h2>
         <p class="dashboard-page__sub">
           近 {{ days }} 天趋势 · 数据生成于 {{ generatedAtText }}
         </p>
       </div>
-      <DashboardRefreshBar
-        :loading="loading"
-        :days="days"
-        :last-success-at="lastSuccessAt"
-        @refresh="refresh"
-        @update:days="handleDaysChange"
-      />
+      <div class="dashboard-page__actions">
+        <el-button size="small" @click="toggleScreenMode">
+          {{ screenMode ? '退出大屏（Esc）' : '进入数据大屏' }}
+        </el-button>
+        <DashboardRefreshBar
+          :loading="loading"
+          :days="days"
+          :last-success-at="lastSuccessAt"
+          @refresh="refresh"
+          @update:days="handleDaysChange"
+        />
+      </div>
     </header>
 
     <el-alert
@@ -51,6 +56,11 @@
         title="聊天消息趋势"
         :dates="trend.dates"
         :values="trend.chatMessages"
+      />
+      <DashboardTrendChart
+        title="刷题与模考提交趋势"
+        :dates="trend.dates"
+        :values="trend.practiceAttempts ?? []"
       />
     </section>
 
@@ -94,12 +104,13 @@ const summary = ref<AdminDashboardSummary | null>(null)
 const loading = ref(false)
 const lastSuccessAt = ref<Date | null>(null)
 const errorMessage = ref('')
+const screenMode = ref(false)
 
 let refreshTimer: ReturnType<typeof setInterval> | undefined
 /** 单飞标记：上一次请求未结束时不重复发起，避免并发打爆接口 */
 let inFlight = false
 
-const trend = computed(() => summary.value?.trend ?? { dates: [], logins: [], uploads: [], chatMessages: [] })
+const trend = computed(() => summary.value?.trend ?? { dates: [], logins: [], uploads: [], chatMessages: [], practiceAttempts: [] })
 
 const generatedAtText = computed(() =>
   summary.value ? formatDateTime(summary.value.generatedAt) : '—',
@@ -159,6 +170,15 @@ function handleDaysChange(next: DashboardDays): void {
   days.value = next
 }
 
+function toggleScreenMode(): void {
+  screenMode.value = !screenMode.value
+  document.body.style.overflow = screenMode.value ? 'hidden' : ''
+}
+
+function handleScreenKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && screenMode.value) toggleScreenMode()
+}
+
 /** KPI 卡片：主指标放大，其余指标收进 hint，保持首排 4 张卡的版式 */
 const kpis = computed<KpiItem[]>(() => {
   const cards = summary.value?.cards
@@ -172,17 +192,17 @@ const kpis = computed<KpiItem[]>(() => {
       tone: cards.todayLoginFailures > 0 ? 'warning' : 'primary',
     },
     {
-      key: 'files',
-      title: '文件总数',
-      value: cards.files,
-      hint: `占用存储 ${formatBytes(cards.storageBytes)}`,
+      key: 'practice',
+      title: '刷题与模考提交',
+      value: cards.practiceAttempts ?? 0,
+      hint: `正确 ${cards.correctAttempts ?? 0}｜活跃学生 ${cards.activePracticeUsers ?? 0}`,
       tone: 'success',
     },
     {
       key: 'documents',
       title: '知识库文档',
       value: cards.documents,
-      hint: `解析失败 ${cards.failedDocuments}`,
+      hint: `文件 ${cards.files}｜占用 ${formatBytes(cards.storageBytes)}｜解析失败 ${cards.failedDocuments}`,
       tone: cards.failedDocuments > 0 ? 'warning' : 'success',
     },
     {
@@ -203,11 +223,14 @@ onMounted(() => {
   void refresh()
   startTimer()
   document.addEventListener('visibilitychange', handleVisibilityChange)
+  window.addEventListener('keydown', handleScreenKeydown)
 })
 
 onUnmounted(() => {
   stopTimer()
   document.removeEventListener('visibilitychange', handleVisibilityChange)
+  window.removeEventListener('keydown', handleScreenKeydown)
+  document.body.style.overflow = ''
 })
 </script>
 
@@ -224,6 +247,32 @@ onUnmounted(() => {
   gap: 16px;
   flex-wrap: wrap;
   margin-bottom: 12px;
+}
+
+.dashboard-page__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dashboard-page--screen {
+  position: fixed;
+  z-index: 3000;
+  inset: 0;
+  overflow: auto;
+  padding: clamp(18px, 3vw, 36px);
+  background:
+    radial-gradient(circle at 10% 10%, #e8f4e3 0, transparent 35%),
+    #f7faf8;
+}
+
+.dashboard-page--screen .dashboard-page__title {
+  font-size: clamp(22px, 2.2vw, 34px);
+}
+
+.dashboard-page--screen :deep(.dashboard-trend-chart) {
+  min-height: 320px;
 }
 
 .dashboard-page__title {
@@ -254,11 +303,6 @@ onUnmounted(() => {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 16px;
-}
-
-/* 第三张图表占满整行，避免出现半格空白 */
-.dashboard-page__charts > :nth-child(3) {
-  grid-column: 1 / -1;
 }
 
 .dashboard-page__panels {
@@ -292,8 +336,5 @@ onUnmounted(() => {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .dashboard-page__charts > :nth-child(3) {
-    grid-column: auto;
-  }
 }
 </style>

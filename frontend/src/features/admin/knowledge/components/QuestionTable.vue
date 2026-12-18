@@ -3,11 +3,13 @@
  * 题库标签页（成员 C 文档 §12.1）
  * 说明：契约 §11.5 没有题目撤回接口，页面只提供「发布」，撤回位置留占位提示，不造假接口。
  */
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ApiError } from '../../../../shared/api/request'
 import {
   approveQuestion,
+  batchApproveQuestions,
+  batchPublishQuestions,
   listQuestions,
   publishQuestion,
   removeQuestion,
@@ -51,13 +53,22 @@ const query = reactive({
   publishStatus: '' as QuestionQuery['publishStatus'],
 })
 
-const SUBJECT_OPTIONS = ['数学一', '数学二', '数学三']
+const SUBJECT_OPTIONS = [
+  { label: '数学一', value: '数学一' },
+  { label: '数学二', value: '数学二' },
+  { label: '数学三', value: '数学三' },
+  { label: '计算机 408', value: 'CS408' },
+  { label: '专业课（演示/综合）', value: '专业课' },
+]
 
 const editorVisible = ref(false)
 const importVisible = ref(false)
 const editing = ref<Question | null>(null)
 const readonly = ref(false)
 const acting = ref(false)
+const selectedIds = ref<number[]>([])
+const batchActing = ref<'' | 'approve' | 'publish'>('')
+const tableRef = ref<{ clearSelection(): void; toggleAllSelection(): void } | null>(null)
 
 async function load(): Promise<void> {
   loading.value = true
@@ -86,6 +97,9 @@ async function load(): Promise<void> {
       page_size: pageSize.value,
     })
     total.value = page.total
+    selectedIds.value = []
+    await nextTick()
+    tableRef.value?.clearSelection()
   } catch (err) {
     list.value = []
     total.value = 0
@@ -236,13 +250,90 @@ function pointNames(question: Question): string[] {
     return found?.name ?? point.name ?? `#${point.id}`
   })
 }
+
+function handleSelectionChange(rows: Question[]): void {
+  selectedIds.value = rows.map((row) => row.id)
+}
+
+function clearSelection(): void {
+  tableRef.value?.clearSelection()
+  selectedIds.value = []
+}
+
+function toggleCurrentPageSelection(): void {
+  tableRef.value?.toggleAllSelection()
+}
+
+function batchSummary(
+  verb: string,
+  result: { requested: number; processed: number; skipped: number; errors: string[] },
+): void {
+  const base = `${verb}完成：处理 ${result.processed} 道，跳过 ${result.skipped} 道，失败 ${result.errors.length} 道`
+  if (!result.errors.length) {
+    ElMessage.success(base)
+    return
+  }
+  const detail = result.errors.slice(0, 3).join('；')
+  ElMessage.warning(`${base}${result.errors.length > 3 ? `；示例：${detail}` : `：${detail}`}`)
+}
+
+async function handleBatchApprove(): Promise<void> {
+  const ids = [...selectedIds.value]
+  if (!ids.length || batchActing.value) return
+  try {
+    await ElMessageBox.confirm(
+      `将批量审核通过已选择的 ${ids.length} 道题。审核不会自动发布，之后还需执行“批量发布”。`,
+      '批量审核通过',
+      { type: 'warning', confirmButtonText: `审核 ${ids.length} 道`, cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  batchActing.value = 'approve'
+  try {
+    batchSummary('批量审核', await batchApproveQuestions(ids))
+    await load()
+  } catch (err) {
+    ElMessage.error(err instanceof ApiError ? err.message : '批量审核失败')
+  } finally {
+    batchActing.value = ''
+  }
+}
+
+async function handleBatchPublish(): Promise<void> {
+  const ids = [...selectedIds.value]
+  if (!ids.length || batchActing.value) return
+  try {
+    await ElMessageBox.confirm(
+      `将发布已选择的 ${ids.length} 道题。发布后学生端立即可见，确认继续？`,
+      '批量发布',
+      { type: 'warning', confirmButtonText: `发布 ${ids.length} 道`, cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  batchActing.value = 'publish'
+  try {
+    batchSummary('批量发布', await batchPublishQuestions(ids))
+    await load()
+  } catch (err) {
+    ElMessage.error(err instanceof ApiError ? err.message : '批量发布失败')
+  } finally {
+    batchActing.value = ''
+  }
+}
 </script>
 
 <template>
   <div class="question-table">
     <div class="question-table__toolbar">
       <el-select v-model="query.subject" size="small" clearable placeholder="全部科目" class="question-table__select--sm">
-        <el-option v-for="subject in SUBJECT_OPTIONS" :key="subject" :label="subject" :value="subject" />
+        <el-option
+          v-for="subject in SUBJECT_OPTIONS"
+          :key="subject.value"
+          :label="subject.label"
+          :value="subject.value"
+        />
       </el-select>
       <el-input
         v-model="query.keyword"
@@ -272,6 +363,35 @@ function pointNames(question: Question): string[] {
       <el-button size="small" @click="handleReset">重置</el-button>
       <el-button v-if="canOperate" size="small" type="primary" plain @click="openCreate">新增题目</el-button>
       <el-button v-if="canOperate" size="small" @click="importVisible = true">批量导入</el-button>
+      <template v-if="canOperate && selectedIds.length">
+        <el-button
+          size="small"
+          type="primary"
+          :loading="batchActing === 'approve'"
+          :disabled="batchActing !== ''"
+          @click="handleBatchApprove"
+        >
+          批量审核通过（{{ selectedIds.length }}）
+        </el-button>
+        <el-button
+          size="small"
+          type="success"
+          :loading="batchActing === 'publish'"
+          :disabled="batchActing !== ''"
+          @click="handleBatchPublish"
+        >
+          批量发布（{{ selectedIds.length }}）
+        </el-button>
+        <el-button
+          v-if="selectedIds.length < list.length"
+          size="small"
+          plain
+          @click="toggleCurrentPageSelection"
+        >
+          全选当前页
+        </el-button>
+        <el-button size="small" link @click="clearSelection">取消选择</el-button>
+      </template>
       <el-button size="small" @click="load">刷新</el-button>
     </div>
 
@@ -288,7 +408,16 @@ function pointNames(question: Question): string[] {
       <el-button size="small" @click="load">重试</el-button>
     </el-alert>
 
-    <el-table v-loading="loading" :data="list" border stripe class="question-table__table">
+    <el-table
+      ref="tableRef"
+      v-loading="loading"
+      :data="list"
+      border
+      stripe
+      class="question-table__table"
+      @selection-change="handleSelectionChange"
+    >
+      <el-table-column type="selection" width="46" fixed="left" />
       <el-table-column prop="questionCode" label="题目编号" width="180" show-overflow-tooltip />
       <el-table-column label="题干摘要" min-width="240">
         <template #default="{ row }">
@@ -374,7 +503,7 @@ function pointNames(question: Question): string[] {
         :current-page="pageNum"
         :page-size="pageSize"
         :total="total"
-        :page-sizes="[10, 20, 50]"
+        :page-sizes="[10, 20, 50, 100, 200]"
         layout="total, sizes, prev, pager, next"
         background
         @current-change="handlePageChange"

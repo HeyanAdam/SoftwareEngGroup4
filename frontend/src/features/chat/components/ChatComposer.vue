@@ -1,18 +1,5 @@
 <template>
   <div class="composer" data-persona-avoid>
-    <div class="composer__toolbar">
-      <el-select
-        :model-value="kbId ?? undefined"
-        placeholder="知识库范围（暂未开放）"
-        size="small"
-        disabled
-        class="composer__kb"
-      >
-        <el-option label="全部知识库" :value="0" />
-      </el-select>
-      <span class="composer__hint">Enter 发送 · Shift + Enter 换行</span>
-    </div>
-
     <el-input
       :model-value="modelValue"
       type="textarea"
@@ -27,38 +14,22 @@
     />
 
     <div class="composer__actions">
-      <el-tooltip content="选择本地题目截图（JPG/PNG，10MB 以内）" placement="top">
-        <el-button
-          class="composer__camera"
-          :disabled="disabled || sending"
-          plain
-          @click="openFileDialog"
-        >
-          <span class="composer__camera-icon">📎</span>上传题目图片
+      <el-dropdown
+        trigger="click"
+        :disabled="disabled || sending || docParsing"
+        @command="handleAddCommand"
+      >
+        <el-button class="composer__add" plain :loading="docParsing">
+          {{ docParsing ? '正在读取题目…' : '＋ 添加' }}
         </el-button>
-      </el-tooltip>
-      <el-tooltip content="上传题目文档（txt / md / docx / pdf），自动抽成题干文字" placement="top">
-        <el-button
-          class="composer__camera"
-          :disabled="disabled || sending"
-          plain
-          :loading="docParsing"
-          @click="openDocDialog"
-        >
-          <span class="composer__camera-icon">📄</span>{{ docParsing ? '解析中…' : '上传文档' }}
-        </el-button>
-      </el-tooltip>
-      <el-tooltip content="展开拍照/粘贴/拖拽面板" placement="top">
-        <el-button
-          class="composer__camera"
-          :disabled="disabled || sending"
-          text
-          aria-label="拍照搜题"
-          @click="emit('pick-image')"
-        >
-          <span class="composer__camera-icon">📷</span>拍照搜题
-        </el-button>
-      </el-tooltip>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item command="camera">拍照 / 粘贴题目图片</el-dropdown-item>
+            <el-dropdown-item command="album">从相册选择题目图片</el-dropdown-item>
+            <el-dropdown-item divided command="doc">导入题目文档</el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
       <!-- 真正的文件选择框：不显示，点按钮时由浏览器弹出系统选图窗口 -->
       <input
         ref="fileInput"
@@ -90,7 +61,6 @@
         {{ recognizing ? '停止' : '语音' }}
       </el-button>
       <span v-if="recognizing" class="composer__listening">正在听…</span>
-      <span class="composer__hint-inline">图片 JPG/PNG · 文档 txt/md/docx/pdf · 最大 10MB</span>
       <span class="composer__spacer" />
       <el-button v-if="!sending" type="primary" :disabled="disabled || !modelValue.trim()" @click="emit('send')">
         发送
@@ -142,6 +112,19 @@ const docParsing = ref(false)
 function openFileDialog(): void {
   if (props.disabled || props.sending) return
   fileInput.value?.click()
+}
+
+function handleAddCommand(command: string): void {
+  if (props.disabled || props.sending) return
+  if (command === 'camera') {
+    emit('pick-image')
+    return
+  }
+  if (command === 'album') {
+    openFileDialog()
+    return
+  }
+  if (command === 'doc') openDocDialog()
 }
 
 function onFileChange(event: Event): void {
@@ -247,22 +230,6 @@ function onKeydown(event: KeyboardEvent): void {
   box-shadow: none;
 }
 
-.composer__toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.composer__kb {
-  width: 200px;
-}
-
-.composer__hint {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-
 .composer :deep(.el-textarea__inner) {
   padding: 10px 12px;
   border-radius: var(--app-radius-md);
@@ -282,8 +249,9 @@ function onKeydown(event: KeyboardEvent): void {
 .composer__actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .composer__spacer {
@@ -294,23 +262,14 @@ function onKeydown(event: KeyboardEvent): void {
   display: none;
 }
 
-.composer__hint-inline {
-  font-size: 12px;
-  color: var(--el-text-color-placeholder);
-}
-
-.composer__camera {
+.composer__add {
   color: #5b6b84;
   font-weight: 500;
 }
 
-.composer__camera:hover {
+.composer__add:hover {
   color: #3f5170;
   background: #eef2f7;
-}
-
-.composer__camera-icon {
-  margin-right: 4px;
 }
 
 .composer__mic--active {
@@ -343,13 +302,8 @@ function onKeydown(event: KeyboardEvent): void {
     padding: 12px;
   }
 
-  .composer__toolbar {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .composer__kb {
-    width: 100%;
+  .composer__actions :deep(.el-button) {
+    min-width: 72px;
   }
 }
 </style>

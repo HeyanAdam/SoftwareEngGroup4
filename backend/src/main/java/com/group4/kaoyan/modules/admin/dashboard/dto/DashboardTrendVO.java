@@ -22,4 +22,6 @@ public class DashboardTrendVO {
     private List<Long> logins;
     private List<Long> uploads;
     private List<Long> chatMessages;
+    /** 每日完成作答数（含普通刷题和模考）。 */
+    private List<Long> practiceAttempts;
 }

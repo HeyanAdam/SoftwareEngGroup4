@@ -507,11 +507,11 @@ describe('老师验收项回归', () => {
     expect(page.text()).toContain('按科目浏览「数学一」')
   })
 
-  it('408 是否可用由后端返回的已收录科目决定', async () => {
+  it('零内容的科目不向学生展示，有内容后才出现', async () => {
     const page = await mountPage('/search')
 
     const cs408 = page.findAll('button').find((node) => node.text().includes('计算机 408'))
-    expect(cs408?.attributes('disabled')).toBeDefined()
+    expect(cs408).toBeUndefined()
 
     fetchSubjectsMock.mockResolvedValue({
       subjects: [
@@ -523,7 +523,7 @@ describe('老师验收项回归', () => {
     wrapper = null
     const page2 = await mountPage('/search')
     const enabled = page2.findAll('button').find((node) => node.text().includes('计算机 408'))
-    expect(enabled?.attributes('disabled')).toBeUndefined()
+    expect(enabled?.text()).toContain('4')
   })
 
   it('结果卡知识点可点，点击后按 knowledgePointId 重新筛选', async () => {
@@ -614,8 +614,8 @@ describe('老师验收项回归', () => {
     expect(rows[0].find('.suggestion-list__icon').exists()).toBe(true)
     expect(rows[0].find('em').text()).toBe('中直定理')
     expect(rows[1].find('em').exists()).toBe(false)
-    expect(rows[1].text()).toBe('中值定理')
-    expect(wrapper!.find('.suggestion-list__kind').exists()).toBe(false)
+    expect(rows[1].text()).toContain('中值定理')
+    expect(rows[1].find('.suggestion-list__kind').text()).toBe('纠错')
   })
 
   it('错字：输入框保留原词，结果直接按正确词召回且不额外显示纠错横幅', async () => {

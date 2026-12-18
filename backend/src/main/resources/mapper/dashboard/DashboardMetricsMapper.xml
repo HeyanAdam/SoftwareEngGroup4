@@ -55,6 +55,19 @@
           AND create_time &lt; #{end}
     </select>
 
+    <!-- 学习数据：只统计已经完成判分的作答，不把仅开始未提交的记录算进来 -->
+    <select id="countPracticeAttempts" resultType="long">
+        SELECT COUNT(*) FROM question_attempt WHERE correct IS NOT NULL
+    </select>
+
+    <select id="countCorrectAttempts" resultType="long">
+        SELECT COUNT(*) FROM question_attempt WHERE correct = 1
+    </select>
+
+    <select id="countActivePracticeUsers" resultType="long">
+        SELECT COUNT(DISTINCT user_id) FROM question_attempt WHERE correct IS NOT NULL
+    </select>
+
     <!-- 趋势：只返回有数据的日期，缺失日期由 Java 端补 0 -->
     <select id="dailyLogins" resultType="com.group4.kaoyan.modules.admin.dashboard.dto.DailyCountDTO">
         SELECT DATE_FORMAT(create_time, '%m-%d') AS stat_date,
@@ -84,6 +97,17 @@
         FROM chat_message
         WHERE create_time &gt;= #{start}
           AND create_time &lt; #{end}
+        GROUP BY stat_date
+        ORDER BY stat_date
+    </select>
+
+    <select id="dailyPracticeAttempts" resultType="com.group4.kaoyan.modules.admin.dashboard.dto.DailyCountDTO">
+        SELECT DATE_FORMAT(submitted_at, '%m-%d') AS stat_date,
+               COUNT(*)                           AS total
+        FROM question_attempt
+        WHERE correct IS NOT NULL
+          AND submitted_at &gt;= #{start}
+          AND submitted_at &lt; #{end}
         GROUP BY stat_date
         ORDER BY stat_date
     </select>

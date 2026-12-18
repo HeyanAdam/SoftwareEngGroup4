@@ -335,6 +335,14 @@ export interface ImportResult {
   errors: string[]
 }
 
+/** 批量审核/发布结果：逐题处理，失败项不阻断其他合法题目 */
+export interface BatchQuestionResult {
+  requested: number
+  processed: number
+  skipped: number
+  errors: string[]
+}
+
 /** 重建向量结果（后端 RebuildResp(documentCount)） */
 export interface RebuildResult {
   documentCount: number

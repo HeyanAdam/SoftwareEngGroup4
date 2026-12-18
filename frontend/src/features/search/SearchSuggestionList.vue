@@ -27,6 +27,7 @@
         :html="item.highlight || item.text"
         :fallback="item.text"
       />
+      <span class="suggestion-list__kind">{{ kindLabel(item.kind) }}</span>
     </button>
   </div>
 </template>
@@ -47,6 +48,16 @@ withDefaults(
   }>(),
   { items: () => [], activeIndex: -1, loading: false },
 )
+
+function kindLabel(kind: SuggestionItem['kind']): string {
+  return {
+    KNOWLEDGE_POINT: '知识点',
+    DOCUMENT: '资料',
+    CORRECTION: '纠错',
+    RECENT_SEARCH: '最近',
+    HOT_SEARCH: '热门',
+  }[kind]
+}
 
 const emit = defineEmits<{
   select: [item: SuggestionItem]
@@ -106,6 +117,8 @@ const emit = defineEmits<{
 }
 
 .suggestion-list__text {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -115,6 +128,15 @@ const emit = defineEmits<{
   font-style: normal;
   font-weight: 600;
   color: var(--app-color-danger);
+}
+
+.suggestion-list__kind {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: var(--app-color-text-muted);
+  font-size: 11px;
+  background: #f2f4f3;
 }
 
 @media (max-width: 640px) {

@@ -2,6 +2,9 @@ package com.group4.kaoyan.modules.question.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.common.ErrorCode;
 import com.group4.kaoyan.common.StudyTimeUtils;
@@ -37,10 +40,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -68,6 +69,38 @@ public class QuestionPracticeService {
     private final TodayCacheEvictor todayCacheEvictor;
     private final ObjectMapper objectMapper;
     private final Clock studyClock;
+
+    /**
+     * 学生端练习目录：只查询已审核、已发布题目，返回题面与目录分页，不泄漏答案。
+     */
+    public QuestionCatalogPage catalog(String subject, int pageNum, int pageSize) {
+        int safePage = Math.max(1, pageNum);
+        int safeSize = Math.max(1, Math.min(50, pageSize));
+        String normalizedSubject = subject == null ? "" : subject.trim();
+        LambdaQueryWrapper<Question> query = new LambdaQueryWrapper<Question>()
+                .eq(Question::getReviewStatus, KnowledgeConstants.REVIEW_APPROVED)
+                .eq(Question::getPublishStatus, KnowledgeConstants.PUBLISH_PUBLISHED)
+                .eq(!normalizedSubject.isBlank(), Question::getSubject, normalizedSubject)
+                .orderByDesc(Question::getUpdateTime)
+                .orderByAsc(Question::getId);
+        IPage<Question> result = questionMapper.selectPage(new Page<>(safePage, safeSize), query);
+        List<QuestionCatalogItem> items = result.getRecords().stream()
+                .map(this::toCatalogItem)
+                .toList();
+        return new QuestionCatalogPage(items, result.getTotal(), questionMapper.selectPublishedSubjects());
+    }
+
+    private QuestionCatalogItem toCatalogItem(Question question) {
+        List<QuestionPracticeVO.KnowledgePointBrief> points = new ArrayList<>();
+        for (Long kpId : questionKpMapper.selectPrimaryKpIds(question.getId())) {
+            KnowledgePoint kp = knowledgePointMapper.selectById(kpId);
+            if (kp != null) {
+                points.add(new QuestionPracticeVO.KnowledgePointBrief(kp.getId(), kp.getName()));
+            }
+        }
+        return new QuestionCatalogItem(question.getId(), question.getStem(), question.getSubject(),
+                question.getType(), question.getDifficulty(), points);
+    }
 
     public QuestionPracticeVO practice(Long questionId) {
         Question question = requirePracticeable(questionId);
@@ -256,45 +289,7 @@ public class QuestionPracticeService {
 
     /** 判分：统一 trim + 大写；多选题按集合比较，判断题归一化。 */
     static boolean judge(String answer, String correctAnswer, String type) {
-        if (correctAnswer == null) {
-            return false;
-        }
-        String submitted = normalize(answer);
-        String expected = normalize(correctAnswer);
-        if ("MULTIPLE_CHOICE".equals(type)) {
-            return normalizeMulti(submitted).equals(normalizeMulti(expected));
-        }
-        if ("TRUE_FALSE".equals(type)) {
-            return normalizeBoolean(submitted).equals(normalizeBoolean(expected));
-        }
-        return submitted.equals(expected);
-    }
-
-    private static String normalize(String value) {
-        return value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
-    }
-
-    private static String normalizeMulti(String value) {
-        if (value.isEmpty()) {
-            return "";
-        }
-        String[] parts = value.replace('，', ',').replace('；', ';').split("[,;]");
-        return java.util.Arrays.stream(parts)
-                .map(String::trim)
-                .filter(part -> !part.isEmpty())
-                .sorted(Comparator.naturalOrder())
-                .reduce((a, b) -> a + "," + b)
-                .orElse("");
-    }
-
-    private static String normalizeBoolean(String value) {
-        if (List.of("正确", "对", "√", "T", "TRUE").contains(value)) {
-            return "TRUE";
-        }
-        if (List.of("错误", "错", "×", "F", "FALSE").contains(value)) {
-            return "FALSE";
-        }
-        return value;
+        return QuestionJudge.judge(answer, correctAnswer, type);
     }
 
     private static boolean isHard(String difficulty) {
