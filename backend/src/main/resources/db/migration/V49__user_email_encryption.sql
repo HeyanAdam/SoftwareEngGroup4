@@ -1,4 +1,12 @@
--- V48: 数据库敏感数据加密配套（安全策略第 2 条）
+-- V49: 数据库敏感数据加密配套（安全策略第 2 条）
+--
+-- 号段说明：本迁移原为 V48，rebase 到最新 main 时与丙的 V48__mock_exam.sql
+--          （PR #109 已合入）撞号。main 的号已生效且可能已有人执行，按"后合入者让号"
+--          的惯例改到 V49；两个文件内容没有任何关联，只是版本号相邻。
+--          若你本地库此前已执行过旧编号的 V48（description = user email encryption），
+--          需要把 flyway_schema_history 里那一条的 version 改成 49、script 改成
+--          V49__user_email_encryption.sql，否则会报 resolved migration not applied
+--          或重复加列。
 --
 -- 背景：sys_user.email 之前是明文。改成本项目自研的 AES-256-GCM 字段加密后，
 -- 同一个邮箱每次加密的密文都不同（IV 随机），数据库无法再用 `where email = ?` 查询，
