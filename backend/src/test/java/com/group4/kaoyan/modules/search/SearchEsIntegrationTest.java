@@ -71,8 +71,7 @@ class SearchEsIntegrationTest {
         correctionService = new SearchCorrectionService(client, properties);
         searchService = new SearchService(client, properties, objectMapper,
                 mock(SearchHistoryService.class), correctionService);
-        suggestionService = new SuggestionService(mock(SearchHistoryMapper.class), client,
-                searchService, correctionService, properties);
+        suggestionService = new SuggestionService(client, searchService, correctionService, properties);
         // 每次联调都从当前 mapping 重建一次，避免复用上一轮旧结构（例如题目索引早期没有 id）
         indexService.reindex(new ReindexRequest("ALL", null, null, null));
     }

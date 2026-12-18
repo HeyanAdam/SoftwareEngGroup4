@@ -98,6 +98,9 @@ public class DashboardStatisticsService implements DashboardSummaryProvider {
         cards.setConversations(metricsMapper.countConversations());
         cards.setChatMessages(metricsMapper.countMessages());
         cards.setTodayChatMessages(metricsMapper.countMessagesBetween(todayStart, tomorrowStart));
+        cards.setPracticeAttempts(metricsMapper.countPracticeAttempts());
+        cards.setCorrectAttempts(metricsMapper.countCorrectAttempts());
+        cards.setActivePracticeUsers(metricsMapper.countActivePracticeUsers());
         return cards;
     }
 
@@ -114,6 +117,8 @@ public class DashboardStatisticsService implements DashboardSummaryProvider {
         trend.setLogins(fillMissing(dateList, metricsMapper.dailyLogins(rangeStart, tomorrowStart)));
         trend.setUploads(fillMissing(dateList, metricsMapper.dailyUploads(rangeStart, tomorrowStart)));
         trend.setChatMessages(fillMissing(dateList, metricsMapper.dailyChatMessages(rangeStart, tomorrowStart)));
+        trend.setPracticeAttempts(fillMissing(dateList,
+                metricsMapper.dailyPracticeAttempts(rangeStart, tomorrowStart)));
         return trend;
     }
 

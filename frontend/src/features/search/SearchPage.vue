@@ -221,13 +221,13 @@ const emptyDescription = computed(() => {
   if (query.subjectCode !== 'ALL') {
     const subject = subjects.value.find((item) => item.code === query.subjectCode)
     if (subject && subject.documentCount === 0) {
-      return `${subject.name}资料尚未导入，导入并发布后即可在这里浏览。`
+      return `${subject.name}暂时没有可浏览的资料，可以换一个科目或关键词。`
     }
   }
   const available = subjects.value.filter((item) => item.documentCount > 0)
   const scope = available.length
     ? `知识库当前收录：${available.map((item) => `${item.name}（${item.documentCount} 份）`).join('、')}`
-    : '知识库暂未返回已收录科目'
+    : '当前没有可浏览的资料'
   return `${scope}。换关键词或清空筛选后再试。`
 })
 

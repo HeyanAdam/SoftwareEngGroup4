@@ -68,6 +68,9 @@ public class QuestionAdminService {
     public record ImportResult(int created, int updated, int skipped, List<String> errors) {
     }
 
+    public record BatchResult(int requested, int processed, int skipped, List<String> errors) {
+    }
+
     // ---------- 查询 ----------
 
     public R.PageData<QuestionVO> list(long pageNum, long pageSize, String subject,
@@ -171,15 +174,47 @@ public class QuestionAdminService {
         if (KnowledgeConstants.REVIEW_APPROVED.equals(q.getReviewStatus())) {
             return toVo(q);
         }
+        approveRecord(q);
+        questionBankMatchService.invalidate();
+        log.info("题目审核通过 questionId={}", id);
+        return get(id);
+    }
+
+    /** 批量审核通过；逐题复用单题状态机，已通过题目记为跳过。 */
+    @Transactional
+    public BatchResult batchApprove(List<Long> rawIds) {
+        List<Long> ids = normalizeBatchIds(rawIds);
+        int processed = 0;
+        int skipped = 0;
+        List<String> errors = new ArrayList<>();
+        for (Long id : ids) {
+            Question q = questionMapper.selectById(id);
+            if (q == null) {
+                errors.add("题目 " + id + "：题目不存在");
+                continue;
+            }
+            if (KnowledgeConstants.REVIEW_APPROVED.equals(q.getReviewStatus())) {
+                skipped++;
+                continue;
+            }
+            approveRecord(q);
+            processed++;
+            log.info("批量审核通过 questionId={}", id);
+        }
+        if (processed > 0) {
+            questionBankMatchService.invalidate();
+        }
+        return new BatchResult(ids.size(), processed, skipped, errors);
+    }
+
+    private void approveRecord(Question q) {
+        Long id = q.getId();
         questionMapper.update(null, Wrappers.<Question>lambdaUpdate()
                 .eq(Question::getId, id)
                 .set(Question::getReviewStatus, KnowledgeConstants.REVIEW_APPROVED)
                 .setSql("version = version + 1")
                 .set(Question::getUpdateTime, LocalDateTime.now()));
         searchIndexSyncProducer.questionUpsert(id);
-        questionBankMatchService.invalidate();
-        log.info("题目审核通过 questionId={}", id);
-        return get(id);
     }
 
     /** 发布；必须已审核通过且至少一个 PRIMARY 知识点 */
@@ -192,18 +227,62 @@ public class QuestionAdminService {
         if (!KnowledgeConstants.REVIEW_APPROVED.equals(q.getReviewStatus())) {
             throw new BizException("题目未审核通过，不能发布");
         }
-        if (!hasPrimary(id)) {
+        validatePublishable(q);
+        publishRecord(q);
+        questionBankMatchService.invalidate();
+        log.info("题目已发布 questionId={}", id);
+        return get(id);
+    }
+
+    /** 批量发布；未审核、缺主知识点或不存在时记录失败项，不阻断其他合法题目。 */
+    @Transactional
+    public BatchResult batchPublish(List<Long> rawIds) {
+        List<Long> ids = normalizeBatchIds(rawIds);
+        int processed = 0;
+        int skipped = 0;
+        List<String> errors = new ArrayList<>();
+        for (Long id : ids) {
+            Question q = questionMapper.selectById(id);
+            if (q == null) {
+                errors.add("题目 " + id + "：题目不存在");
+                continue;
+            }
+            if (KnowledgeConstants.PUBLISH_PUBLISHED.equals(q.getPublishStatus())) {
+                skipped++;
+                continue;
+            }
+            if (!KnowledgeConstants.REVIEW_APPROVED.equals(q.getReviewStatus())) {
+                errors.add("题目 " + id + "：题目未审核通过，不能发布");
+                continue;
+            }
+            if (!hasPrimary(id)) {
+                errors.add("题目 " + id + "：至少需要一个 PRIMARY 知识点");
+                continue;
+            }
+            publishRecord(q);
+            processed++;
+            log.info("批量发布题目 questionId={}", id);
+        }
+        if (processed > 0) {
+            questionBankMatchService.invalidate();
+        }
+        return new BatchResult(ids.size(), processed, skipped, errors);
+    }
+
+    private void validatePublishable(Question q) {
+        if (!hasPrimary(q.getId())) {
             throw new BizException("题目至少需要一个 PRIMARY 知识点，不能发布");
         }
+    }
+
+    private void publishRecord(Question q) {
+        Long id = q.getId();
         questionMapper.update(null, Wrappers.<Question>lambdaUpdate()
                 .eq(Question::getId, id)
                 .set(Question::getPublishStatus, KnowledgeConstants.PUBLISH_PUBLISHED)
                 .setSql("version = version + 1")
                 .set(Question::getUpdateTime, LocalDateTime.now()));
         searchIndexSyncProducer.questionUpsert(id);
-        questionBankMatchService.invalidate();
-        log.info("题目已发布 questionId={}", id);
-        return get(id);
     }
 
     @Transactional
@@ -428,6 +507,25 @@ public class QuestionAdminService {
             throw new BizException(404, "题目不存在：" + id);
         }
         return q;
+    }
+
+    private static List<Long> normalizeBatchIds(List<Long> rawIds) {
+        if (rawIds == null || rawIds.isEmpty()) {
+            throw new BizException("请选择要处理的题目");
+        }
+        LinkedHashSet<Long> unique = new LinkedHashSet<>();
+        for (Long id : rawIds) {
+            if (id != null) {
+                unique.add(id);
+            }
+        }
+        if (unique.isEmpty()) {
+            throw new BizException("请选择要处理的题目");
+        }
+        if (unique.size() > 200) {
+            throw new BizException("单次批量操作最多 200 道题");
+        }
+        return new ArrayList<>(unique);
     }
 
     private QuestionVO toVo(Question q) {

@@ -115,7 +115,8 @@ class AdminDashboardContractTest {
 
         List<String> cardFields = List.of("totalUsers", "enabledUsers", "todayLogins",
                 "todayLoginFailures", "files", "storageBytes", "documents", "failedDocuments",
-                "conversations", "chatMessages", "todayChatMessages");
+                "conversations", "chatMessages", "todayChatMessages", "practiceAttempts",
+                "correctAttempts", "activePracticeUsers");
         for (String field : cardFields) {
             assertTrue(root.get("cards").has(field), "cards 缺少字段：" + field);
         }

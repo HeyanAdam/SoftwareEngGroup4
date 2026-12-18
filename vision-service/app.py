@@ -294,12 +294,13 @@ async def transcribe(file: UploadFile = File(...)) -> dict[str, Any]:
             tmp_path.unlink(missing_ok=True)
 
 
-def run_ocr(image_bytes: bytes) -> list[str]:
-    """返回按行文字，尽量兼容 PaddleOCR 2.x / 3.x 两种返回结构。"""
+def run_ocr(image_bytes: bytes) -> tuple[list[str], list[float]]:
+    """返回按行文字及其模型识别分数，兼容 PaddleOCR 2.x / 3.x。"""
     image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
     array = np.array(image)
     ocr = get_ocr()
     lines: list[str] = []
+    kept_scores: list[float] = []
 
     if hasattr(ocr, "predict"):
         results = ocr.predict(array)
@@ -312,6 +313,7 @@ def run_ocr(image_bytes: bytes) -> list[str]:
                 score = float(scores[index]) if index < len(scores) else 1.0
                 if score >= 0.5 and str(text).strip():
                     lines.append(str(text).strip())
+                    kept_scores.append(score)
     else:
         results = ocr.ocr(array, cls=False)
         for page in results or []:
@@ -321,7 +323,8 @@ def run_ocr(image_bytes: bytes) -> list[str]:
                 content, score = row[1][0], float(row[1][1])
                 if score >= 0.5 and str(content).strip():
                     lines.append(str(content).strip())
-    return lines
+                    kept_scores.append(score)
+    return lines, kept_scores
 
 
 def normalize(text: str) -> str:
@@ -386,14 +389,17 @@ def extract_formulas(lines: list[str]) -> list[str]:
     return formulas[:6]
 
 
-def build_confidence(base_score: float, subject_score: float, line_count: int) -> float:
-    """命中越集中、文字越多，置信度越高；没有命中给 0.45，让前端提示用户核对。"""
+def build_confidence(base_score: float, subject_score: float, line_count: int,
+                     ocr_quality: float) -> float:
+    """综合 OCR 识别分数与知识点命中情况；任一环节把握低都会限制最终结果。"""
     if base_score <= 0:
         return 0.45
-    confidence = 0.5 + min(0.3, base_score / 12.0) + min(0.15, subject_score / 6.0)
+    keyword_confidence = 0.5 + min(0.3, base_score / 12.0) + min(0.15, subject_score / 6.0)
     if line_count <= 2:
-        confidence -= 0.1
-    return round(max(0.3, min(0.95, confidence)), 2)
+        keyword_confidence -= 0.1
+    # 知识点分数只能说明“像这个科目”，不能越过 PaddleOCR 自身给出的识别把握。
+    ocr_cap = 0.55 + max(0.0, min(1.0, ocr_quality)) * 0.4
+    return round(max(0.3, min(0.95, keyword_confidence, ocr_cap)), 2)
 
 
 @app.get("/health")
@@ -442,7 +448,7 @@ async def recognize_url(payload: dict[str, str]) -> dict[str, Any]:
 
 def recognize_bytes(image_bytes: bytes) -> dict[str, Any]:
     try:
-        lines = run_ocr(image_bytes)
+        lines, ocr_scores = run_ocr(image_bytes)
     except HTTPException:
         raise
     except Exception as exc:  # OCR 内部异常按可重试处理
@@ -457,7 +463,8 @@ def recognize_bytes(image_bytes: bytes) -> dict[str, Any]:
     subject, subject_score = detect_subject(text, scored)
     knowledge_points = [item["name"] for item, _ in scored[:3]]
     top_score = scored[0][1] if scored else 0.0
-    confidence = build_confidence(top_score, subject_score, len(lines))
+    ocr_quality = sum(ocr_scores) / len(ocr_scores) if ocr_scores else 0.5
+    confidence = build_confidence(top_score, subject_score, len(lines), ocr_quality)
 
     result = {
         "subject": subject,
@@ -466,8 +473,10 @@ def recognize_bytes(image_bytes: bytes) -> dict[str, Any]:
         "options": extract_options(lines),
         "knowledgePoints": knowledge_points,
         "confidence": confidence,
+        "ocrConfidence": round(ocr_quality, 4),
     }
-    log.info("识别完成 subject=%s kp=%s confidence=%s", subject, knowledge_points, confidence)
+    log.info("识别完成 subject=%s kp=%s confidence=%s ocrConfidence=%.4f",
+             subject, knowledge_points, confidence, ocr_quality)
     return result
 
 

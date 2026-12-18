@@ -26,14 +26,14 @@ public class AiProperties {
      *
      * <ul>
      *   <li>{@code provider}：openai（默认，真实 DeepSeek）/ mock</li>
-     *   <li>{@code visionProvider}：local（真实视觉模型）/ mock（默认，无模型电脑用）</li>
+     *   <li>{@code visionProvider}：local（默认，调用共享 OCR 服务）/ mock（仅测试或显式演示）</li>
      *   <li>{@code retrievalProvider}：real（Milvus 检索）/ mock（固定资料片段）</li>
      * </ul>
      */
     @Data
     public static class Ai {
         private String provider = "openai";
-        private String visionProvider = "mock";
+        private String visionProvider = "local";
         private String retrievalProvider = "real";
         /** Mock 视觉识别的默认场景：MathNormal / EnglishNormal / LowConfidence / Timeout / Unsupported */
         private String visionScenario = "MathNormal";

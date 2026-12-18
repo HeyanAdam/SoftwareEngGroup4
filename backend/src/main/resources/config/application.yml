@@ -54,6 +54,8 @@ spring:
     baseline-version: 0
     clean-disabled: true
     validate-on-migrate: true
+    # 允许补执行"版本号小于已应用最大版本"的迁移（如多人分支合并后补进来的 V32/V33）
+    out-of-order: true
 
   # ========== Redis 配置 ==========
   data:
@@ -175,11 +177,11 @@ kaoyan:
     allowed-origins: ${KAOYAN_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   # AI 能力开关：切换模型只改这里，不改源码
   # provider=openai 走真实 DeepSeek；mock 走固定引导式回答（无模型电脑）
-  # vision-provider=local 走真实视觉模型；mock 走五种确定性场景
+  # vision-provider=local 走真实 OCR 服务；只有测试/离线演示显式设 mock 时才返回固定样例
   # retrieval-provider=real 走 Milvus；mock 返回固定资料片段（不连 Milvus）
   ai:
     provider: ${AI_PROVIDER:openai}
-    vision-provider: ${AI_VISION_PROVIDER:mock}
+    vision-provider: ${AI_VISION_PROVIDER:local}
     retrieval-provider: ${AI_RETRIEVAL_PROVIDER:real}
     vision-scenario: ${AI_VISION_SCENARIO:MathNormal}
     mock-stream-delay-millis: ${AI_MOCK_STREAM_DELAY_MS:120}

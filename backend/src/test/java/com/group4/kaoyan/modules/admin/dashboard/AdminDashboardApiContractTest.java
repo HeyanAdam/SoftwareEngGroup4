@@ -70,12 +70,16 @@ class AdminDashboardApiContractTest {
         cards.setConversations(64L);
         cards.setChatMessages(980L);
         cards.setTodayChatMessages(120L);
+        cards.setPracticeAttempts(624L);
+        cards.setCorrectAttempts(478L);
+        cards.setActivePracticeUsers(92L);
 
         DashboardTrendVO trend = new DashboardTrendVO();
         trend.setDates(List.of("11-15", "11-16", "11-17", "11-18", "11-19", "11-20", "11-21"));
         trend.setLogins(List.of(10L, 14L, 13L, 20L, 26L, 31L, 45L));
         trend.setUploads(List.of(2L, 5L, 4L, 9L, 12L, 14L, 18L));
         trend.setChatMessages(List.of(30L, 42L, 38L, 65L, 80L, 96L, 120L));
+        trend.setPracticeAttempts(List.of(18L, 24L, 31L, 40L, 52L, 67L, 84L));
 
         DashboardSystemVO system = new DashboardSystemVO();
         system.setMysql("UP");

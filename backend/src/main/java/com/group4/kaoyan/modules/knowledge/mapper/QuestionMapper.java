@@ -15,4 +15,9 @@ public interface QuestionMapper extends BaseMapper<Question> {
     @Select("SELECT * FROM question "
             + "WHERE subject = #{subject} AND review_status = 'APPROVED' AND publish_status = 'PUBLISHED'")
     List<Question> selectPublishedBySubject(@Param("subject") String subject);
+
+    /** 学生练习页可用的学科，只从已审核且已发布的题目中统计。 */
+    @Select("SELECT DISTINCT subject FROM question "
+            + "WHERE review_status = 'APPROVED' AND publish_status = 'PUBLISHED' ORDER BY subject")
+    List<String> selectPublishedSubjects();
 }

@@ -2,9 +2,16 @@
 
 不训练任何模型：**PaddleOCR 提字 + 知识点词典匹配出科目/知识点**；另含 **faster-whisper 本地音频转写**（`POST /transcribe`，面试训练录音转文字）。所有依赖、模型缓存都在 D 盘。
 
+## 团队只部署一份，客户端统一调一个地址
+
+- 不需要每位同学或每台手机各装一份模型。把一个 `vision-service` 部署在团队服务器、云主机或最终演示机上，学生端只调用 Java 后端，再由 Java 后端访问该识别服务。
+- 多个后端实例不在同一台机器时，通过环境变量 `AI_LOCAL_VISION_URL=http://识别服务主机:8300/recognize` 指向同一服务；默认的 `127.0.0.1` 仅适用于识别服务和 Java 后端同机运行。
+- 只有测试或明确展示固定示例时才设置 `AI_VISION_PROVIDER=mock`。正式环境默认使用 `AI_VISION_PROVIDER=local`，识别失败会提示重试，不会把写死样例伪装成 93% 识别结果。
+- 手机不能把部署电脑的 `localhost` 当成识别地址。生产环境应由后端通过 HTTPS 访问共享识别服务，并按需限制内网访问和上传大小。
+
 ## 目录
 ```
-D:\SoftwareEngGroup4-latest\vision-service\
+<仓库>\vision-service\
 ├─ .venv\                    # Python 3.13 虚拟环境（依赖都在这）
 ├─ .paddle-cache\            # PaddleOCR 模型缓存（约 100MB，别删）
 ├─ .whisper-cache\           # faster-whisper 模型缓存（small int8 约 500MB，别删）
@@ -17,7 +24,7 @@ D:\SoftwareEngGroup4-latest\vision-service\
 
 ## 启动
 ```powershell
-pwsh -File D:\SoftwareEngGroup4-latest\vision-service\start-service.ps1
+pwsh -File .\vision-service\start-service.ps1
 ```
 启动后访问 http://127.0.0.1:8300/health 应返回 `{"status":"ok","knowledgePoints":"24","whisper":"not_loaded"}`（`whisper` 在首次调用 `/transcribe` 加载模型后变为 `ready`）。
 
@@ -40,7 +47,8 @@ curl.exe -X POST http://127.0.0.1:8300/recognize-url -H "Content-Type: applicati
   "formulas": [],
   "options": [],
   "knowledgePoints": ["体系结构"],
-  "confidence": 0.76
+  "confidence": 0.76,
+  "ocrConfidence": 0.93
 }
 ```
 

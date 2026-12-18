@@ -23,6 +23,9 @@ export interface DashboardCards {
   conversations: number
   chatMessages: number
   todayChatMessages: number
+  practiceAttempts?: number
+  correctAttempts?: number
+  activePracticeUsers?: number
 }
 
 /**
@@ -35,6 +38,7 @@ export interface DashboardTrend {
   logins: number[]
   uploads: number[]
   chatMessages: number[]
+  practiceAttempts?: number[]
 }
 
 /**

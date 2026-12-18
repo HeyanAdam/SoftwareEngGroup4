@@ -342,9 +342,8 @@ async function handleSelectFile(file: File): Promise<void> {
 }
 
 /**
- * 输入框里选了题目文档（txt / md / docx / pdf）：
- * 后端抽出纯文本后直接填进输入框，学生确认/微调再发送，
- * 不产生异步识别任务，也不占图片附件。
+ * “导入题目文档”用于试卷/题干文件：后端提取题干后填入输入框，
+ * 由学生确认或修改后再发送。它不冒充“学习资料知识库上传”。
  */
 async function handleSelectDoc(file: File): Promise<void> {
   if (chat.sending || chat.status === 'closed') return
@@ -359,9 +358,9 @@ async function handleSelectDoc(file: File): Promise<void> {
     draft.value = result.text
     await nextTick()
     if (result.truncated) {
-      ElMessage.warning(`《${result.fileName}》较长，已截取前 ${result.charCount} 字，可自行删减`)
+      ElMessage.warning(`已读取《${result.fileName}》前 ${result.charCount} 字，请确认题干后发送`)
     } else {
-      ElMessage.success(`已从《${result.fileName}》提取 ${result.charCount} 字，确认后点发送`)
+      ElMessage.success(`已读取《${result.fileName}》，请确认题干后发送`)
     }
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '文档解析失败，请换个文件重试')

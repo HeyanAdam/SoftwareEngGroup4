@@ -58,6 +58,10 @@ class DashboardStatisticsServiceTest {
         when(metricsMapper.dailyLogins(any(), any())).thenReturn(List.of());
         when(metricsMapper.dailyUploads(any(), any())).thenReturn(List.of());
         when(metricsMapper.dailyChatMessages(any(), any())).thenReturn(List.of());
+        when(metricsMapper.countPracticeAttempts()).thenReturn(0L);
+        when(metricsMapper.countCorrectAttempts()).thenReturn(0L);
+        when(metricsMapper.countActivePracticeUsers()).thenReturn(0L);
+        when(metricsMapper.dailyPracticeAttempts(any(), any())).thenReturn(List.of());
         when(systemProvider.current()).thenReturn(new com.group4.kaoyan.modules.admin.dashboard.dto.DashboardSystemVO());
     }
 
@@ -80,6 +84,7 @@ class DashboardStatisticsServiceTest {
         assertEquals(7, trend.getLogins().size());
         assertEquals(7, trend.getUploads().size());
         assertEquals(7, trend.getChatMessages().size());
+        assertEquals(7, trend.getPracticeAttempts().size());
     }
 
     @Test
@@ -109,6 +114,7 @@ class DashboardStatisticsServiceTest {
         assertEquals(0L, summary.getCards().getStorageBytes());
         assertEquals(0L, summary.getCards().getTodayChatMessages());
         assertEquals(List.of(0L, 0L, 0L, 0L, 0L, 0L, 0L), summary.getTrend().getChatMessages());
+        assertEquals(List.of(0L, 0L, 0L, 0L, 0L, 0L, 0L), summary.getTrend().getPracticeAttempts());
     }
 
     @Test

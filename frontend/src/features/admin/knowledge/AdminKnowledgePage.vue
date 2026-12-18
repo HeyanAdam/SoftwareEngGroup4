@@ -115,6 +115,8 @@ async function loadBases(): Promise<void> {
       documents.value = []
       docTotal.value = 0
       pointTree.value = []
+      // 题库与知识点是全局内容，不依赖知识库；没有知识库时直接进入题库审核。
+      activeTab.value = 'questions'
       return
     }
     const stillExists = bases.value.some((item) => item.id === activeKbId.value)

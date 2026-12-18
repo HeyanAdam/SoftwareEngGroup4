@@ -168,4 +168,39 @@ class QuestionAdminServiceTest {
         assertTrue(result.errors().isEmpty());
         verify(questionMapper, never()).update(any(), any());
     }
+
+    @Test
+    @DisplayName("批量审核去重、跳过已通过题目并逐题通过待审核题目")
+    void batchApproveProcessesOnlyPendingQuestions() {
+        when(questionMapper.selectById(1L)).thenReturn(question(1L, "PENDING_REVIEW", "DRAFT"));
+        when(questionMapper.selectById(2L)).thenReturn(question(2L, "APPROVED", "DRAFT"));
+
+        QuestionAdminService.BatchResult result = service.batchApprove(List.of(1L, 2L, 1L));
+
+        assertEquals(2, result.requested());
+        assertEquals(1, result.processed());
+        assertEquals(1, result.skipped());
+        assertTrue(result.errors().isEmpty());
+        verify(questionMapper).update(any(), any());
+    }
+
+    @Test
+    @DisplayName("批量发布逐题校验：合法题发布，未审核/缺主知识点报错，已发布跳过")
+    void batchPublishValidatesEachQuestion() {
+        when(questionMapper.selectById(1L)).thenReturn(question(1L, "APPROVED", "DRAFT"));
+        when(questionMapper.selectById(2L)).thenReturn(question(2L, "PENDING_REVIEW", "DRAFT"));
+        when(questionMapper.selectById(3L)).thenReturn(question(3L, "APPROVED", "DRAFT"));
+        when(questionMapper.selectById(4L)).thenReturn(question(4L, "APPROVED", "PUBLISHED"));
+        when(questionKpMapper.selectCount(any())).thenReturn(1L, 0L);
+
+        QuestionAdminService.BatchResult result =
+                service.batchPublish(List.of(1L, 2L, 3L, 4L));
+
+        assertEquals(4, result.requested());
+        assertEquals(1, result.processed());
+        assertEquals(1, result.skipped());
+        assertEquals(2, result.errors().size());
+        assertTrue(result.errors().get(0).contains("未审核通过"));
+        assertTrue(result.errors().get(1).contains("PRIMARY 知识点"));
+    }
 }

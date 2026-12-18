@@ -137,7 +137,6 @@ import AppSectionCard from '../../../shared/components/AppSectionCard.vue'
 import AppAsyncState from '../../../shared/components/AppAsyncState.vue'
 import { ApiError } from '../../../shared/api/request'
 import { useAdminAuthStore } from '../../../app/stores/adminAuth'
-import { listSchools } from '../../school/api/school.api'
 import {
   CATEGORY_META,
   formatDateTime,
@@ -148,6 +147,7 @@ import {
   adminCreateNotice,
   adminGetNotice,
   adminListNotices,
+  adminListSchoolOptions,
   adminPublishNotice,
   adminUpdateNotice,
   type NoticeAdminSummary,
@@ -295,7 +295,7 @@ async function preview(id: number): Promise<void> {
 onMounted(async () => {
   await load(1)
   try {
-    const result = await listSchools({ page: 1, size: 100 })
+    const result = await adminListSchoolOptions()
     schoolOptions.value = result.items.map((item) => ({ id: item.id, name: item.name }))
   } catch {
     schoolOptions.value = []

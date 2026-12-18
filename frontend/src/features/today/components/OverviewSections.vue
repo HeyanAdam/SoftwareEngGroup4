@@ -206,4 +206,20 @@ function degraded(field: keyof TodayOverview): boolean {
   margin-left: 6px;
   color: var(--app-color-danger, #c0392b);
 }
+
+@media (max-width: 480px) {
+  .today-sections {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .today-sections__row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .today-sections__row :deep(.el-button) {
+    align-self: flex-start;
+    min-height: 44px;
+  }
+}
 </style>

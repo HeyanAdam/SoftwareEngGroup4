@@ -57,7 +57,7 @@
           <div class="question-picker__row">
             <span class="label">科目</span>
             <el-tag size="small" effect="plain">{{ subjectText }}</el-tag>
-            <span class="label">置信度</span>
+            <span class="label">识别把握</span>
             <el-tag size="small" :type="lowConfidence ? 'warning' : 'success'" effect="plain">
               {{ confidenceText }}
             </el-tag>

@@ -37,7 +37,13 @@
           </div>
           <div class="wrongbook__actions">
             <el-button size="small" :disabled="!item.deepLink" @click="redo(item)">重做</el-button>
-            <el-button size="small" disabled title="写操作待后端接口就绪后接入">已掌握</el-button>
+            <el-button
+              size="small"
+              :loading="masteringId === item.questionId"
+              @click="markMastered(item.questionId)"
+            >
+              已掌握
+            </el-button>
           </div>
         </li>
       </ul>
@@ -58,10 +64,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import AppAsyncState from '../../shared/components/AppAsyncState.vue'
 import AppPageHeader from '../../shared/components/AppPageHeader.vue'
 import { resolveDeepLink } from '../../shared/deeplink'
-import { getWrongQuestions } from './api/wrongQuestion.api'
+import { getWrongQuestions, markQuestionMastered } from './api/wrongQuestion.api'
 import { difficultyLabel } from '../today/utils'
 import type { WrongQuestion } from './types'
 
@@ -75,6 +82,7 @@ const subjectInput = ref('')
 const loading = ref(false)
 const loaded = ref(false)
 const errorMessage = ref('')
+const masteringId = ref<number | null>(null)
 
 async function load(): Promise<void> {
   loading.value = true
@@ -125,6 +133,20 @@ function redo(item: WrongQuestion): void {
   void router.push(resolveDeepLink(item.deepLink))
 }
 
+async function markMastered(questionId: number): Promise<void> {
+  if (masteringId.value !== null) return
+  masteringId.value = questionId
+  try {
+    await markQuestionMastered(questionId)
+    ElMessage.success('已标记为掌握，并移出待复习错题')
+    await load()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '操作失败，请重试')
+  } finally {
+    masteringId.value = null
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -165,5 +187,25 @@ onMounted(load)
 .wrongbook__pager {
   margin-top: var(--app-space-4);
   justify-content: flex-end;
+}
+
+@media (max-width: 600px) {
+  .wrongbook__filters {
+    align-items: stretch;
+  }
+
+  .wrongbook__filters :deep(.el-input) {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .wrongbook__row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .wrongbook__actions :deep(.el-button) {
+    min-height: 44px;
+  }
 }
 </style>

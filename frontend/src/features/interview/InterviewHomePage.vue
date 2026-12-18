@@ -282,4 +282,25 @@ onMounted(() => {
   margin-top: var(--app-space-4);
   justify-content: flex-end;
 }
+
+@media (max-width: 640px) {
+  .interview-home__filters {
+    width: 100%;
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .interview-home__filter {
+    width: 100%;
+  }
+
+  .interview-home__table {
+    max-width: 100%;
+  }
+
+  .interview-home__pagination {
+    overflow-x: auto;
+    justify-content: flex-start;
+  }
+}
 </style>

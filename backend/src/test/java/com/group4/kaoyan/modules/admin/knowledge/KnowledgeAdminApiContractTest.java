@@ -192,6 +192,30 @@ class KnowledgeAdminApiContractTest {
     }
 
     @Test
+    @DisplayName("批量审核与批量发布返回逐题处理统计")
+    void batchApproveAndPublishQuestions() throws Exception {
+        when(questionService.batchApprove(List.of(1L, 2L))).thenReturn(
+                new QuestionAdminService.BatchResult(2, 1, 1, List.of()));
+        when(questionService.batchPublish(List.of(1L, 2L))).thenReturn(
+                new QuestionAdminService.BatchResult(2, 1, 0, List.of("题目 2：未审核")));
+
+        mvc.perform(post("/api/v1/admin/questions/batch-approve")
+                        .contentType("application/json")
+                        .content("{\"ids\":[1,2]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.requested").value(2))
+                .andExpect(jsonPath("$.data.processed").value(1))
+                .andExpect(jsonPath("$.data.skipped").value(1));
+
+        mvc.perform(post("/api/v1/admin/questions/batch-publish")
+                        .contentType("application/json")
+                        .content("{\"ids\":[1,2]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.processed").value(1))
+                .andExpect(jsonPath("$.data.errors[0]").value("题目 2：未审核"));
+    }
+
+    @Test
     @DisplayName("权限注解与契约 10 的权限表一致")
     void permissionAnnotations() throws Exception {
         assertEquals("kb:view", permission(KbAdminController.class, "list", long.class, long.class));
@@ -208,6 +232,10 @@ class KnowledgeAdminApiContractTest {
         assertEquals("doc:delete", permission(DocumentAdminController.class, "delete", Long.class));
         assertEquals("doc:upload", permission(QuestionAdminController.class, "create",
                 QuestionAdminService.SaveReq.class));
+        assertEquals("doc:upload", permission(QuestionAdminController.class, "batchApprove",
+                QuestionAdminController.BatchIdsRequest.class));
+        assertEquals("doc:upload", permission(QuestionAdminController.class, "batchPublish",
+                QuestionAdminController.BatchIdsRequest.class));
         assertEquals("doc:delete", permission(QuestionAdminController.class, "delete", Long.class));
         assertEquals("kb:create", permission(KnowledgePointAdminController.class, "create",
                 KnowledgePointAdminService.CreateReq.class));
