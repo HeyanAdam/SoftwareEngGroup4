@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
+import com.group4.kaoyan.platform.security.ratelimit.RateLimit;
 import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.common.security.RoleConstants;
 import com.group4.kaoyan.modules.chat.entity.ChatConversation;
@@ -91,6 +92,8 @@ public class ChatController {
 
     /** 文档口径：SSE 流式问答，会话 ID 在路径上。事件依次为 meta / references / delta / done */
     @SaCheckPermission("chat:send")
+    // AI 对话每次都要调模型、算 token，是"贵接口"：每人每分钟 30 条，防止被脚本刷额度
+    @RateLimit(key = "chat-stream", limit = 30, windowSeconds = 60)
     @PostMapping(value = "/conversations/{conversationId}/messages/stream",
             produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(@PathVariable Long conversationId,

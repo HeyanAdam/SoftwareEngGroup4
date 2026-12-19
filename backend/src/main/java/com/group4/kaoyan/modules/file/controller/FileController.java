@@ -11,6 +11,7 @@ import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.common.security.PermissionConstants;
 import com.group4.kaoyan.common.web.RequestContext;
 import com.group4.kaoyan.modules.audit.annotation.AuditLog;
+import com.group4.kaoyan.platform.security.ratelimit.RateLimit;
 import com.group4.kaoyan.modules.file.entity.FileObject;
 import com.group4.kaoyan.modules.file.entity.FileUploadSession;
 import com.group4.kaoyan.modules.file.service.FileService;
@@ -70,6 +71,8 @@ public class FileController {
 
     @SaCheckPermission(PermissionConstants.FILE_UPLOAD)
     @AuditLog(module = "file", action = "UPLOAD", resourceType = "FILE")
+    // 单次上传要落盘 + 做魔数/宏/压缩炸弹/杀毒校验，单次成本高 → 每人每分钟 20 次
+    @RateLimit(key = "file-upload", limit = 20, windowSeconds = 60)
     @PostMapping
     public R<FileObject> upload(@RequestParam("file") MultipartFile file,
                                 @RequestParam(defaultValue = "STUDY_MATERIAL") String scene) {
@@ -78,6 +81,8 @@ public class FileController {
 
     @SaCheckPermission(PermissionConstants.FILE_UPLOAD)
     @AuditLog(module = "file", action = "UPLOAD_BATCH", resourceType = "FILE")
+    // 批量上传一次最多 N 个文件 → 更严，每人每分钟 10 次
+    @RateLimit(key = "file-upload-batch", limit = 10, windowSeconds = 60)
     @PostMapping("/upload")
     public R<List<FileObject>> uploadBatch(@RequestPart("files") MultipartFile[] files,
                                            @RequestParam(defaultValue = "STUDY_MATERIAL") String scene) {

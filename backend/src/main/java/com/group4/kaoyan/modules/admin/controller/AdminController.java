@@ -75,6 +75,9 @@ public class AdminController {
      * keyword 是项目扩展的模糊搜索，不影响文档约定。
      */
     @SaCheckPermission("admin:user:list")
+    // 字段级访问审计：这条接口会返回用户邮箱（解密后的），属于"敏感数据被读"，
+    // 必须留痕。返回体在切面里会先经 SensitiveTexts.maskJson 脱敏再落库，不会二度泄露。
+    @AuditLog(module = "admin", action = "QUERY_USERS", resourceType = "USER")
     @GetMapping("/users")
     public R<R.PageData<AdminUserVO>> users(@RequestParam(required = false) String keyword,
                                             @RequestParam(required = false) Integer status,
@@ -85,6 +88,8 @@ public class AdminController {
 
     /** 用户详情：文档 13.2 节登记、此前代码缺失，本次补齐（权限码 admin:user:list）。 */
     @SaCheckPermission("admin:user:list")
+    // 同上：单条详情含邮箱等个人信息，读取动作记审计
+    @AuditLog(module = "admin", action = "QUERY_USER_DETAIL", resourceType = "USER")
     @GetMapping("/users/{id}")
     public R<AdminUserVO> userDetail(@PathVariable Long id) {
         return R.ok(adminService.userDetail(id));

@@ -50,6 +50,25 @@ public class AuthController {
     private final CaptchaService captchaService;
     private final EmailCodeService emailCodeService;
     private final AuthRateLimitService authRateLimitService;
+    private final com.group4.kaoyan.platform.security.param.RsaParamCipher rsaParamCipher;
+
+    /**
+     * 参数加密公钥（安全策略第 4 条）。
+     *
+     * <p>前端拿到公钥后，把密码加密成 {@code RSA:<Base64>} 再提交；
+     * 不接也能用明文登录（后端兼容），属于可选的增强。</p>
+     *
+     * <p>该接口必须公开：登录、注册、重置密码三个页面都要在"登录前"取公钥。</p>
+     */
+    @GetMapping("/public-key")
+    public R<java.util.Map<String, String>> publicKey() {
+        String key = rsaParamCipher.publicKeyBase64();
+        java.util.Map<String, String> body = new java.util.HashMap<>();
+        body.put("algorithm", "RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
+        // 密钥不可用时返回空串，前端据此回退到明文提交，而不是把 "null" 当公钥去加密
+        body.put("publicKey", key == null ? "" : key);
+        return R.ok(body);
+    }
 
     /** 图形验证码：同 IP 每分钟最多 30 次 */
     @GetMapping("/captcha")
