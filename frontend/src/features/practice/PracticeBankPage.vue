@@ -1,5 +1,5 @@
 <template>
-  <div class="practice-bank" data-persona-avoid>
+  <div class="practice-bank">
     <AppPageHeader :title="`${bank?.label ?? '题库'}练习`" description="按顺序完成尚未作答的题目">
       <template #actions>
         <el-button size="small" @click="router.push('/practice')">返回题库</el-button>
