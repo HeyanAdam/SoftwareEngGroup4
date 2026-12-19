@@ -30,6 +30,11 @@
 </template>
 
 <script setup lang="ts">
+// [精读] 所属任务：AI 数字人（数字人形象组件，全站唯一实现）。
+// [精读] 文件定位：纯展示组件，不碰接口/Store/语音；输入只有 mode + state + size，输出是 SVG 表情与角标。
+// [精读] 答辩要点：没有 WebGL / Live2D / 模型文件，形象是内联 SVG（头发+脸+眼睛+嘴+光环），三模式靠 CSS 变量 --avatar-color 换主色，三状态靠 class digital-avatar--{state} 切动画：idle 眨眼 blink、thinking 光环旋转 spin、speaking 嘴型开合 talk。
+// [精读] 易混：主色来自 persona.copy.ts 的 getModeMeta(mode).color，不是后端下发；aria-label 把模式名+状态中文拼出来，动画不是唯一表达。
+// [精读] 边界：系统开启 prefers-reduced-motion 时三段动画全部关掉（样式最后一段），形象仍在但不眨眼不动嘴。
 import { computed } from 'vue'
 import { getModeMeta, SPEECH_STATE_LABEL } from '../lib/persona.copy'
 import type { PersonaMode, PersonaSpeechState } from '../types'

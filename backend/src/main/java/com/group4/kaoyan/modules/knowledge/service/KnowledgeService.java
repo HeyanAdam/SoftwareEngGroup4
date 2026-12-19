@@ -45,6 +45,8 @@ import java.util.UUID;
  * - 读（列表、详情、文档列表、原文）：SYSTEM_ADMIN / CONTENT_OPERATOR / DATA_AUDITOR。
  * 这样普通用户永远不会触达 Milvus 的写操作。
  */
+// [精读] 所属任务：全文检索（外部接入点：知识库/文档删除）。
+// [精读] 文件定位：删除知识库或文档时，在业务删除的同时调用 SearchIndexSyncProducer.materialDelete 写 sys_message_outbox，异步把该 docId 的切片从 material 索引移出（与向量、对象清理并列，失败可由重建兜底）。
 @Slf4j
 @Service
 @RequiredArgsConstructor

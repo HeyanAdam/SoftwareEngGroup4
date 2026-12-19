@@ -33,11 +33,14 @@
 </template>
 
 <script setup lang="ts">
+// [精读] 所属任务：全文检索（联想下拉列表）。
+// [精读] 定位：纯展示组件；按 kind 显示 知识点/资料/纠错 三种标签（与后端 SearchConstants.KIND_* 一一对应），highlight 是服务端加好 <em> 的文本，用 HighlightText 清洗后渲染；点击某项 emit select。
+// [精读] 注意：最近搜索只在首页本地（sa_search_recent）展示、热门搜索是首页静态引导词，都不会出现在这里。
 import HighlightText from './components/HighlightText.vue'
 import type { SuggestionItem } from './search.types'
 
 /**
- * 联想下拉：知识点、资料标题、最近/热门搜索与纠错建议（契约 §3.2）。
+ * 联想下拉：知识点、资料标题与纠错建议（契约 §3.2）。
  * 用户输入的前缀由服务端标好 <em>，这里只做清洗渲染，前端不对文本再拼 HTML。
  */
 withDefaults(
@@ -54,8 +57,6 @@ function kindLabel(kind: SuggestionItem['kind']): string {
     KNOWLEDGE_POINT: '知识点',
     DOCUMENT: '资料',
     CORRECTION: '纠错',
-    RECENT_SEARCH: '最近',
-    HOT_SEARCH: '热门',
   }[kind]
 }
 

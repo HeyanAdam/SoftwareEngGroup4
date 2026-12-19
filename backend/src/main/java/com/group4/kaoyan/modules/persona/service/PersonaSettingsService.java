@@ -18,6 +18,11 @@ import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Set;
 
+// [精读] 所属任务：AI 数字人（设置读写 Service）。
+// [精读] 文件定位：user_persona_setting 的唯一读写口；getSettings 懒创建（无记录返回 defaultSettings 不落库/不 404），saveSettings 是「有则 update、无则 insert」的 upsert。
+// [精读] 核心规则：空字段沿用原值（只改一个开关不会清掉其他列）；mode 只允许 SCHOLAR/GENTLE/STRICT 且忽略大小写，speechRate 必须在 0.70~1.30 否则 PARAM_INVALID；新建行时默认 GENTLE / voice=1 / autoRead=1 / 0.95。
+// [精读] 易混：库里 voice_enabled、auto_read 是 0/1 的 Integer，不是 Boolean，toVO 时才转布尔并给 null 兜底 true。
+// [精读] 边界：时间用注入的 Clock(studyClock)，单测可固定；defaultSettings() 是 static，被本类和兜底逻辑复用。
 /**
  * 数字人设置 Service。契约 §4.2、§4.3、§8.1。
  *
@@ -35,7 +40,6 @@ public class PersonaSettingsService {
 
     /** 默认温柔模式，避免新用户第一次进入就被强压任务。 */
     public static final String DEFAULT_MODE = MODE_GENTLE;
-    public static final String DEFAULT_AVATAR_STYLE = "DEFAULT";
     public static final BigDecimal DEFAULT_SPEECH_RATE = new BigDecimal("0.95");
 
     public static final Set<String> SUPPORTED_MODES = Set.of(MODE_SCHOLAR, MODE_GENTLE, MODE_STRICT);
@@ -57,11 +61,10 @@ public class PersonaSettingsService {
     @Transactional(rollbackFor = Exception.class)
     public PersonaSettingsVO saveSettings(Long userId, PersonaSettingsDTO dto) {
         PersonaSettingsDTO request = dto == null
-                ? new PersonaSettingsDTO(null, null, null, null, null, null) : dto;
+                ? new PersonaSettingsDTO(null, null, null, null) : dto;
 
         String mode = normalizeMode(request.mode());
         BigDecimal speechRate = validateSpeechRate(request.speechRate());
-        String avatarStyle = normalizeAvatarStyle(request.avatarStyle());
 
         UserPersonaSetting row = personaSettingMapper.selectByUserId(userId);
         LocalDateTime now = LocalDateTime.now(studyClock);
@@ -73,9 +76,7 @@ public class PersonaSettingsService {
             row.setPersonaMode(DEFAULT_MODE);
             row.setVoiceEnabled(1);
             row.setAutoRead(1);
-            row.setAutoMoveEnabled(1);
             row.setSpeechRate(DEFAULT_SPEECH_RATE);
-            row.setAvatarStyle(DEFAULT_AVATAR_STYLE);
             row.setCreateTime(now);
         } else if (row.getPersonaMode() == null) {
             row.setPersonaMode(DEFAULT_MODE);
@@ -90,14 +91,8 @@ public class PersonaSettingsService {
         if (request.autoRead() != null) {
             row.setAutoRead(request.autoRead() ? 1 : 0);
         }
-        if (request.autoMoveEnabled() != null) {
-            row.setAutoMoveEnabled(request.autoMoveEnabled() ? 1 : 0);
-        }
         if (speechRate != null) {
             row.setSpeechRate(speechRate);
-        }
-        if (avatarStyle != null) {
-            row.setAvatarStyle(avatarStyle);
         }
         row.setUpdateTime(now);
 
@@ -112,8 +107,7 @@ public class PersonaSettingsService {
 
     /** 默认设置视图，也被 overview 与兜底逻辑复用。 */
     public static PersonaSettingsVO defaultSettings() {
-        return new PersonaSettingsVO(DEFAULT_MODE, Boolean.TRUE, Boolean.TRUE,
-                Boolean.TRUE, DEFAULT_SPEECH_RATE, DEFAULT_AVATAR_STYLE);
+        return new PersonaSettingsVO(DEFAULT_MODE, Boolean.TRUE, Boolean.TRUE, DEFAULT_SPEECH_RATE);
     }
 
     private PersonaSettingsVO toVO(UserPersonaSetting row) {
@@ -121,9 +115,7 @@ public class PersonaSettingsService {
                 row.getPersonaMode() == null ? DEFAULT_MODE : row.getPersonaMode(),
                 toBoolean(row.getVoiceEnabled(), true),
                 toBoolean(row.getAutoRead(), true),
-                toBoolean(row.getAutoMoveEnabled(), true),
-                row.getSpeechRate() == null ? DEFAULT_SPEECH_RATE : row.getSpeechRate().setScale(2, RoundingMode.HALF_UP),
-                row.getAvatarStyle() == null ? DEFAULT_AVATAR_STYLE : row.getAvatarStyle());
+                row.getSpeechRate() == null ? DEFAULT_SPEECH_RATE : row.getSpeechRate().setScale(2, RoundingMode.HALF_UP));
     }
 
     private static Boolean toBoolean(Integer value, boolean fallback) {
@@ -152,16 +144,5 @@ public class PersonaSettingsService {
             throw new BizException(ErrorCode.PARAM_INVALID, "语速必须在 0.70 到 1.30 之间");
         }
         return speechRate.setScale(2, RoundingMode.HALF_UP);
-    }
-
-    private String normalizeAvatarStyle(String avatarStyle) {
-        if (avatarStyle == null || avatarStyle.isBlank()) {
-            return null;
-        }
-        String normalized = avatarStyle.trim().toUpperCase(Locale.ROOT);
-        if (!DEFAULT_AVATAR_STYLE.equals(normalized)) {
-            throw new BizException(ErrorCode.PARAM_INVALID, "暂无该样式，当前仅支持 DEFAULT");
-        }
-        return normalized;
     }
 }

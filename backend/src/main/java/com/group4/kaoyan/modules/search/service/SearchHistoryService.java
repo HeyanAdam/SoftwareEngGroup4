@@ -1,3 +1,6 @@
+// [精读] 所属任务：全文检索（搜索历史写入）。
+// [精读] 行为：recordSafely 把 用户id/关键词(截断 100)/科目/命中数/时间 写入 search_history；任何异常只 warn 不上抛，保证搜索历史失败不影响搜索结果返回。
+// [精读] 易混：只有写；读取在 SearchHistoryMapper 的 selectRecent/selectHot（第一版联想曾用，当前联想不再混入历史）。
 package com.group4.kaoyan.modules.search.service;
 
 import com.group4.kaoyan.modules.search.entity.SearchHistory;

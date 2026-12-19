@@ -1,3 +1,5 @@
+// [精读] 所属任务：AI 数字人（DTO：今日打卡入参）。Bean Validation 只挡明显越界（studyMinutes 0~1440、mood ≤24 位、note ≤200 字），枚举合法性与 trim/空串归一在 PersonaCheckinService 里做。
+// [精读] 易混：三个字段都可空——studyMinutes 缺省取今日计划预计时长（不是 0），mood 缺省 NORMAL，note 空串会被存成 null。
 package com.group4.kaoyan.modules.persona.dto;
 
 import jakarta.validation.constraints.Max;

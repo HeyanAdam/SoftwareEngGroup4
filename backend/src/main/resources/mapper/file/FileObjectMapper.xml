@@ -3,6 +3,11 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.group4.kaoyan.modules.file.mapper.FileObjectMapper">
 
+    <!-- [精读] 所属任务：文件分片与断点续传（file_object 表 SQL）。
+         [精读] selectByOwnerAndHash 按 owner_user_id + sha256 + scene + status=READY + deleted=0 查秒传目标，必须带 scene 防止跨场景复用；
+         selectByIdForOwner / selectByOwnerAndKey / selectByIds / selectPage / countPage / logicDelete 都带 owner_user_id 与 deleted=0，做归属校验和逻辑删除过滤。
+         状态流转不在这里改，统一由 FileService 在事务内写入；秒传文件在直传和 complete 合并成功后由 insert 落库。 -->
+
     <resultMap id="BaseResultMap" type="com.group4.kaoyan.modules.file.entity.FileObject">
         <id column="id" property="id"/>
         <result column="owner_user_id" property="ownerUserId"/>
@@ -35,12 +40,6 @@
              #{contentType}, #{fileSize}, #{sha256}, #{status}, 0, #{createTime}, #{updateTime})
     </insert>
 
-    <select id="selectById" resultMap="BaseResultMap">
-        SELECT <include refid="Base_Column_List"/>
-        FROM file_object
-        WHERE id = #{id} AND deleted = 0
-    </select>
-
     <select id="selectByIdForOwner" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/>
         FROM file_object
@@ -52,6 +51,7 @@
         FROM file_object
         WHERE owner_user_id = #{ownerUserId}
           AND sha256 = #{sha256}
+          AND scene = #{scene}
           AND status = 'READY'
           AND deleted = 0
         ORDER BY id DESC
@@ -103,12 +103,5 @@
         WHERE id = #{id}
           AND owner_user_id = #{ownerUserId}
           AND deleted = 0
-    </update>
-
-    <update id="updateStatus">
-        UPDATE file_object
-        SET status = #{status},
-            update_time = NOW()
-        WHERE id = #{id}
     </update>
 </mapper>

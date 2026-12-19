@@ -1,9 +1,9 @@
 # AI 数字人模块：成员 A 操作文档
 
-> **简化说明（2026-12-19）**：后端接口、表结构、权限与三模式提示词均保持不变，本文的接口、SQL、权限与提示词内容仍然有效。前端简化后的差异仅三点：  
-> - `autoMoveEnabled`、`avatarStyle` 字段仍按原契约保存与返回，但前端不再展示、不再提交（忽略返回值）；  
+> **历史记录（2026-12-19）**：本文是 AI 数字人阶段的设计/操作文档，正文保留历史设计；**当前实现以代码与 [`三任务当前实现索引`](./三任务当前实现索引.md) 为准**。当前差异：  
+> - `autoMoveEnabled`、`avatarStyle` 已彻底删除（`PersonaSettingsDTO/VO`、`UserPersonaSetting`、Mapper、契约测试同步移除；迁移 `V57__drop_persona_legacy_columns.sql` 删除两列），`/persona/settings` 只返回 `mode`、`voiceEnabled`、`autoRead`、`speechRate`；  
 > - `GET /persona/checkins` 打卡日历查询接口保留可用，前端不再调用（打卡日历条已删除）；  
-> - 桌宠自动巡游已取消，`autoMoveEnabled` 仅作为兼容字段持久化。  
+> - 桌宠自动巡游、语音识别已取消；后端接口、权限与三模式提示词逻辑仍有效。  
 > 下文 §4.3、§4.6、§4.7 已就地标注。
 
 > 文档版本：2026-12-08  

@@ -1,5 +1,5 @@
 <template>
-  <div class="practice-question" data-persona-avoid>
+  <div class="practice-question">
     <AppPageHeader :title="questionTitle" description="提交后即时判分，答错会自动加入错题本">
       <template #actions>
         <el-button size="small" @click="router.push('/practice')">退出练习</el-button>

@@ -1,3 +1,5 @@
+// [精读] 所属任务：全文检索（索引同步 MQ 消息体）。
+// [精读] 字段：eventType 取 SearchConstants 的 5 种事件；docId/questionId/target/kbId 按事件类型取用（upsert/delete 用 docId 或 questionId，reindex 用 target+kbId）。
 package com.group4.kaoyan.modules.search.sync;
 
 import com.fasterxml.jackson.annotation.JsonCreator;

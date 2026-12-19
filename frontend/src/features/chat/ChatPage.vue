@@ -157,6 +157,9 @@ const composerRef = ref<InstanceType<typeof ChatComposer> | null>(null)
 const scrollRef = ref<HTMLDivElement | null>(null)
 const pageRoot = ref<HTMLElement | null>(null)
 
+// [精读] 所属任务：AI 数字人（聊天页接入点 1：草稿带入）。
+// [精读] 链路：PersonaPage 快捷问题 / 低情绪“聊聊” / 桌宠快捷问题都会先 personaStore.openChatWithPrompt，再跳 /chat；这里在 setup 时 consumePendingPrompt() 取走并清空，只填进输入框草稿，不自动发送（发送仍由用户点）。
+// [精读] 边界：只读一次（setup 执行一次），所以已停留在 /chat 时不会触发；搜索页“问 AI”走的是 URL query.q，这里不读，属于未接通项。
 /** 从 AI 伴学页或桌宠快捷问题跳进来时只填草稿，不自动发送 */
 const incomingPrompt = personaStore.consumePendingPrompt()
 if (incomingPrompt) draft.value = incomingPrompt
@@ -165,6 +168,8 @@ if (incomingPrompt) draft.value = incomingPrompt
  * 数字人状态联动：发送即 thinking；朗读由消息组件自己置 speaking；
  * 优先级 speaking > thinking，所以只在当前是 idle 时切 thinking。
  */
+// [精读] 所属任务：AI 数字人（聊天页接入点 2：speechState 驱动动画）。
+// [精读] 发送中 → 只有当前 idle 才置 thinking（不动正在 speaking 的状态）；本轮结束 → thinking 复位 idle，等 nextTick 后找最新一条 status==='completed' 的助手消息交给 maybeAutoReadAssistant（内部做去重与五条件判断，不满足则什么都不发生）。
 watch(
   () => chat.sending,
   (sending, wasSending) => {

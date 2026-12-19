@@ -3,6 +3,9 @@ package com.group4.kaoyan.platform.storage;
 import java.io.InputStream;
 import java.util.List;
 
+// [精读] 所属任务：文件分片与断点续传（存储抽象层）。
+// [精读] 文件定位：对象存储的最小能力集合（上传/上传分片/合并/下载/预签名/删除/桶名）；MinioStorageService 是唯一实现，FileService 面向该接口编程。
+// [精读] 答辩要点：uploadPart 与 upload 语义相同（都是写一个对象），单独命名只是为了表达“这是分片”；真正把分片拼起来的是 compose（MinIO composeObject）。
 /**
  * 文件存储抽象，当前实现为 MinIO，可替换成 OSS / 本地磁盘。
  */

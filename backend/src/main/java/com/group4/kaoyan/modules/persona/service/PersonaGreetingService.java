@@ -6,6 +6,11 @@ import org.springframework.stereotype.Service;
 import java.time.LocalTime;
 import java.util.Locale;
 
+// [精读] 所属任务：AI 数字人（后端问候语生成）。
+// [精读] 文件定位：纯模板函数、无状态无 IO，不调用大模型；输出 = 时段前缀（periodOf）+ 场景文案（bodyOf），同一输入永远同一句话。
+// [精读] 场景判定顺序（命中即返回）：无任务 → 有逾期 → 全部完成 → 今日未打卡 → 已打卡仍在推进；每档再按模式 SCHOLAR/GENTLE/STRICT 分三套措辞。
+// [精读] 易混：时段边界 05:00~11:59 早上好 / 12:00~17:59 下午好 / 18:00~22:59 晚上好 / 其余（23 点到次日 4 点）“今天也辛苦了”；未知或空 mode 一律回退 GENTLE。
+// [精读] 边界：periodOf(time) 的 time 为 null 时退化为系统当前时间；前端 PersonaPage 还有一份 fallbackGreeting，后端不可用时前端兜底。
 /**
  * 问候语 Service。契约 §8.3。
  *

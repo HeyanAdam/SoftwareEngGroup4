@@ -25,6 +25,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+// [精读] 所属任务：全文检索（后端检索引擎核心）。
+// [精读] 文件定位：SearchService.search 是搜索页的主入口；buildSearchBody 组装 ES bool 查询；executeSearch 查 ES 并多取 1 条判断 hasMore；encodeCursor/decodeCursor 编解码 search_after 游标；spellSuggestion 是纠错兜底。
+// [精读] 检索流程：参数归一化（type/subjectCode/sort/size，keyword 最长 100）→ 选索引（资料/题目/两个都查）→ 校验别名已初始化（没有就抛 SearchUnavailableException）→ 纠错（受控词表命中换词；原词零结果时再用 ES term suggester 重查一次）→ executeSearch 构造 bool 查询 → 记录搜索历史（失败不影响搜索返回）。
+// [精读] 查询结构：filter 固定 publishStatus=PUBLISHED，可选 subjectCode/knowledgePointIds；should 里资料分支 = multi_match（title^3、knowledgePointNames^2、content）+ 标题 match_phrase 加权，题目分支 = 题干 multi_match（stem^3）+ 短语加权；minimum_should_match=1。
+// [精读] 分页与高亮：size 取 pageSize+1 判定 hasMore；排序值三元组放进 search_after，游标 = Base64(JSON 排序值)，只由服务端下发、前端原样回传；高亮 <em> 由 ES 生成，资料知识点高亮按数组逐项对齐。
+// [精读] 易混：结果按每 500 字/每段切片粒度存储；type=LECTURE/KNOWLEDGE_CARD 只看资料索引，QUESTION 只看题目索引，ALL 查两个索引；按科目浏览时允许 q 为空。
 /**
  * 学生搜索：BM25 + 字段权重 + 服务端高亮 + search_after 游标。
  *
@@ -47,6 +53,7 @@ public class SearchService {
         return search(userId, q, type, subjectCode, knowledgePointId, sort, cursor, size, true);
     }
 
+    // [精读] 这是搜索主流程：先归一化参数并校验 ES 可用/别名存在，再纠错换词，再执行查询；最后无论纠错与否都记录历史（SearchHistoryService 内部吞异常）。
     public SearchResponse search(Long userId, String q, String type, String subjectCode,
                                  Long knowledgePointId, String sort, String cursor, Integer size,
                                  boolean autoCorrect) {
@@ -66,6 +73,7 @@ public class SearchService {
         String effectiveKeyword = keyword;
         String suggestion = null;
         boolean autoCorrected = false;
+        // [精读] 纠错触发点 1：受控词表（SearchCorrectionService）命中才换词；换词后 effectiveKeyword 改变，响应里带 suggestion 与 autoCorrected=true。
         if (autoCorrect && !keyword.isBlank()) {
             String corrected = correctionService.correct(keyword, normalizedSubject);
             if (StringUtils.hasText(corrected) && !corrected.equals(keyword)) {
@@ -97,6 +105,7 @@ public class SearchService {
                 suggestion, effectiveKeyword, autoCorrected);
     }
 
+    // [精读] 取 pageSize+1 条：多出的第 1 条只用来判断 hasMore，不返回；游标取当前页最后一条的 sort 值（非重复字段三元组），保证下一页从它之后继续。
     private SearchOutcome executeSearch(List<String> indices, String keyword, String type,
                                         String subjectCode, Long knowledgePointId, String sort,
                                         List<Object> searchAfter, int pageSize) {
@@ -119,6 +128,7 @@ public class SearchService {
                 nextCursor, hasMore);
     }
 
+    // [精读] 查询体组装：track_total_hits=false（不统计总数，省性能）；highlight 允许跨字段匹配（require_field_match=false）；sort 固定带 _id 兜底保证游标唯一。
     private Map<String, Object> buildSearchBody(String keyword, String type, String subjectCode,
                                                 Long knowledgePointId, String sort,
                                                 List<Object> searchAfter, int fetchSize) {
@@ -425,6 +435,7 @@ public class SearchService {
         };
     }
 
+    // [精读] 游标 = Base64Url(JSON 数组[排序值1, 排序值2, 排序值3])；解码时校验必须是长度为 3 的数组，非法直接抛 400（前端会清游标重查第一页）。
     private List<Object> decodeCursor(String cursor) {
         if (!StringUtils.hasText(cursor)) {
             return null;

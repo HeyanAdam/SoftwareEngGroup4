@@ -3,6 +3,8 @@
 </template>
 
 <script setup lang="ts">
+// [精读] 所属任务：全文检索（高亮文本安全渲染）。
+// [精读] 定位：唯一允许 v-html 的地方；接收服务端 <em> 高亮片段，先经 sanitizeHighlight（DOMPurify 只放行 <em>、去属性）再渲染，用户输入永远不会直接拼进 HTML。
 import { computed } from 'vue'
 import { sanitizeHighlight } from '../search.highlight'
 

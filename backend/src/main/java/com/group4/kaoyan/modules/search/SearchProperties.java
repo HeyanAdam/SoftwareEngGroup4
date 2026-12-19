@@ -1,3 +1,5 @@
+// [精读] 所属任务：全文检索（kaoyan.search 配置项）。
+// [精读] 关键字段：enabled 总开关；materialAlias/questionAlias 是读别名，*WriteAlias 是写别名；indexPrefix 生成版本化索引名前缀；autoInit/autoInitRetryAttempts 控制启动自举重试；maxSuggestions 默认 8。
 package com.group4.kaoyan.modules.search;
 
 import lombok.Data;
@@ -24,7 +26,6 @@ public class SearchProperties {
     private int socketTimeoutMs = 3000;
     private int maxSuggestions = 8;
     private int maxSnippetFragments = 2;
-    private int hotSearchDays = 7;
     /** 启动后若读别名缺失，是否自动全量重建一次索引（一人一套本地环境时开箱即用）。 */
     private boolean autoInit = true;
     /** 启动时 Elasticsearch 可能还在拉容器，允许在后台等待重试。 */

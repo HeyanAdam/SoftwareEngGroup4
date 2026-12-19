@@ -17,6 +17,7 @@
     </AppSectionCard>
 
     <!-- 数字人问候：只展示 greeting/mode，不做问候算法、不拼跳转 -->
+    <!-- [精读] 所属任务：AI 数字人（外部接入点：今日页“今日寄语”卡片）。数据来自 TodayOverviewService.safePersona 复用 PersonaOverviewService；persona 为 null 说明 degraded 含 "persona"，只显示占位不阻塞今日页；mood/speak 当前模板未展示。 -->
     <AppSectionCard title="今日寄语">
       <p v-if="degraded('persona')" class="today-sections__degraded">寄语暂时未加载</p>
       <template v-else-if="overview?.persona">

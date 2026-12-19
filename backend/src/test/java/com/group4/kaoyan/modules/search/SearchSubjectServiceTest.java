@@ -38,18 +38,22 @@ class SearchSubjectServiceTest {
     }
 
     @Test
-    @DisplayName("科目值既可能是中文名也可能是编码，统一归一到契约编码")
+    @DisplayName("科目值既可能是中文名也可能是编码，408 子科目与专业课统一归到 CS408")
     void subjectValuesNormalized() {
         DocumentMapper documentMapper = mock(DocumentMapper.class);
         when(documentMapper.selectMaps(any())).thenReturn(List.of(
                 Map.of("subject", "MATH1", "doc_count", 2L),
                 Map.of("subject", "数学一", "doc_count", 3L),
-                Map.of("subject", "408", "doc_count", 4L)));
+                Map.of("subject", "408", "doc_count", 4L),
+                Map.of("subject", "数据结构", "doc_count", 2L),
+                Map.of("subject", "专业课", "doc_count", 1L)));
         SearchSubjectService service = new SearchSubjectService(documentMapper);
 
         SearchSubjectsResponse response = service.subjects();
 
+        assertEquals(2, response.subjects().size());
         assertEquals(5L, response.subjects().get(0).documentCount());
-        assertEquals(4L, response.subjects().get(1).documentCount());
+        assertEquals(SearchConstants.SUBJECT_CS408, response.subjects().get(1).code());
+        assertEquals(7L, response.subjects().get(1).documentCount());
     }
 }

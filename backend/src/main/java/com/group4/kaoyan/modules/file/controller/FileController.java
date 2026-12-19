@@ -1,3 +1,7 @@
+// [精读] 所属任务：文件分片与断点续传（后端 HTTP 接口层）。
+// [精读] 文件定位：/api/v1/files 全部 HTTP 入口，只做鉴权/限流/审计/参数绑定，业务全部委托 FileService；当前登录人一律取 Sa-Token 登录态，不接受前端传 userId。
+// [精读] 接口分组：小文件 POST /files、POST /files/upload；分片 POST /upload-sessions（@Idempotent）→ GET /upload-sessions/{id} 查已传/缺片 → PUT /upload-sessions/{id}/parts/{n}（表单字段 part，请求头 X-Part-Hash）→ POST /upload-sessions/{id}/complete?scene= → DELETE /upload-sessions/{id}；列表/详情/预签名下载/删除。
+// [精读] 答辩要点：初始化会话带幂等键防重试重复建会话；上传限流 20 次/分钟、批量 10 次/分钟；下载只返回 60 分钟有效预签名 URL，不暴露 MinIO 内部地址。
 package com.group4.kaoyan.modules.file.controller;
 
 import jakarta.validation.Valid;
@@ -97,6 +101,7 @@ public class FileController {
 
     // ============ 分片 ============
 
+    // [精读] @Idempotent 只放在初始化会话：网络超时重试复用同一 Idempotency-Key，不会建出多个会话；单分片 PUT 本身按 (sessionId, partNumber) upsert 幂等，所以不额外加幂等注解。
     @Idempotent
     @SaCheckPermission(PermissionConstants.FILE_UPLOAD)
     @AuditLog(module = "file", action = "INIT_UPLOAD_SESSION", resourceType = "FILE")
@@ -113,6 +118,7 @@ public class FileController {
         return R.ok(fileService.getSession(userId(), sessionId));
     }
 
+    // [精读] 分片上传协议：表单字段名必须是 part；分片哈希走可选请求头 X-Part-Hash（超过 64 字符截断），这里只透传、不参与校验；返回值是更新后的会话（含 uploadedParts/missingParts），前端据此继续补片。
     @SaCheckPermission(PermissionConstants.FILE_UPLOAD)
     @AuditLog(module = "file", action = "UPLOAD_PART", resourceType = "FILE")
     @PutMapping("/upload-sessions/{sessionId}/parts/{partNumber}")
@@ -124,6 +130,7 @@ public class FileController {
                 RequestContext.truncate(partHash, 64)));
     }
 
+    // [精读] 合并接口的 scene 是 query 参数（不是 body）：FileService 用它生成正式对象键与文件记录；重复调用是幂等的，会返回同一个 FileObject。
     @SaCheckPermission(PermissionConstants.FILE_UPLOAD)
     @AuditLog(module = "file", action = "COMPLETE_UPLOAD_SESSION", resourceType = "FILE")
     @PostMapping("/upload-sessions/{sessionId}/complete")

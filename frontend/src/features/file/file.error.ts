@@ -1,6 +1,11 @@
 /**
  * 文件接口错误类型
  *
+ * 【精读】所属任务：文件分片与断点续传（错误归一化层）。
+ * 【精读】为什么单独存在：统一请求层抛的 ApiError 只有 code/httpStatus/message，而上传引擎要凭 retriable 决定分片重试、凭 httpStatus===401/403 停止任务，所以在这一层加字段而不是改共享请求层。
+ * 【精读】retriable 规则：network（httpStatus=0）或 502/503/504 才可重试；400/401/403/404/409/413/415 等业务拒绝一律不重试。
+ * 【精读】易混：上传引擎里还有“业务层自己构造 FileApiError”的情况（如分片核对后仍有缺口），那不是网络错误，而是流程失败。
+ *
  * 上传引擎依赖 httpStatus（401/403 停止任务）、retriable（分片是否重试）和 code，
  * shared/api/request.ts 抛出的 ApiError 没有 retriable，这里集中做一次归一化，
  * 引擎和页面都不需要感知底层 HTTP 客户端。

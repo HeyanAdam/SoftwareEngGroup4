@@ -1,3 +1,4 @@
+// [精读] 所属任务：AI 数字人（DTO：GET /persona/checkins 日历条目）。checkinDate 固定 yyyy-MM-dd 字符串，mood 大写，note 可为 null，currentStreakDays 是当时写入这一行时算出的连签快照，不是实时值。
 package com.group4.kaoyan.modules.persona.dto;
 
 /**

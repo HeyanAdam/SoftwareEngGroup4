@@ -1,5 +1,11 @@
 /**
  * 数字人文案与视觉配置（单一来源）
+ *
+ * 【精读】所属任务：AI 数字人（文案/视觉配置表）。
+ * 【精读】文件定位：PERSONA_MODES 是模式名/描述/主色/兜底问候的唯一来源，DigitalAvatar、PersonaModeSelector 等都读这里；getModeMeta 找不到时回落 GENTLE（下标 1）。
+ * 【精读】易混：三模式主色 scholar=#3f9c5a、gentle=#e6a23c、strict=#e05a4f，与 DigitalAvatar 的 CSS 变量通过 mode 映射，后端不返回颜色。
+ * 【精读】边界：低落提示只给固定出口文案，前端不做心理危机判断；QUICK_PROMPTS 是聊天页快捷问句，不落库。
+ *
  * 组件只引用这里，改文案不改逻辑；三种模式的差异也集中在这张表里。
  */
 
@@ -58,16 +64,9 @@ export const MOOD_OPTIONS: readonly { value: CheckinMood; label: string }[] = [
   { value: 'low', label: '低落' },
 ]
 
-export function getMoodLabel(mood: CheckinMood): string {
-  return MOOD_OPTIONS.find((item) => item.value === mood)?.label ?? '不错'
-}
-
 /** 低落时不用红色警告，先给最小目标 */
 export const LOW_MOOD_TIP = '今天先完成最小任务也算进步'
 export const LOW_MOOD_CHAT_PROMPT = '我今天状态不太好，想先聊聊，再一起定一个最小目标。'
-
-/** 严重心理危机不前端判断，只给固定出口 */
-export const CRISIS_TIP = '如果情绪已经影响到生活，请联系你信任的人或学校心理中心。'
 
 export const QUICK_PROMPTS: readonly string[] = [
   '今天应该先学什么？',

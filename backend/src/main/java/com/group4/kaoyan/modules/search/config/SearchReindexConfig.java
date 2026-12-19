@@ -1,3 +1,5 @@
+// [精读] 所属任务：全文检索（索引重建线程池配置）。
+// [精读] 作用：提供名为 searchReindexExecutor 的线程池 Bean；管理端异步重建与启动自举都提交到这里，避免 bulk 写索引占满 Tomcat HTTP 线程。
 package com.group4.kaoyan.modules.search.config;
 
 import org.springframework.context.annotation.Bean;

@@ -6,6 +6,7 @@ import com.group4.kaoyan.modules.search.dto.ReindexRequest;
 import com.group4.kaoyan.modules.search.dto.ReindexResult;
 import com.group4.kaoyan.modules.search.service.SearchIndexDocumentFactory;
 import com.group4.kaoyan.modules.search.service.SearchIndexService;
+import com.group4.kaoyan.modules.school.service.SchoolSearchIndexService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,7 @@ class SearchIndexTest {
     private SearchIndexDocumentFactory factory;
     private ElasticsearchSearchClient client;
     private SearchProperties properties;
+    private SchoolSearchIndexService schoolSearchIndexService;
     private SearchIndexService service;
 
     @BeforeEach
@@ -41,7 +43,8 @@ class SearchIndexTest {
         factory = mock(SearchIndexDocumentFactory.class);
         client = mock(ElasticsearchSearchClient.class);
         properties = new SearchProperties();
-        service = new SearchIndexService(factory, client, properties);
+        schoolSearchIndexService = mock(SchoolSearchIndexService.class);
+        service = new SearchIndexService(factory, client, properties, schoolSearchIndexService);
     }
 
     @Test
@@ -70,6 +73,27 @@ class SearchIndexTest {
         assertEquals("MATERIAL", result.target());
         assertEquals("kaoyan_material_read", result.readAlias());
         verify(client, never()).deleteIndex(anyString());
+    }
+
+    @Test
+    @DisplayName("资料索引重建会把院校文档一起写入新索引，不会因切别名丢失院校检索")
+    void materialRebuildIncludesSchoolDocs() {
+        when(factory.materialDocs(null, null)).thenReturn(List.of(doc("material-1-1")));
+        when(schoolSearchIndexService.buildDocs()).thenReturn(List.of(
+                new SearchIndexDocumentFactory.IndexDoc("school:1",
+                        Map.of("id", "school:1", "docId", 1, "title", "四川大学", "docType", "SCHOOL"))));
+        when(client.count(anyString())).thenReturn(2L);
+        when(client.aliasIndices(anyString())).thenReturn(Set.of("kaoyan_material_v20260101_000000"));
+
+        ReindexResult result = service.reindex(new ReindexRequest("MATERIAL", null, null, null));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<ElasticsearchSearchClient.BulkDoc>> bulk =
+                ArgumentCaptor.forClass(List.class);
+        verify(client).bulk(anyString(), bulk.capture(), eq(List.of()));
+        assertEquals(2, bulk.getValue().size());
+        assertTrue(bulk.getValue().stream().anyMatch(d -> "school:1".equals(d.id())));
+        assertEquals(2, result.indexedCount());
     }
 
     @Test

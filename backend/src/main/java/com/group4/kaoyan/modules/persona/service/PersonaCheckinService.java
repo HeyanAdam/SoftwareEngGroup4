@@ -28,6 +28,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+// [精读] 所属任务：AI 数字人（后端打卡与连续天数计算）。
+// [精读] 文件定位：study_checkin 的唯一业务入口；(user_id, checkin_date) 一行一天；checkinToday 是 upsert，stats 供 /overview，calendar 供 /checkins。
+// [精读] 核心链路：checkinToday 先查最近 92 天日期算 streak（countStreakIncludingDay 把“今天”当作已存在，所以今天第一次打卡也计 1）→ 无行则 insert，撞唯一索引 DuplicateKeyException 时退化为 applyUpdate（并发双提交都成功）→ toResult 带分档鼓励语。
+// [精读] 连续天数口径：currentStreak 今天已打卡从今天起算，今天没打但昨天有则从昨天起算（不清零），都没有为 0；只回看 STREAK_LOOKBACK_DAYS=92 天，超出的历史不计。
+// [精读] 易混：request 为 null 或 studyMinutes 缺省时，studyMinutes 取 StudyPlanService.today 的 summary.studyMinutes()（不是 0）；mood 缺省 NORMAL、只认 GREAT/GOOD/NORMAL/LOW；note 上限 200，空串归一为 null；studyMinutes 显式传必须在 0~1440。
+// [精读] 边界：calendar 默认最近 30 天、最多 92 天、from>to 抛 PARAM_INVALID；鼓励语按 1 / 2 / 3 / ≥7 四档模板，不调模型。
 /**
  * 打卡 Service。契约 §4.5、§4.6、§8.2。
  *
@@ -83,6 +89,7 @@ public class PersonaCheckinService {
             row.setNote(note);
             row.setCurrentStreakDays(streakDays);
             row.setUpdateTime(now);
+// [精读] 并发兜底点：insert 撞唯一键说明另一个请求刚插入同一天的行，重新查出后走更新，保证 PUT 语义不因双击报 500。
             try {
                 studyCheckinMapper.insert(row);
             } catch (DuplicateKeyException e) {

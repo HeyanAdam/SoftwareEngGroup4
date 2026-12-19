@@ -1,3 +1,5 @@
+// [精读] 所属任务：文件分片与断点续传（过期会话定时清理）。
+// [精读] 文件定位：Spring @Scheduled 定时任务（@Profile("!test") 测试环境不启用），应用启动 60s 后开始、之后每 10 分钟执行一次，每次最多处理 100 个过期会话；真正清理逻辑在 FileService.cleanupExpiredSessions。
 package com.group4.kaoyan.modules.file.job;
 
 import com.group4.kaoyan.modules.file.service.FileService;
@@ -8,7 +10,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * 过期上传会话清理：每 10 分钟扫一次 INIT/UPLOADING 且 expires_at 已过的会话。
+ * 过期上传会话清理：每 10 分钟扫一次 INIT/UPLOADING/FAILED 且 expires_at 已过的会话。
  */
 @Slf4j
 @Component

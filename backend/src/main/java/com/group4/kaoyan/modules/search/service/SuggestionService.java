@@ -1,3 +1,6 @@
+// [精读] 所属任务：全文检索（搜索框联想）。
+// [精读] 文件定位：GET /search/suggestions 的实现；只查 ES 不查 MySQL：①ES completion suggester 查知识点/资料标题（带 subject context，权重 100/60）；②SearchCorrectionService 给纠错词；③最近/热门搜索由 SearchHistoryService 提供，但当前版本不再混入联想以保持联想项与输入字面相关。
+// [精读] 结果处理：按 text 去重；跳过与输入完全相同或与纠错词相同的条目；纠错项由后端排在 items 第一位（kind=CORRECTION）；highlight 由服务端在命中的前缀上补 <em>。
 package com.group4.kaoyan.modules.search.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -50,11 +53,13 @@ public class SuggestionService {
         int limit = Math.max(1, properties.getMaxSuggestions());
         Map<String, SuggestionResponse.SuggestionItem> deduped = new LinkedHashMap<>();
         List<SuggestionResponse.SuggestionItem> ordered = new ArrayList<>();
+        // 科目在入口统一归一（大小写/空白/非法值 → ALL），后续 contexts、纠错与二次校验都复用归一值
+        String subject = normalizedSubject(subjectCode);
 
-        String correction = correctionService.correct(keyword, normalizedSubject(subjectCode));
+        String correction = correctionService.correct(keyword, subject);
 
         // 1. 知识点 / 资料标题：ES completion suggester
-        for (SuggestionResponse.SuggestionItem suggestion : esSuggestions(keyword, subjectCode, limit)) {
+        for (SuggestionResponse.SuggestionItem suggestion : esSuggestions(keyword, subject, limit)) {
             if (suggestion.text().equals(keyword) || suggestion.text().equals(correction)) {
                 // 与用户输入一模一样或与纠正词重复的条目没有价值
                 continue;
@@ -65,7 +70,7 @@ public class SuggestionService {
         // 2. 纠错词作为普通联想项追加；只有它确实包含用户输入时才由 emphasize 标红。
         if (correction != null) {
             add(ordered, deduped, item(SearchConstants.KIND_CORRECTION,
-                    correction, keyword, null, null, subjectCode));
+                    correction, keyword, null, null, subject));
         }
 
         // 3. 兜底拼写纠正：词表纠错没命中、前面也没有联想时才用 ES term suggester
@@ -73,7 +78,7 @@ public class SuggestionService {
             String fallback = searchService.spellSuggestion(keyword, SearchConstants.TYPE_ALL);
             if (fallback != null) {
                 add(ordered, deduped, item(SearchConstants.KIND_CORRECTION,
-                        fallback, keyword, null, null, subjectCode));
+                        fallback, keyword, null, null, subject));
             }
         }
 
@@ -138,7 +143,7 @@ public class SuggestionService {
         return properties.getMaterialAlias() + "," + properties.getQuestionAlias();
     }
 
-    /** 联想接口不做参数校验，科目大小写/非法值在这里归一，避免纠错词表按错科目加载。 */
+    /** 联想接口不做参数校验，科目大小写/非法值在这里归一，避免 completion contexts 与纠错词表按错科目匹配。 */
     private static String normalizedSubject(String subjectCode) {
         if (subjectCode == null || subjectCode.isBlank()) {
             return SearchConstants.SUBJECT_ALL;

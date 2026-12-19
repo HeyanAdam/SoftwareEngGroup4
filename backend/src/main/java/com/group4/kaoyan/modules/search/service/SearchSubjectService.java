@@ -1,3 +1,5 @@
+// [精读] 所属任务：全文检索（已收录科目查询）。
+// [精读] 文件定位：GET /search/subjects 的数据来源；直接查 MySQL（kb_document，条件 publish_status=PUBLISHED 且 active_content_version>0，按 subject 分组 count），不是查 ES；科目名称映射 MATH1→数学一、CS408→计算机 408，无资料的科目也返回 documentCount=0 让前端置灰。
 package com.group4.kaoyan.modules.search.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -63,17 +65,7 @@ public class SearchSubjectService {
         if (subject == null) {
             return null;
         }
-        String value = subject.toString().trim();
-        if (value.isEmpty()) {
-            return null;
-        }
-        if (SUBJECT_MATH1_NAME.equals(value) || SearchConstants.SUBJECT_MATH1.equalsIgnoreCase(value)) {
-            return SearchConstants.SUBJECT_MATH1;
-        }
-        if ("408".equals(value) || SUBJECT_CS408_NAME.equals(value)
-                || SUBJECT_CS408.equalsIgnoreCase(value)) {
-            return SUBJECT_CS408;
-        }
-        return value;
+        String code = SearchConstants.toSubjectCode(subject.toString());
+        return code.isEmpty() ? null : code;
     }
 }

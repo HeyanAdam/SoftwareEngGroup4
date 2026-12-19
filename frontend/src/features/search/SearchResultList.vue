@@ -18,6 +18,9 @@
 </template>
 
 <script setup lang="ts">
+// [精读] 所属任务：全文检索（结果列表容器 + 翻页按钮）。
+// [精读] 职责：渲染结果卡片，向上 emit open（详情）、askAi（问 AI）、selectKnowledgePoint（按知识点再筛）、prev/next（翻页意图）；游标栈由 SearchPage 维护，本组件只发意图不带游标。
+// [精读] 易混：翻页按钮的可用状态由 page / hasMore / busy 决定，禁用态同时用文案表达。
 import SearchResultCard from './SearchResultCard.vue'
 import type { SearchItem } from './search.types'
 

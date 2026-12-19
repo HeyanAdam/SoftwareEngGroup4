@@ -49,6 +49,9 @@
 </template>
 
 <script setup lang="ts">
+// [精读] 所属任务：全文检索（搜索输入框组件）。
+// [精读] 定位：受控组件（modelValue + update:modelValue）；只处理输入/提交/联想项选择与键盘上下/回车/ESC，不发起任何请求——联想防抖与请求都在 SearchPage。
+// [精读] 易混：回车优先选中当前键盘高亮的联想项，没有高亮项才提交原始输入；面板只在聚焦且有联想或加载中时显示。
 import { computed, ref, watch } from 'vue'
 import SearchSuggestionList from '../SearchSuggestionList.vue'
 import type { SuggestionItem } from '../search.types'
