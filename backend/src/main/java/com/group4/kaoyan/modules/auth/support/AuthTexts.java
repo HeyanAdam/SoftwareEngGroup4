@@ -1,5 +1,7 @@
 package com.group4.kaoyan.modules.auth.support;
 
+import com.group4.kaoyan.platform.security.web.XssGuard;
+
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -49,6 +51,14 @@ public final class AuthTexts {
         String value = nickname == null || nickname.isBlank() ? fallback : nickname.trim();
         if (value == null || value.isBlank()) {
             throw AuthException.paramInvalid("昵称不能为空");
+        }
+        // 昵称会被大量页面回显（导航栏、评论、榜单），先剥掉 HTML 标签再入库，
+        // 即使前端某处误用 v-html 也拿不到可执行内容（安全策略第 5 条）。
+        // 放在截断之前：避免 "<img src=x onerror=...>" 被截断成"半截标签"漏网。
+        value = XssGuard.stripTags(value).trim();
+        if (value.isBlank()) {
+            // 例如昵称只填了 "<b></b>"，剥完就空了，不能让空昵称进库
+            throw AuthException.paramInvalid("昵称不能只包含特殊符号");
         }
         return value.length() <= NICKNAME_MAX_LENGTH ? value : value.substring(0, NICKNAME_MAX_LENGTH);
     }

@@ -11,7 +11,9 @@ spring:
 minio:
   endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:9000}
   access-key: ${MINIO_ACCESS_KEY:minioadmin}
-  secret-key: ${MINIO_SECRET_KEY:minioadmin}
+  # 演示项：这里存的是 AES-GCM 密文，由 EncryptedConfigEnvironmentPostProcessor 在启动时解密，
+  # 明文是 minioadmin（与本地 MinIO 容器一致）。生产环境的真实密钥必须用环境变量注入。
+  secret-key: "ENC(MfGlDfTV25dWPIljhPldgaLNA3UXrY+hK+V+wGEjU+RsNUrzGio=)"
   bucket: ${MINIO_BUCKET:kaoyan-files}
 
 springdoc:
@@ -19,3 +21,11 @@ springdoc:
     enabled: true
   swagger-ui:
     enabled: true
+
+kaoyan:
+  security:
+    # 仅本地开发用的演示密钥（生产必须用环境变量覆盖，否则任何拿到仓库的人都能解密）。
+    # 这是"dev 用明文/固定演示密钥、prod 用环境变量"的折中，答辩时按这个口径讲。
+    config-key: ${KAOYAN_CONFIG_KEY:fwGzp5omV7de9P4s3+D8D6YL/AA0tCbCj9UuT552ri8=}
+    db-key: ${KAOYAN_DB_KEY:41QsgRJJCgOEN9AU75awez/zkmV8CZVFNVbbVqLvi9Y=}
+    blind-index-key: ${KAOYAN_BLIND_INDEX_KEY:GmTMvOMb1rSrHu4G3JayxxPy3QTmCXmFL0/iz6+b5uQ=}
