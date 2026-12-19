@@ -4,6 +4,7 @@ import com.group4.kaoyan.dto.DocParseTaskDTO;
 import com.group4.kaoyan.platform.messaging.service.AsyncTaskService;
 import com.group4.kaoyan.platform.messaging.service.ConsumeLogService;
 import com.group4.kaoyan.platform.messaging.service.DocParseTaskHandler;
+import com.group4.kaoyan.platform.messaging.service.RabbitRetryPublisher;
 import com.rabbitmq.client.Channel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +31,7 @@ public class DocParseConsumer {
     private final ConsumeLogService consumeLogService;
     private final DocParseTaskHandler docParseTaskHandler;
     private final AsyncTaskService asyncTaskService;
+    private final RabbitRetryPublisher retryPublisher;
 
     @RabbitListener(queues = RabbitTopologyConfig.DOC_PARSE_QUEUE)
     public void consume(DocParseTaskDTO task, Message message, Channel channel) throws IOException {
@@ -65,15 +67,32 @@ public class DocParseConsumer {
             consumeLogService.fail(begin.logId(), reason);
             int retry = begin.retryCount() + 1;
             if (retry < MAX_RETRY) {
-                // 任务按退避记录下一次重试；消息立即 requeue，由下一轮消费重跑
                 asyncTaskService.retryOrFailByDoc(docId, reason);
-                channel.basicNack(deliveryTag, false, true);
+                if (publishRetry(task, messageId)) {
+                    channel.basicAck(deliveryTag, false);
+                } else {
+                    channel.basicNack(deliveryTag, false, true);
+                }
             } else {
                 asyncTaskService.failByDoc(docId, reason);
                 consumeLogService.deadLetter(begin.logId(), reason);
                 // requeue=false：进入 kaoyan.doc.parse.dlq
                 channel.basicReject(deliveryTag, false);
             }
+        }
+    }
+
+    private boolean publishRetry(DocParseTaskDTO task, String messageId) {
+        try {
+            retryPublisher.publish(
+                    RabbitTopologyConfig.DLX_EXCHANGE,
+                    RabbitTopologyConfig.DOC_PARSE_RETRY_ROUTING_KEY,
+                    task,
+                    messageId);
+            return true;
+        } catch (Exception publishError) {
+            log.warn("文档解析重试消息投递失败，保留原消息等待重投：{}", publishError.getMessage());
+            return false;
         }
     }
 

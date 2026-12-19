@@ -2,10 +2,12 @@
 .idea
 **/node_modules
 frontend/dist
-backend
+backend/target
 logs
 vision-service
 knowledge
 docs
 tools
 stream-jobs
+tmp
+.worktrees

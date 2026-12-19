@@ -122,7 +122,9 @@ class AdminDashboardContractTest {
         }
 
         List<String> systemFields = List.of("mysql", "redis", "rabbitmq", "docParseReady",
-                "docParseConsumers", "docParseDlq", "outboxPending", "outboxFailed");
+                "docParseConsumers", "docParseDlq", "outboxPending", "outboxFailed", "queues",
+                "hikariAvailable", "hikariActive", "hikariIdle", "hikariTotal", "hikariMax",
+                "hikariWaiting");
         for (String field : systemFields) {
             assertTrue(root.get("system").has(field), "system 缺少字段：" + field);
         }

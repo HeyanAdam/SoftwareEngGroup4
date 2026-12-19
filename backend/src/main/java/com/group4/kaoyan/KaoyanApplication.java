@@ -17,6 +17,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 // platform 两个包内的 mapper 未标注 @Mapper（基线如此），仍按包扫描。
 @MapperScan("com.group4.kaoyan.platform.messaging.mapper")
 @MapperScan("com.group4.kaoyan.platform.idempotency.mapper")
+@MapperScan("com.group4.kaoyan.platform.cleanup")
 // modules 包必须按注解扫描：包内混有业务接口（如 EmailSender），
 // 按包扫会被注册成 MyBatis 代理，启动后调用报 Invalid bound statement。
 @MapperScan(value = "com.group4.kaoyan.modules", annotationClass = Mapper.class)

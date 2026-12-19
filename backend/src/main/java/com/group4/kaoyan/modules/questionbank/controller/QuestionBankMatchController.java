@@ -1,5 +1,10 @@
 package com.group4.kaoyan.modules.questionbank.controller;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.common.R;
@@ -30,15 +35,18 @@ public class QuestionBankMatchController {
 
     private final QuestionBankMatchService questionBankMatchService;
 
-    public record MatchReq(String questionText, Integer topK) {
+    public record MatchReq(
+            @NotBlank(message = "questionText 不能为空")
+            @Size(max = 20000, message = "questionText 不能超过 20000 字")
+            String questionText,
+            @Min(value = 1, message = "topK 至少为 1")
+            @Max(value = 20, message = "topK 不能超过 20")
+            Integer topK) {
     }
 
     @SaCheckPermission(PermissionConstants.QUESTION_VIEW)
     @PostMapping("/match")
-    public R<List<QuestionBankMatch>> match(@RequestBody MatchReq req) {
-        if (req == null || req.questionText() == null || req.questionText().isBlank()) {
-            throw new BizException(400, "questionText 不能为空");
-        }
+    public R<List<QuestionBankMatch>> match(@Valid @RequestBody MatchReq req) {
         int topK = req.topK() == null ? 1 : req.topK();
         return R.ok(questionBankMatchService.search(req.questionText(), topK));
     }

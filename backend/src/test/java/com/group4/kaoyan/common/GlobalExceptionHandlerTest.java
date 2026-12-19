@@ -4,6 +4,7 @@ import cn.dev33.satoken.exception.NotPermissionException;
 import cn.dev33.satoken.exception.NotRoleException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
@@ -73,6 +74,16 @@ class GlobalExceptionHandlerTest {
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, resp.getStatusCode());
         assertEquals(ErrorCode.SERVER_ERROR, resp.getBody().getCode());
         assertEquals("服务端异常，请联系管理员", resp.getBody().getMessage());
+    }
+
+    @Test
+    @DisplayName("数据库唯一键冲突：HTTP 409 + 10014，且不泄露 SQL 细节")
+    void duplicateKeyIsConflict() {
+        ResponseEntity<R<Void>> resp = handler.handleDataIntegrity(
+                new DuplicateKeyException("Duplicate entry 'alice' for key 'sys_user.uk_username'"));
+
+        assertCode(resp, ErrorCode.DATA_CONFLICT, HttpStatus.CONFLICT);
+        assertEquals("数据已存在或不符合约束，请检查后重试", resp.getBody().getMessage());
     }
 
     @Test

@@ -2,7 +2,20 @@
   <el-card class="panel" shadow="never">
     <div class="panel__head">
       <span class="panel__title">系统状态</span>
-    <span class="panel__hint">探活结果，仅展示 UP / DOWN</span>
+    <span class="panel__hint">中间件探活 + HikariCP 连接池</span>
+    </div>
+    <div class="pool">
+      <div class="pool__title">
+        <span>HikariCP</span>
+        <span v-if="system.hikariAvailable">{{ system.hikariActive ?? 0 }} / {{ system.hikariMax ?? 0 }} 活跃</span>
+      </div>
+      <div v-if="system.hikariAvailable" class="pool__stats">
+        <span>活动 {{ system.hikariActive ?? 0 }}</span>
+        <span>空闲 {{ system.hikariIdle ?? 0 }}</span>
+        <span>总连接 {{ system.hikariTotal ?? 0 }}</span>
+        <span>等待 {{ system.hikariWaiting ?? 0 }}</span>
+      </div>
+      <div v-else class="pool__empty">连接池指标暂不可用</div>
     </div>
     <div class="panel__rows">
       <div v-for="item in services" :key="item.key" class="panel__row">
@@ -84,5 +97,33 @@ const downList = computed(() => services.value.filter((item) => !item.up).map((i
   margin-top: 10px;
   font-size: 12px;
   color: var(--el-color-danger);
+}
+
+.pool {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.pool__title {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pool__stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.pool__empty {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 </style>

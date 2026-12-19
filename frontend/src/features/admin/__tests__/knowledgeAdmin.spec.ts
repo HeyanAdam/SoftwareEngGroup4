@@ -6,6 +6,8 @@
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../../../app/router'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { registerDynamicMenuRoutes } from '../../../app/router/dynamicRoutes'
 import { decideAccess } from '../../../app/router/access'
 import { ApiError } from '../../../shared/api/request'
 import {
@@ -55,11 +57,24 @@ afterEach(() => {
 
 describe('路由与权限', () => {
   it('后台存在 /admin/knowledge 路由，权限码为 kb:view', () => {
-    const adminRoute = routes.find((route) => route.path === '/admin')
-    const knowledge = adminRoute?.children?.find((child) => child.path === 'knowledge')
-    expect(knowledge).toBeTruthy()
-    expect(knowledge?.name).toBe('AdminKnowledge')
-    expect(knowledge?.meta?.permission).toBe('kb:view')
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    registerDynamicMenuRoutes(router, 'ADMIN', 'knowledge-admin-test-token', [{
+      id: 1,
+      parentId: null,
+      menuKey: 'admin-knowledge',
+      title: '知识库',
+      path: '/admin/knowledge',
+      component: 'admin-knowledge',
+      icon: null,
+      menuType: 'MENU',
+      permissionCodes: 'kb:view',
+      scope: 'ADMIN',
+      sortNo: 1,
+      children: [],
+    }])
+    const knowledge = router.resolve('/admin/knowledge')
+    expect(knowledge.name).toBe('AdminKnowledge')
+    expect(knowledge.meta.permission).toBe('kb:view')
   })
 
   it('内容运营（kb:view + doc:upload + admin:vector:manage）可进入，缺 kb:view 判 forbidden', () => {

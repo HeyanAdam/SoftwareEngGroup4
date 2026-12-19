@@ -53,7 +53,7 @@ public class KnowledgeStateService {
      *
      * @return 知识点状态；事件没有关联知识点时返回 null
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public KnowledgeStateView apply(Long userId, LearningEvent event, boolean created) {
         if (event == null || event.getKnowledgePointId() == null) {
             return null;

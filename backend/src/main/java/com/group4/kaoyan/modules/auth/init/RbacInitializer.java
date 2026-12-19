@@ -49,7 +49,7 @@ public class RbacInitializer implements ApplicationRunner {
     private final PermissionMapper permissionMapper;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void run(ApplicationArguments args) {
         // 1) 权限字典：以 PermissionConstants.CATALOG 为准，缺哪个补哪个（幂等）
         Map<String, Long> permIds = new LinkedHashMap<>();

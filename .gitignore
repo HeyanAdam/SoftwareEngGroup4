@@ -99,3 +99,4 @@ deploy/mail.env.*.bak
 # 408 题库原始资料（PDF/网页快照仅本地保存，不入库）
 408-sources/
 knowledge/408/raw/
+.dbbackup/

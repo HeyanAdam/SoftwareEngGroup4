@@ -1,4 +1,4 @@
-import { adminGet } from '../../../../shared/api/request'
+import { adminGet, adminPost } from '../../../../shared/api/request'
 import type { AdminDashboardSummary, DashboardDays } from '../types'
 
 /**
@@ -13,4 +13,20 @@ import type { AdminDashboardSummary, DashboardDays } from '../types'
  */
 export function getDashboardSummary(days: DashboardDays): Promise<AdminDashboardSummary> {
   return adminGet<AdminDashboardSummary>('/dashboard/summary', { params: { days } })
+}
+
+export interface DlqReplayResult {
+  queueKey: string
+  requested: number
+  replayed: number
+  failed: number
+  dlqQueue: string
+}
+
+/** 将指定 DLQ 队首消息重放到对应主队列。 */
+export function replayDeadLetter(queueKey: string, limit = 100): Promise<DlqReplayResult> {
+  return adminPost<DlqReplayResult>(
+    `/mq/dlq/${encodeURIComponent(queueKey)}/replay`,
+    { limit },
+  )
 }

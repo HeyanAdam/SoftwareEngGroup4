@@ -25,15 +25,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("P2-权限码清单与角色权限矩阵")
 class PermissionCatalogTest {
 
-    /** 权限码总数：11 条 V6 已有 + 9 条业务域新增 + 4 条推荐/通知 (V14) + 2 条数字人 (V28)
+    /** 权限码总数：11 条 V6 已有 + 10 条业务/治理新增 + 4 条推荐/通知 (V14) + 2 条数字人 (V28)
      *  + 10 条今日页与三条业务线 (V35)。 */
-    private static final int EXPECTED_PERMISSION_COUNT = 36;
+    private static final int EXPECTED_PERMISSION_COUNT = 37;
 
     /** 权限码命名规范：module:action，小写、中划线分段，可多级（admin:user:list）。 */
     private static final Pattern CODE_PATTERN = Pattern.compile("^[a-z][a-z0-9-]*(:[a-z][a-z0-9-]*)+$");
 
     @Test
-    @DisplayName("权限码共 36 条：11 条 V6 沿用 + 9 条业务域 + 4 条推荐通知 + 2 条数字人 + 10 条今日页与三条业务线")
+    @DisplayName("权限码共 37 条：11 条 V6 沿用 + 10 条业务治理 + 4 条推荐通知 + 2 条数字人 + 10 条今日页与三条业务线")
     void catalogHasExpectedSize() {
         assertEquals(EXPECTED_PERMISSION_COUNT, PermissionConstants.CATALOG.size(),
                 "权限码数量应为 11 条 V6 基线 + 9 条业务域 + 4 条推荐通知 + 2 条数字人 + 10 条今日页与三条业务线");
@@ -72,7 +72,7 @@ class PermissionCatalogTest {
     }
 
     @Test
-    @DisplayName("扩展的 25 条权限码：学习计划 4 + 推荐通知 4 + 题库 1 + 文件 4 + 数字人 2 + 今日页与三条业务线 10")
+    @DisplayName("扩展的 26 条权限码：学习计划 4 + 推荐通知 4 + 题库 1 + 文件 4 + MQ 1 + 数字人 2 + 今日页与三条业务线 10")
     void extendedCodesAreTheExpectedThirteen() {
         List<String> v6 = List.of(
                 "kb:view", "kb:create", "kb:delete",
@@ -90,13 +90,14 @@ class PermissionCatalogTest {
                 "notification:view", "notification:update",
                 "question:view",
                 "file:view", "file:upload", "file:download", "file:delete",
+                "mq:manage",
                 "persona:view", "persona:update",
                 "today:view", "knowledge-state:view",
                 "mock:view", "mock:create",
                 "interview:view", "interview:create",
                 "school:view", "notice:view",
                 "school:manage", "notice:publish"), extended,
-                "新增的 25 条业务权限码必须是这 25 条，顺序与字典一致");
+                "新增的 26 条业务治理权限码必须是这 26 条，顺序与字典一致");
     }
 
     @Test

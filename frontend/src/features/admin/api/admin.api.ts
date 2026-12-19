@@ -20,8 +20,14 @@ import type {
   AdminLoginLog,
   AdminLoginLogQuery,
   AdminRoleSummary,
+  DictItemPayload,
+  DictTypePayload,
+  MenuPayload,
   RoleCreatePayload,
   RoleUpdatePayload,
+  SysDictItem,
+  SysDictType,
+  SysMenuRecord,
   SysPermission,
   SysRole,
 } from './admin.types'
@@ -161,4 +167,54 @@ export function listAuditLogs(query: AdminAuditLogQuery = {}): Promise<PageData<
       page_size: query.page_size,
     },
   })
+}
+
+/** 后台动态菜单管理。 */
+export function listAdminMenus(scope?: 'USER' | 'ADMIN'): Promise<SysMenuRecord[]> {
+  return adminGet<SysMenuRecord[]>('/menus', { params: { scope: scope || undefined } })
+}
+
+export function createAdminMenu(payload: MenuPayload): Promise<SysMenuRecord> {
+  return adminPost<SysMenuRecord>('/menus', payload)
+}
+
+export function updateAdminMenu(id: number, payload: MenuPayload): Promise<SysMenuRecord> {
+  return adminPut<SysMenuRecord>(`/menus/${id}`, payload)
+}
+
+export function removeAdminMenu(id: number): Promise<null> {
+  return adminDel<null>(`/menus/${id}`)
+}
+
+/** 通用数据字典管理。 */
+export function listDictTypes(): Promise<SysDictType[]> {
+  return adminGet<SysDictType[]>('/dictionaries/types')
+}
+
+export function createDictType(payload: DictTypePayload): Promise<SysDictType> {
+  return adminPost<SysDictType>('/dictionaries/types', payload)
+}
+
+export function updateDictType(id: number, payload: DictTypePayload): Promise<SysDictType> {
+  return adminPut<SysDictType>(`/dictionaries/types/${id}`, payload)
+}
+
+export function removeDictType(id: number): Promise<null> {
+  return adminDel<null>(`/dictionaries/types/${id}`)
+}
+
+export function listDictItems(dictType: string): Promise<SysDictItem[]> {
+  return adminGet<SysDictItem[]>('/dictionaries/items', { params: { dictType } })
+}
+
+export function createDictItem(payload: DictItemPayload): Promise<SysDictItem> {
+  return adminPost<SysDictItem>('/dictionaries/items', payload)
+}
+
+export function updateDictItem(id: number, payload: DictItemPayload): Promise<SysDictItem> {
+  return adminPut<SysDictItem>(`/dictionaries/items/${id}`, payload)
+}
+
+export function removeDictItem(id: number): Promise<null> {
+  return adminDel<null>(`/dictionaries/items/${id}`)
 }

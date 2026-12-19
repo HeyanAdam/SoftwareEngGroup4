@@ -39,7 +39,7 @@ public class SchoolAdminService {
     private final SchoolAdmissionStatMapper statMapper;
     private final SchoolSearchIndexService indexService;
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Long createSchool(SchoolSaveRequest req) {
         String name = require(req.name(), "院校名称不能为空");
         Long count = schoolMapper.selectCount(Wrappers.<School>lambdaQuery()
@@ -63,7 +63,7 @@ public class SchoolAdminService {
         return school.getId();
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updateSchool(Long id, SchoolSaveRequest req) {
         School school = requireSchool(id);
         if (StringUtils.hasText(req.name()) && !req.name().trim().equals(school.getName())) {
@@ -99,7 +99,7 @@ public class SchoolAdminService {
         indexService.indexSchool(school.getId());
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Long createMajor(Long schoolId, SchoolMajorSaveRequest req) {
         School school = requireSchool(schoolId);
         SchoolMajor major = new SchoolMajor();
@@ -113,7 +113,7 @@ public class SchoolAdminService {
         return major.getId();
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updateMajor(Long majorId, SchoolMajorSaveRequest req) {
         SchoolMajor major = majorMapper.selectById(majorId);
         if (major == null || Integer.valueOf(1).equals(major.getDeleted())) {
@@ -125,7 +125,7 @@ public class SchoolAdminService {
         indexService.indexSchool(major.getSchoolId());
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void upsertStat(Long majorId, Integer year, AdmissionStatSaveRequest req) {
         if (year == null || year < 2000 || year > 2100) {
             throw new BizException("年份不合法：" + year);

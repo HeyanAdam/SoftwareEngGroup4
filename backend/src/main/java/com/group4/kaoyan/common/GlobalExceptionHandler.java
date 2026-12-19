@@ -4,6 +4,7 @@ import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.exception.NotPermissionException;
 import cn.dev33.satoken.exception.NotRoleException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindException;
@@ -88,6 +89,16 @@ public class GlobalExceptionHandler {
         return build(ErrorCode.NO_PERMISSION, "无接口访问权限");
     }
 
+    /**
+     * 唯一键、非空、长度等数据库约束冲突属于客户端数据问题，不能再落成 500。
+     * 日志保留异常细节，响应只给通用提示，避免泄露表名、SQL 或敏感列值。
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<R<Void>> handleDataIntegrity(DataIntegrityViolationException e) {
+        log.warn("数据完整性约束冲突：{}", rootMessage(e));
+        return build(ErrorCode.DATA_CONFLICT, "数据已存在或不符合约束，请检查后重试");
+    }
+
     /** 兜底 → 500 + 90000，细节只进日志。 */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<R<Void>> handleOther(Exception e) {
@@ -101,5 +112,17 @@ public class GlobalExceptionHandler {
         HttpStatus status = HttpStatus.resolve(http);
         return ResponseEntity.status(status == null ? HttpStatus.BAD_REQUEST : status)
                 .body(R.fail(code, message));
+    }
+
+    private static String rootMessage(Throwable error) {
+        Throwable root = error;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        String message = root.getMessage();
+        if (message == null || message.isBlank()) {
+            return root.getClass().getSimpleName();
+        }
+        return message.length() <= 300 ? message : message.substring(0, 300);
     }
 }

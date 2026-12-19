@@ -1,5 +1,7 @@
 package com.group4.kaoyan.modules.learning.controller;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.common.ErrorCode;
@@ -42,7 +44,9 @@ public class LearningFeedbackController {
     private final LearningEventMapper learningEventMapper;
     private final Clock studyClock;
 
-    public record FeedbackRequest(Boolean helpful) {
+    public record FeedbackRequest(
+            @NotNull(message = "helpful 不能为空")
+            Boolean helpful) {
     }
 
     public record FeedbackResult(Long messageId, boolean helpful) {
@@ -51,7 +55,7 @@ public class LearningFeedbackController {
     @SaCheckPermission(PermissionConstants.CHAT_SEND)
     @PostMapping("/messages/{messageId}/feedback")
     public R<FeedbackResult> feedback(@PathVariable Long messageId,
-                                      @RequestBody(required = false) FeedbackRequest request) {
+                                      @Valid @RequestBody(required = false) FeedbackRequest request) {
         Long userId = SecurityUtils.currentUserId();
         // 只接受显式的 true/false；空 body 或 helpful=null 视为参数错误，
         // 避免前端漏传字段被误判成“没看懂”写入负反馈。

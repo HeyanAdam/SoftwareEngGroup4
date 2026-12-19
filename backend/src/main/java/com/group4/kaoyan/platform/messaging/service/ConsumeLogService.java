@@ -61,9 +61,22 @@ public class ConsumeLogService {
                     && existing.getUpdateTime().isAfter(LocalDateTime.now().minusMinutes(STALE_MINUTES))) {
                 return new Begin(Decision.IN_FLIGHT, existing.getId(), existing.getRetryCount());
             }
-            consumeLogMapper.resetProcessing(existing.getId());
-            return new Begin(Decision.NEW, existing.getId(),
-                    existing.getRetryCount() == null ? 0 : existing.getRetryCount());
+            LocalDateTime staleBefore = LocalDateTime.now().minusMinutes(STALE_MINUTES);
+            int reset = consumeLogMapper.resetProcessing(existing.getId(), staleBefore);
+            if (reset == 0) {
+                ConsumeLog fresh = consumeLogMapper.selectByMessage(messageId, consumerName);
+                if (fresh != null && ConsumeLog.STATUS_SUCCEEDED.equals(fresh.getStatus())) {
+                    return new Begin(Decision.DONE, fresh.getId(), fresh.getRetryCount());
+                }
+                if (fresh != null && ConsumeLog.STATUS_PROCESSING.equals(fresh.getStatus())
+                        && fresh.getUpdateTime() != null
+                        && fresh.getUpdateTime().isAfter(staleBefore)) {
+                    return new Begin(Decision.IN_FLIGHT, fresh.getId(), fresh.getRetryCount());
+                }
+                throw new IllegalStateException("消费记录状态无法复位 id=" + existing.getId());
+            }
+            // DEAD_LETTER / FAILED 被人工重放时获得完整的新一轮重试预算。
+            return new Begin(Decision.NEW, existing.getId(), 0);
         }
     }
 

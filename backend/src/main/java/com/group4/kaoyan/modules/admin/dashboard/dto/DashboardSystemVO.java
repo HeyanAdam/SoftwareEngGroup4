@@ -2,6 +2,8 @@ package com.group4.kaoyan.modules.admin.dashboard.dto;
 
 import lombok.Data;
 
+import java.util.List;
+
 /**
  * 运营大屏系统与队列指标。
  *
@@ -20,6 +22,13 @@ public class DashboardSystemVO {
     private Long docParseDlq;
     private Long outboxPending;
     private Long outboxFailed;
+    private List<DashboardQueueVO> queues;
+    private Boolean hikariAvailable;
+    private Long hikariActive;
+    private Long hikariIdle;
+    private Long hikariTotal;
+    private Long hikariMax;
+    private Long hikariWaiting;
 
     /** 全 DOWN、计数全 0 的占位结构，仅用于兜底，不用于真实探活结果。 */
     public static DashboardSystemVO down() {
@@ -32,6 +41,13 @@ public class DashboardSystemVO {
         system.setDocParseDlq(0L);
         system.setOutboxPending(0L);
         system.setOutboxFailed(0L);
+        system.setQueues(List.of());
+        system.setHikariAvailable(false);
+        system.setHikariActive(0L);
+        system.setHikariIdle(0L);
+        system.setHikariTotal(0L);
+        system.setHikariMax(0L);
+        system.setHikariWaiting(0L);
         return system;
     }
 }

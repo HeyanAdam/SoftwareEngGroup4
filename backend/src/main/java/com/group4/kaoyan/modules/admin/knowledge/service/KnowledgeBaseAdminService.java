@@ -1,5 +1,10 @@
 package com.group4.kaoyan.modules.admin.knowledge.service;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -44,15 +49,45 @@ public class KnowledgeBaseAdminService {
                        String createTime, String updateTime) {
     }
 
-    public record CreateReq(String name, String subject, String description, Integer visibility) {
+    public record CreateReq(
+            @NotBlank(message = "知识库名称不能为空")
+            @Size(max = 100, message = "知识库名称不能超过 100 位")
+            String name,
+            @NotBlank(message = "知识库科目不能为空")
+            @Size(max = 32, message = "知识库科目不能超过 32 位")
+            String subject,
+            @Size(max = 1000, message = "知识库描述不能超过 1000 字")
+            String description,
+            @Min(value = 0, message = "可见性只能是 0 或 1")
+            @Max(value = 1, message = "可见性只能是 0 或 1")
+            Integer visibility) {
     }
 
-    public record UpdateReq(String name, String subject, String description, Integer visibility,
-                            String publishStatus) {
+    public record UpdateReq(
+            @Size(max = 100, message = "知识库名称不能超过 100 位")
+            String name,
+            @Size(max = 32, message = "知识库科目不能超过 32 位")
+            String subject,
+            @Size(max = 1000, message = "知识库描述不能超过 1000 字")
+            String description,
+            @Min(value = 0, message = "可见性只能是 0 或 1")
+            @Max(value = 1, message = "可见性只能是 0 或 1")
+            Integer visibility,
+            @Size(max = 32, message = "发布状态不能超过 32 位")
+            String publishStatus) {
     }
 
-    public record RetrievalTestReq(String query, Integer topK, String subject,
-                                   List<Long> knowledgePointIds) {
+    public record RetrievalTestReq(
+            @NotBlank(message = "检索问题不能为空")
+            @Size(max = 10000, message = "检索问题不能超过 10000 字")
+            String query,
+            @Min(value = 1, message = "topK 至少为 1")
+            @Max(value = 50, message = "topK 不能超过 50")
+            Integer topK,
+            @Size(max = 32, message = "科目不能超过 32 位")
+            String subject,
+            @Size(max = 100, message = "知识点筛选不能超过 100 个")
+            List<@Positive Long> knowledgePointIds) {
     }
 
     public record RetrievalItem(Long knowledgePointId, String knowledgePointName, Long documentId,
@@ -128,7 +163,7 @@ public class KnowledgeBaseAdminService {
      * 命中范围是“处理完成（READY）”的切片，包含尚未发布的草稿文档，
      * 这样运营可以先验证命中效果再执行发布；学生答疑仍只认 PUBLISHED。
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public RetrievalTestResp retrievalTest(Long kbId, RetrievalTestReq req) {
         requireKb(kbId);
         if (req == null || req.query() == null || req.query().isBlank()) {

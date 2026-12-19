@@ -115,7 +115,7 @@ public class QuestionPracticeService {
                 question.getDifficulty(), question.getStem(), parseOptions(question.getOptionsJson()), points);
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public StartAttemptResult start(Long userId, StartAttemptRequest req) {
         if (req == null || req.questionId() == null) {
             throw new BizException(ErrorCode.PARAM_INVALID, "questionId 必填");
@@ -164,7 +164,7 @@ public class QuestionPracticeService {
         return toStartResult(attempt);
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SubmitAttemptResult submit(Long userId, Long attemptId, String answer) {
         QuestionAttempt attempt = attemptMapper.selectById(attemptId);
         if (attempt == null) {

@@ -1,5 +1,6 @@
 package com.group4.kaoyan.modules.admin.knowledge.controller;
 
+import jakarta.validation.Valid;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaCheckRole;
 import cn.dev33.satoken.annotation.SaMode;
@@ -72,7 +73,7 @@ public class DocumentAdminController {
     @AuditLog(module = "kb", action = "UPDATE_DOCUMENT_METADATA", resourceType = "DOCUMENT")
     @PutMapping("/knowledge-documents/{docId}")
     public R<DocumentAdminService.DocVO> updateMeta(@PathVariable Long docId,
-                                                    @RequestBody DocumentAdminService.UpdateReq req) {
+                                                    @Valid @RequestBody DocumentAdminService.UpdateReq req) {
         return R.ok(documentAdminService.updateMeta(docId, req));
     }
 
@@ -81,7 +82,7 @@ public class DocumentAdminController {
     @PutMapping("/knowledge-documents/{docId}/knowledge-points")
     public R<DocumentAdminService.DocVO> bindKnowledgePoints(
             @PathVariable Long docId,
-            @RequestBody DocumentAdminService.BindReq req) {
+            @Valid @RequestBody DocumentAdminService.BindReq req) {
         return R.ok(documentAdminService.bindKnowledgePoints(docId, req));
     }
 
@@ -127,7 +128,7 @@ public class DocumentAdminController {
     public R<DocumentAdminService.ChunkVO> updateChunk(
             @PathVariable Long docId,
             @PathVariable Long chunkId,
-            @RequestBody DocumentAdminService.ChunkUpdateReq req) {
+            @Valid @RequestBody DocumentAdminService.ChunkUpdateReq req) {
         return R.ok(documentAdminService.updateChunk(docId, chunkId, req));
     }
 }

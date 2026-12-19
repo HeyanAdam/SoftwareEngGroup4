@@ -1,6 +1,7 @@
 package com.group4.kaoyan.modules.chat.stream;
 
 import com.group4.kaoyan.dto.ChatAnswerTaskDTO;
+import com.group4.kaoyan.platform.messaging.RabbitMessageConverterConfig;
 import com.group4.kaoyan.platform.messaging.RabbitTopologyConfig;
 import com.group4.kaoyan.platform.messaging.service.AsyncTaskService;
 import com.group4.kaoyan.platform.messaging.service.ConsumeLogService;
@@ -34,7 +35,9 @@ public class ChatAnswerConsumer {
     private final ChatAnswerTaskHandler taskHandler;
     private final RabbitTemplate rabbitTemplate;
 
-    @RabbitListener(queues = RabbitTopologyConfig.CHAT_ANSWER_QUEUE)
+    @RabbitListener(
+            queues = RabbitTopologyConfig.CHAT_ANSWER_QUEUE,
+            containerFactory = RabbitMessageConverterConfig.CHAT_ORDERED_FACTORY)
     public void consume(ChatAnswerTaskDTO task, Message message, Channel channel) throws IOException {
         long deliveryTag = message.getMessageProperties().getDeliveryTag();
         Long userMessageId = task == null ? null : task.getUserMessageId();

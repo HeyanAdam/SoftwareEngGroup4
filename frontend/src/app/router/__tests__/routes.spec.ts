@@ -1,7 +1,9 @@
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 import { describe, expect, it } from 'vitest'
 import { resolveDeepLink, DEEPLINK_FALLBACK, type DeepLink } from '../../../shared/deeplink'
+import type { MenuNode } from '../../../features/admin/api/admin.types'
 import { routes } from '../index'
+import { registerDynamicMenuRoutes } from '../dynamicRoutes'
 
 /**
  * 路由壳的路由表测试（《成员甲执行操作手册》§4.1 / §4.2）。
@@ -22,6 +24,43 @@ const router = createRouter({
   history: createMemoryHistory(),
   routes,
 })
+registerDynamicMenuRoutes(router, 'USER', 'route-test-token', [
+  menu(1, 'today', '今日', '/today', 'today', 'today:view'),
+  menu(2, 'qa', '答疑', '/learn/qa', 'learn-qa'),
+  menu(3, 'docs', '资料', '/learn/docs', 'learn-docs'),
+  menu(4, 'practice', '刷题', '/practice', 'practice', 'question:view'),
+  menu(5, 'wrong', '错题本', '/practice/wrong', 'wrong-book'),
+  menu(6, 'mock', '模考', '/practice/mock', 'mock-home', 'mock:view'),
+  menu(7, 'interview', '复试训练', '/practice/interview', 'interview-home', 'interview:view'),
+  menu(8, 'report', '报告', '/report', 'report'),
+  menu(9, 'schools', '择校对比', '/report/schools', 'school-list', 'school:view'),
+  menu(10, 'notices', '资讯提醒', '/notices', 'notices', 'notice:view'),
+  menu(11, 'me', '我', '/me', 'me'),
+])
+
+function menu(
+  id: number,
+  menuKey: string,
+  title: string,
+  path: string,
+  component: string,
+  permissionCodes?: string,
+): MenuNode {
+  return {
+    id,
+    parentId: null,
+    menuKey,
+    title,
+    path,
+    component,
+    icon: null,
+    menuType: 'MENU',
+    permissionCodes: permissionCodes ?? null,
+    scope: 'USER',
+    sortNo: id,
+    children: [],
+  }
+}
 
 /** 手册 §4.1 的 15 条主线路径 → 期望命中的路由名 */
 const SHELL_ROUTES: Array<[path: string, name: string]> = [
@@ -126,9 +165,9 @@ describe('路由壳：旧地址兼容', () => {
       expect(record, `${path} 没有对应路由`).toBeTruthy()
       const target = redirectTargetOf(record!)
       expect(target, `${path} 缺少 redirect 配置`).toBeTruthy()
-      // '/learn/qa?rail=1' → 'learn/qa'
-      const normalized = target!.replace(/^\//, '').split('?')[0]
-      expect(childPaths.has(normalized), `${path} 重定向到不存在的 ${target}`).toBe(true)
+      const normalized = target!.split('?')[0]
+      expect(router.resolve(normalized).name, `${path} 重定向到不存在的 ${target}`)
+        .not.toBe('NotFound')
     }
   })
 

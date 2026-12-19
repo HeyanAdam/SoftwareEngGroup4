@@ -1,5 +1,6 @@
 package com.group4.kaoyan.modules.question.controller;
 
+import jakarta.validation.Valid;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.common.security.PermissionConstants;
@@ -28,14 +29,14 @@ public class QuestionAttemptController {
 
     @SaCheckPermission(PermissionConstants.QUESTION_VIEW)
     @PostMapping("/question-attempts")
-    public R<StartAttemptResult> start(@RequestBody StartAttemptRequest request) {
+    public R<StartAttemptResult> start(@Valid @RequestBody StartAttemptRequest request) {
         return R.ok(questionPracticeService.start(SecurityUtils.currentUserId(), request));
     }
 
     @SaCheckPermission(PermissionConstants.QUESTION_VIEW)
     @PostMapping("/question-attempts/{attemptId}/submit")
     public R<SubmitAttemptResult> submit(@PathVariable Long attemptId,
-                                         @RequestBody SubmitAttemptRequest request) {
+                                         @Valid @RequestBody SubmitAttemptRequest request) {
         String answer = request == null ? null : request.answer();
         return R.ok(questionPracticeService.submit(SecurityUtils.currentUserId(), attemptId, answer));
     }

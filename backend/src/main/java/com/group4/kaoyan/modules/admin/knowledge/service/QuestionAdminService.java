@@ -1,5 +1,8 @@
 package com.group4.kaoyan.modules.admin.knowledge.service;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -59,10 +62,33 @@ public class QuestionAdminService {
                              String createTime, String updateTime) {
     }
 
-    public record SaveReq(String questionCode, String subject, String type, String difficulty,
-                          String stem, JsonNode options, String answer, String explanation,
-                          String sourceName, List<Long> knowledgePointIds,
-                          List<KpLink> knowledgePoints) {
+    public record SaveReq(
+            @NotBlank(message = "题号不能为空")
+            @Size(max = 64, message = "题号不能超过 64 位")
+            String questionCode,
+            @NotBlank(message = "科目不能为空")
+            @Size(max = 32, message = "科目不能超过 32 位")
+            String subject,
+            @NotBlank(message = "题型不能为空")
+            @Size(max = 32, message = "题型不能超过 32 位")
+            String type,
+            @NotBlank(message = "难度不能为空")
+            @Size(max = 32, message = "难度不能超过 32 位")
+            String difficulty,
+            @NotBlank(message = "题干不能为空")
+            @Size(max = 50000, message = "题干不能超过 50000 字")
+            String stem,
+            JsonNode options,
+            @Size(max = 50000, message = "答案不能超过 50000 字")
+            String answer,
+            @Size(max = 50000, message = "解析不能超过 50000 字")
+            String explanation,
+            @Size(max = 255, message = "来源名称不能超过 255 位")
+            String sourceName,
+            @Size(max = 100, message = "关联知识点不能超过 100 个")
+            List<@Positive Long> knowledgePointIds,
+            @Size(max = 100, message = "关联知识点不能超过 100 个")
+            List<KpLink> knowledgePoints) {
     }
 
     public record ImportResult(int created, int updated, int skipped, List<String> errors) {
@@ -117,7 +143,7 @@ public class QuestionAdminService {
 
     // ---------- 写 ----------
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public QuestionVO create(SaveReq req) {
         if (req == null) {
             throw new BizException("请求体不能为空");
@@ -141,7 +167,7 @@ public class QuestionAdminService {
         return get(q.getId());
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public QuestionVO update(Long id, SaveReq req) {
         if (req == null) {
             throw new BizException("请求体不能为空");
@@ -168,7 +194,7 @@ public class QuestionAdminService {
     }
 
     /** 审核通过；已通过则幂等返回 */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public QuestionVO approve(Long id) {
         Question q = require(id);
         if (KnowledgeConstants.REVIEW_APPROVED.equals(q.getReviewStatus())) {
@@ -181,7 +207,7 @@ public class QuestionAdminService {
     }
 
     /** 批量审核通过；逐题复用单题状态机，已通过题目记为跳过。 */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public BatchResult batchApprove(List<Long> rawIds) {
         List<Long> ids = normalizeBatchIds(rawIds);
         int processed = 0;
@@ -218,7 +244,7 @@ public class QuestionAdminService {
     }
 
     /** 发布；必须已审核通过且至少一个 PRIMARY 知识点 */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public QuestionVO publish(Long id) {
         Question q = require(id);
         if (KnowledgeConstants.PUBLISH_PUBLISHED.equals(q.getPublishStatus())) {
@@ -235,7 +261,7 @@ public class QuestionAdminService {
     }
 
     /** 批量发布；未审核、缺主知识点或不存在时记录失败项，不阻断其他合法题目。 */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public BatchResult batchPublish(List<Long> rawIds) {
         List<Long> ids = normalizeBatchIds(rawIds);
         int processed = 0;
@@ -285,7 +311,7 @@ public class QuestionAdminService {
         searchIndexSyncProducer.questionUpsert(id);
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         require(id);
         questionKpMapper.deleteByQuestionId(id);
@@ -296,7 +322,7 @@ public class QuestionAdminService {
 
     // ---------- 导入 ----------
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ImportResult importItems(String body) {
         List<Map<String, Object>> items = parseItems(body);
         if (items.isEmpty()) {
