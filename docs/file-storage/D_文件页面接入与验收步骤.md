@@ -3,6 +3,8 @@
 > 读者：文件功能集成负责人 D、产品和验收人员
 > 目标：完成文件管理页面、业务入口、端到端联调和最终验收
 > 工作方式：D 维护集成分支，统一接收 A、B、C 的 Pull Request
+>
+> **实施状态更新（2026-12-19）**：`UploadTaskCenter.vue` 与 `file.http.ts` 已删除；文件页现由 `UploadEntry.vue`（选择/上传入口）+ `FileTable.vue`（内嵌任务行）组成，接口走 `shared/api/request.ts`。下文第 6 章、第 12 章的组件示例与步骤仅作历史记录。
 
 ## 1. D 的工作职责
 
@@ -265,6 +267,8 @@ keyword
 后端暂未提供关键字搜索时，D 在当前页数据上执行前端过滤，并在接口说明中记录服务端搜索作为后续优化。
 
 ## 6. 上传任务组件接入
+
+> 2026-12-19：`UploadTaskCenter.vue` 已删除，文件页现使用 `UploadEntry.vue` 作为上传入口、`FileTable.vue` 内嵌任务行，以下示例仅作历史记录。
 
 D 使用：
 

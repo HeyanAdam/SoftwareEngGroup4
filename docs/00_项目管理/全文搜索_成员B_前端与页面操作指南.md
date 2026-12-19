@@ -133,7 +133,7 @@ git push -u origin feat/search-frontend
 
 ## 5. 实施步骤
 
-### 5.1 M1：建立类型、API 和 mock
+### 5.1 M1：建立类型和 API（原含 mock，2026-12-19 已移除）
 
 建议目录：
 
@@ -142,7 +142,6 @@ frontend/src/features/search/
 ├── SearchPage.vue
 ├── search.api.ts
 ├── search.types.ts
-├── search.mock.ts
 ├── SearchLandingState.vue
 ├── SearchResultList.vue
 ├── SearchResultCard.vue
@@ -154,7 +153,7 @@ frontend/src/features/search/
     └── SearchAsyncState.vue
 ```
 
-在成员 A 提供真实接口前，先使用 mock 开发。mock 必须遵守合作契约。
+2026-12-19 更新：前端 mock 已删除（`search.mock.ts` 不再存在），搜索页始终调用真实接口，字段仍必须遵守合作契约；下文其余段落若提及 `search.mock.ts`，仅作历史记录。
 
 ### 5.2 M2：增加路由和侧边栏
 
