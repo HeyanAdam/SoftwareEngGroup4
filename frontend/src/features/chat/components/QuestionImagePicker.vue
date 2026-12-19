@@ -1,45 +1,16 @@
 <template>
   <div class="question-picker">
     <div class="question-picker__head">
-      <span class="question-picker__title">拍照搜题</span>
+      <span class="question-picker__title">题目图片</span>
       <el-tag v-if="state.stage !== 'IDLE'" size="small" type="info" effect="plain">
         {{ stageText(state.stage) }}
       </el-tag>
-      <el-button v-if="state.stage !== 'IDLE'" link size="small" @click="reset">重新选择</el-button>
+      <el-button v-if="state.stage !== 'IDLE'" link size="small" @click="reset">取消</el-button>
     </div>
 
-    <!-- 未选择：三种入口（相册 / 拍照 / 拖拽粘贴），移动端 capture 直接调起后置摄像头 -->
-    <div
-      v-if="state.stage === 'IDLE'"
-      class="question-picker__drop"
-      data-test="picker-drop"
-      @dragover.prevent
-      @drop.prevent="onDrop"
-    >
-      <el-icon class="question-picker__icon"><Camera /></el-icon>
-      <p class="question-picker__hint">拖入图片、Ctrl+V 粘贴，或从下面选一种方式</p>
-      <div class="question-picker__entry">
-        <el-button type="primary" plain @click="openAlbum">相册选择</el-button>
-        <el-button plain @click="openCamera">手机拍照</el-button>
-        <span class="question-picker__limit">仅支持 JPG / PNG，最大 10MB</span>
-      </div>
-      <input
-        ref="albumInput"
-        type="file"
-        accept="image/jpeg,image/png"
-        class="question-picker__native"
-        data-test="album-input"
-        @change="onFileChange"
-      />
-      <input
-        ref="cameraInput"
-        type="file"
-        accept="image/jpeg,image/png"
-        capture="environment"
-        class="question-picker__native"
-        data-test="camera-input"
-        @change="onFileChange"
-      />
+    <!-- 对话框只会在输入框完成选图后打开；这里短暂显示读取态。 -->
+    <div v-if="state.stage === 'IDLE'" class="question-picker__loading">
+      正在读取图片…
     </div>
 
     <!-- 已选择：预览 + 旋转 + 裁剪 -->
@@ -138,7 +109,6 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Camera } from '@element-plus/icons-vue'
 import {
   cancelImageQuestionTask,
   createImageQuestionTask,
@@ -177,8 +147,6 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const albumInput = ref<HTMLInputElement | null>(null)
-const cameraInput = ref<HTMLInputElement | null>(null)
 const state = ref<PickerState>(initialPickerState())
 const original = ref<Blob | null>(null)
 const rotated = ref<Blob | null>(null)
@@ -211,26 +179,6 @@ watch(
     if (recognition) editedText.value = recognition.questionText
   },
 )
-
-function openAlbum(): void {
-  albumInput.value?.click()
-}
-
-function openCamera(): void {
-  cameraInput.value?.click()
-}
-
-function onFileChange(event: Event): void {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
-  if (file) void acceptFile(file)
-}
-
-function onDrop(event: DragEvent): void {
-  const file = event.dataTransfer?.files?.[0]
-  if (file) void acceptFile(file)
-}
 
 /** 粘贴图片：截图工具直接 Ctrl+V 是很常见的入口 */
 function onPaste(event: ClipboardEvent): void {
@@ -419,43 +367,17 @@ defineExpose({ state, acceptFile, handleRecognize, handleConfirm, handleSend, re
   margin-left: auto;
 }
 
-.question-picker__drop {
+.question-picker__loading {
   display: flex;
-  flex-direction: column;
+  min-height: 180px;
   align-items: center;
+  justify-content: center;
+  flex-direction: column;
   gap: 8px;
-  padding: 18px 12px;
   border: 1px dashed var(--el-border-color);
   border-radius: var(--app-radius-md);
+  color: var(--el-text-color-secondary);
   background: #ffffff;
-}
-
-.question-picker__icon {
-  font-size: 26px;
-  color: var(--el-text-color-secondary);
-}
-
-.question-picker__hint {
-  margin: 0;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-
-.question-picker__entry {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-.question-picker__limit {
-  font-size: 12px;
-  color: var(--el-text-color-placeholder);
-}
-
-.question-picker__native {
-  display: none;
 }
 
 .question-picker__body {

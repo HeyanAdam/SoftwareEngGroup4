@@ -93,7 +93,14 @@ MinIO 控制台和管理端口只绑定 `127.0.0.1`，默认不暴露给局域�
 ## 应用容器与负载均衡
 
 - `backend-1`、`backend-2` 使用同一份 [backend.Dockerfile](backend.Dockerfile) 镜像构建，均不直接暴露宿主机端口。
-- Nginx 的 `kaoyan_api` upstream 使用 `least_conn`，在 `/api/` 和 `/ws/` 上分发请求。
+- Nginx 的 `kaoyan_api` upstream 使用 `least_conn` 在 `/api/` 上分发；`/ws/` 走单独的
+  `kaoyan_ws` upstream，用 `ip_hash` 保证同一浏览器的长连接不跨实例漂移。
+- 两个上游都是 `max_fails=3 fail_timeout=15s`：连续失败 3 次后在 15 秒内摘除，
+  恢复后自动重新加入；`/api/` 另外配置 `proxy_next_upstream` 做失败转移。
+- 访问日志使用 `upstream` 格式，带 `upstream=`、`upstream_status=`、`upstream_time=`，
+  `docker logs --tail 50 kaoyan-nginx` 即可确认请求实际落到哪个实例。
+- `compose-check` 工作流会先渲染 Compose 配置，再对 `nginx.conf` 执行 `nginx -t`
+  （校验时用 `--add-host` 解析 `backend-1`、`backend-2`、`minio` 三个服务名）。
 - 登录会话在 Redis，业务数据在 MySQL，文件在 MinIO，因此两个后端实例可共享状态。
 - 需要访问识别/转写服务时，容器通过 `host.docker.internal:8300` 访问宿主机上的 `vision-service`。
 - 离线镜像文件由小组交付物单独打包；本仓库只负责 Dockerfile、Compose 和 Nginx 配置。

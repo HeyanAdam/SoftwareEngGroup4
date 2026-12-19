@@ -3,18 +3,6 @@
     <AppPageHeader title="学情报告" description="用真实练习记录生成学情雷达、薄弱点和本周诊断">
       <template #actions>
         <el-button size="small" :loading="refreshing" @click="refreshAll">刷新</el-button>
-        <el-button
-          v-if="canGeneratePlan"
-          data-test="report-generate-plan"
-          size="small"
-          type="success"
-          plain
-          :loading="generating"
-          :disabled="generating"
-          @click="handleGeneratePlan"
-        >
-          生成明日任务
-        </el-button>
         <el-button size="small" type="primary" @click="router.push('/practice')">去练习提升</el-button>
       </template>
     </AppPageHeader>
@@ -168,7 +156,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import { PERMISSIONS } from '../../shared/constants/permissions'
 import { resolveDeepLink } from '../../shared/deeplink'
 import AppAsyncState from '../../shared/components/AppAsyncState.vue'
@@ -182,7 +169,7 @@ import type { PaperListItem } from '../mockexam/types'
 import { getMajorTrend } from '../school/api/school.api'
 import TrendChart from '../school/components/TrendChart.vue'
 import type { TrendPoint } from '../school/types'
-import { fetchWeeklyReport, generateTodayPlan } from '../studyplan/api/studyplan.api'
+import { fetchWeeklyReport } from '../studyplan/api/studyplan.api'
 import type { WeeklyStudyReportSummary } from '../studyplan/types'
 import { fetchTodayOverview } from '../today/api/today.api'
 import type { TodayTargetSchool } from '../today/types'
@@ -200,7 +187,6 @@ import {
 const router = useRouter()
 const { hasPermission } = usePermission()
 
-const canGeneratePlan = computed(() => hasPermission(PERMISSIONS.STUDY_PLAN_CREATE))
 const canViewSchool = computed(() => hasPermission(PERMISSIONS.SCHOOL_VIEW))
 const canViewMock = computed(() => hasPermission(PERMISSIONS.MOCK_VIEW))
 const canViewInterview = computed(() => hasPermission(PERMISSIONS.INTERVIEW_VIEW))
@@ -235,7 +221,6 @@ const interviewLoaded = ref(false)
 const loadingInterview = ref(false)
 const interviewError = ref('')
 
-const generating = ref(false)
 
 /** 按薄弱优先排序：掌握度升序，服务端已给标签与分数，前端只排序展示 */
 const sortedItems = computed(() =>
@@ -383,21 +368,6 @@ function goMockReport(paper: PaperListItem): void {
 
 function goInterviewSession(session: InterviewSessionListItem): void {
   void router.push({ name: 'PracticeInterviewSession', params: { sessionId: session.id } })
-}
-
-async function handleGeneratePlan(): Promise<void> {
-  if (generating.value) return
-  generating.value = true
-  try {
-    await generateTodayPlan()
-    ElMessage.success('已生成学习任务，报告数据已刷新')
-    // 今日页下次进入会重新拉取 overview，这里刷新报告各区块即可
-    await refreshAll()
-  } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : '生成明日任务失败，请稍后重试')
-  } finally {
-    generating.value = false
-  }
 }
 
 onMounted(() => {

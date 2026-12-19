@@ -1,30 +1,25 @@
 import { get, post } from '../../../shared/api/request'
 import type {
-  PracticeCatalogPage,
+  PracticeBank,
   PracticeQuestion,
   StartPracticeResult,
   SubmitPracticeResult,
 } from '../types'
 
 export const PRACTICE_PATHS = {
-  catalog: '/questions',
   question: (questionId: number) => `/questions/${questionId}/practice`,
+  banks: '/practice/banks',
+  bank: (subject: string) => `/practice/banks/${encodeURIComponent(subject)}`,
   start: '/question-attempts',
   submit: (attemptId: number) => `/question-attempts/${attemptId}/submit`,
 } as const
 
-export function fetchPracticeCatalog(
-  subject = '',
-  page = 1,
-  size = 50,
-): Promise<PracticeCatalogPage> {
-  return get<PracticeCatalogPage>(PRACTICE_PATHS.catalog, {
-    params: {
-      page,
-      size,
-      ...(subject ? { subject } : {}),
-    },
-  })
+export function fetchPracticeBanks(): Promise<PracticeBank[]> {
+  return get<PracticeBank[]>(PRACTICE_PATHS.banks)
+}
+
+export function fetchPracticeBank(subject: string): Promise<PracticeBank> {
+  return get<PracticeBank>(PRACTICE_PATHS.bank(subject))
 }
 
 export function fetchPracticeQuestion(questionId: number): Promise<PracticeQuestion> {

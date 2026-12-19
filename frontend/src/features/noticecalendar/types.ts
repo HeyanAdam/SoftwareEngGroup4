@@ -17,6 +17,8 @@ export interface CalendarItem {
   noticeId: number | null
 }
 
+export type CalendarNodeStatus = 'completed' | 'current' | 'upcoming'
+
 export type NoticeCategory = 'POLICY' | 'SCHOOL' | 'EXAM'
 
 export interface NoticeSummary {
@@ -46,15 +48,31 @@ export const CATEGORY_META: Record<NoticeCategory, { label: string; tone: string
 }
 
 /** 距离节点还有几天：当天 0、已过为负数，与后端 TodayNoticeItem.daysLeft 口径一致 */
-export function daysUntil(date: string | null): number | null {
+export function daysUntil(date: string | null, nowMs: number = Date.now()): number | null {
   if (!date) return null
   const targetMs = Date.parse(`${date}T00:00:00+08:00`)
   if (Number.isNaN(targetMs)) return null
   // 以北京时间的「今天 0 点」为基准，避免浏览器时区把日期算偏一天
-  const nowCst = new Date(Date.now() + 8 * 3600 * 1000)
+  const nowCst = new Date(nowMs + 8 * 3600 * 1000)
   const todayCstMs =
     Date.UTC(nowCst.getUTCFullYear(), nowCst.getUTCMonth(), nowCst.getUTCDate()) - 8 * 3600 * 1000
   return Math.round((targetMs - todayCstMs) / 86400000)
+}
+
+/** 时间轴节点状态：日期区间结束后为已完成，区间内为进行中，否则尚未开始。 */
+export function calendarNodeStatus(
+  item: Pick<CalendarItem, 'startDate' | 'endDate'>,
+  nowMs: number = Date.now(),
+): CalendarNodeStatus {
+  if (!item.startDate) return 'upcoming'
+  const effectiveEnd = item.endDate ?? item.startDate
+  const endDays = daysUntil(effectiveEnd, nowMs)
+  if (endDays !== null && endDays < 0) return 'completed'
+  const startDays = daysUntil(item.startDate, nowMs)
+  if (startDays !== null && startDays <= 0 && (endDays === null || endDays >= 0)) {
+    return 'current'
+  }
+  return 'upcoming'
 }
 
 export function formatDate(value: string | null): string {

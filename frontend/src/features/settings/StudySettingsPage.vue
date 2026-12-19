@@ -3,7 +3,7 @@
     <header class="settings-page__header">
       <div>
         <h2>学习目标与画像</h2>
-        <p>学习计划将根据这里的目标、基础水平和每周可用时间生成。</p>
+        <p>这里的目标、基础水平和每周可用时间用于展示画像和调整学习建议。</p>
       </div>
       <el-button @click="router.push('/study-plans')">返回学习计划</el-button>
     </header>

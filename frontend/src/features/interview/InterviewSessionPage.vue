@@ -121,14 +121,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import AppPageHeader from '../../shared/components/AppPageHeader.vue'
 import AppSectionCard from '../../shared/components/AppSectionCard.vue'
 import AppAsyncState from '../../shared/components/AppAsyncState.vue'
 import AppStatusTag from '../../shared/components/AppStatusTag.vue'
-import { ApiError } from '../../shared/api/request'
+import { ApiError, createIdempotencyKey } from '../../shared/api/request'
 import { PERMISSIONS } from '../../shared/constants/permissions'
 import { usePermission } from '../../shared/utils/permission'
 import { usePersonaStore } from '../../app/stores/persona'
@@ -174,6 +174,7 @@ const recorderRef = ref<InstanceType<typeof AnswerRecorder> | null>(null)
 const submitting = ref(false)
 const submitError = ref('')
 const uploadPercent = ref(0)
+let analyzeIdempotencyKey = ''
 
 const pollTimedOut = ref(false)
 const analyzingPercent = ref(0)
@@ -235,7 +236,8 @@ async function handleSubmitRecording(payload: { blob: Blob; durationSeconds: num
     })
     // FileObject 的主键字段名是 id（不是 fileId），契约见 features/file/types.ts
     await uploadInterviewMedia(sessionId.value, uploaded.id, payload.durationSeconds)
-    await analyzeInterviewSession(sessionId.value)
+    await analyzeInterviewSession(sessionId.value, analysisKey())
+    analyzeIdempotencyKey = ''
     // 录制正常结束并完成提交：按契约调用 cleanup（幂等），释放预览地址
     recorderRef.value?.cleanup()
     await loadSession()
@@ -252,7 +254,8 @@ async function handleAnalyze(): Promise<void> {
   submitting.value = true
   submitError.value = ''
   try {
-    await analyzeInterviewSession(sessionId.value)
+    await analyzeInterviewSession(sessionId.value, analysisKey())
+    analyzeIdempotencyKey = ''
     await loadSession()
   } catch (error) {
     submitError.value = errorMessageOf(error, '提交分析失败，请重试')
@@ -261,6 +264,15 @@ async function handleAnalyze(): Promise<void> {
     submitting.value = false
   }
 }
+
+function analysisKey(): string {
+  if (!analyzeIdempotencyKey) analyzeIdempotencyKey = createIdempotencyKey()
+  return analyzeIdempotencyKey
+}
+
+watch(sessionId, () => {
+  analyzeIdempotencyKey = ''
+})
 
 // ============ ANALYZING 轮询 ============
 

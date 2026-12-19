@@ -13,6 +13,7 @@ import {
   listMockPapers,
   submitMockPaper,
 } from '../api/mockExam.api'
+import { fetchPracticeBanks } from '../../practice/api/practice.api'
 
 const routerMock = vi.hoisted(() => ({
   push: vi.fn(() => Promise.resolve()),
@@ -35,6 +36,10 @@ vi.mock('../api/mockExam.api', () => ({
     detail: (paperId: number) => `/mock-papers/${paperId}`,
     submit: (paperId: number) => `/mock-papers/${paperId}/submit`,
   },
+}))
+
+vi.mock('../../practice/api/practice.api', () => ({
+  fetchPracticeBanks: vi.fn(),
 }))
 
 vi.mock('element-plus', () => ({
@@ -129,11 +134,29 @@ beforeEach(() => {
   routerMock.push.mockClear()
   routerMock.replace.mockClear()
   vi.mocked(ElMessageBox.confirm).mockResolvedValue('confirm' as never)
+  vi.mocked(fetchPracticeBanks).mockResolvedValue([
+    {
+      subject: '数学一',
+      label: '数学一',
+      total: 60,
+      answered: 0,
+      nextQuestionId: 1,
+      completed: false,
+    },
+    {
+      subject: 'CS408',
+      label: '408',
+      total: 200,
+      answered: 0,
+      nextQuestionId: 61,
+      completed: false,
+    },
+  ])
 })
 
 describe('模考常量', () => {
-  it('学科只有题库能组出题的「专业课」，题量档位与后端 5~10 一致', () => {
-    expect(MOCK_SUBJECTS).toEqual(['专业课'])
+  it('组卷学科与正式题库一致，题量档位与后端 5~10 一致', () => {
+    expect(MOCK_SUBJECTS).toEqual(['数学一', 'CS408'])
     expect(QUESTION_COUNT_OPTIONS[0]).toBe(5)
     expect(QUESTION_COUNT_OPTIONS[QUESTION_COUNT_OPTIONS.length - 1]).toBe(10)
   })
@@ -182,7 +205,7 @@ describe('模考列表页', () => {
     await buttonByText(wrapper, '生成并开始').trigger('click')
     await flushPromises()
 
-    expect(createMockPaper).toHaveBeenCalledWith({ subject: '专业课', questionCount: 5 })
+    expect(createMockPaper).toHaveBeenCalledWith({ subject: '数学一', questionCount: 5 })
     expect(routerMock.push).toHaveBeenCalledWith('/practice/mock/500')
   })
 

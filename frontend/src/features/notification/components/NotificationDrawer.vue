@@ -49,7 +49,7 @@
     <div v-loading="store.loadingList && store.notifications.length === 0" class="notif-drawer__body">
       <div v-if="!store.loadingList && store.notifications.length === 0" class="notif-drawer__empty">
         <p class="notif-drawer__empty-title">{{ status === 'UNREAD' ? '暂时没有未读通知' : '暂时没有通知' }}</p>
-        <p class="notif-drawer__empty-desc">学习计划到期、逾期和每日计划生成时会在这里提醒你。</p>
+        <p class="notif-drawer__empty-desc">学习任务到期或逾期时会在这里提醒你。</p>
       </div>
 
       <ul v-else class="notif-drawer__list">

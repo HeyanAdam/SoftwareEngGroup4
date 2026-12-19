@@ -1,5 +1,5 @@
 <template>
-  <el-container class="layout">
+  <el-container class="layout" :class="{ 'layout--sidebar-collapsed': sidebarCollapsed }">
 <el-header class="layout__header" height="64px">
       <div class="layout__brand">
         <button
@@ -37,10 +37,28 @@
     </el-header>
 
     <el-container class="layout__body">
-      <el-aside class="layout__aside" :width="`${APP_SIDEBAR_WIDTH}px`">
-        <p class="layout__nav-caption">学习空间</p>
-        <!-- 当前菜单按路由高亮：默认值随 route.path 变化，刷新后也能保持 -->
-        <el-menu router :default-active="activeMenu" class="layout__menu">
+      <el-aside class="layout__aside" :width="sidebarCollapsed ? '76px' : '232px'">
+        <div class="layout__aside-head">
+          <span v-if="!sidebarCollapsed" class="layout__aside-title">学习空间</span>
+          <button
+            type="button"
+            class="layout__sidebar-toggle"
+            :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'"
+            :title="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'"
+            @click="toggleSidebar"
+          >
+            {{ sidebarCollapsed ? '›' : '‹' }}
+          </button>
+        </div>
+
+        <!-- 菜单由后端下发（menuTree），收起时只留图标 -->
+        <el-menu
+          router
+          :default-active="activeMenu"
+          :collapse="sidebarCollapsed"
+          :collapse-transition="false"
+          class="layout__menu"
+        >
           <DynamicMenuItems
             :items="menuTree"
             variant="student"
@@ -50,13 +68,18 @@
 
         <div class="layout__aside-foot">
           <span class="layout__aside-foot-dot" aria-hidden="true"></span>
-          学习数据仅对当前账号可见
+          <span v-if="!sidebarCollapsed">学习数据仅对当前账号可见</span>
         </div>
+
       </el-aside>
 
-      <el-main class="layout__main">
-        <router-view />
-      </el-main>
+      <div class="layout__page">
+        <el-main class="layout__main">
+          <div class="layout__content">
+            <router-view />
+          </div>
+        </el-main>
+      </div>
     </el-container>
 
     <el-drawer
@@ -147,6 +170,12 @@ const activeSection = computed(() => {
 const activeMenu = computed(() => {
   if (activeSection.value === 'practice') {
     if (route.path === '/practice/wrong') return '/practice/wrong'
+    if (
+      route.path.startsWith('/practice/bank')
+      || route.path.startsWith('/practice/question')
+    ) {
+      return '/practice'
+    }
     if (route.path.startsWith('/practice/mock')) return '/practice/mock'
     if (route.path.startsWith('/practice/interview')) return '/practice/interview'
     return '/practice'
@@ -160,7 +189,6 @@ const authStore = useAuthStore()
 const notificationStore = useNotificationStore()
 const personaStore = usePersonaStore()
 const { hasPermission } = usePermission()
-const APP_SIDEBAR_WIDTH = 232
 const STUDENT_RETURN_PATH_KEY = 'student_return_path'
 const menuTree = ref<MenuNode[]>([])
 
@@ -185,6 +213,16 @@ const accountInitial = computed(() => displayName.value.trim().charAt(0).toUpper
 /** 退出请求进行中标记，防止重复点击 */
 const loggingOut = ref(false)
 const navDrawerVisible = ref(false)
+const SIDEBAR_COLLAPSED_KEY = 'kaoyan_sidebar_collapsed'
+const sidebarCollapsed = ref(
+  typeof window !== 'undefined'
+  && window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1',
+)
+
+function toggleSidebar(): void {
+  sidebarCollapsed.value = !sidebarCollapsed.value
+  window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, sidebarCollapsed.value ? '1' : '0')
+}
 
 interface MobileNavItem {
   path: string
@@ -243,6 +281,7 @@ const bottomNavItems = computed<MobileNavItem[]>(() => {
 
 function go(path: string): void {
   navDrawerVisible.value = false
+  if (path.startsWith('/admin')) rememberStudentPath()
   if (route.path !== path) void router.push(path)
 }
 
@@ -263,11 +302,14 @@ function handleMenuSelect(item: MenuNode): void {
 
 function isDrawerActive(path: string): boolean {
   if (path === '/practice') {
-    return route.path === '/practice' || route.path.startsWith('/practice/question/')
+    return route.path === '/practice'
+      || route.path.startsWith('/practice/question/')
+      || route.path.startsWith('/practice/bank/')
   }
   if (path === '/practice/mock') return route.path.startsWith('/practice/mock')
   if (path === '/practice/interview') return route.path.startsWith('/practice/interview')
   if (path === '/report') return route.path === '/report'
+  if (path === '/report/schools') return route.path.startsWith('/report/schools')
   return route.path === path
 }
 
@@ -483,101 +525,214 @@ async function handleLogout(): Promise<void> {
 
 .layout__aside {
   display: flex;
-  flex: 0 0 var(--app-sidebar-width);
+  min-height: 0;
+  flex: 0 0 232px;
   flex-direction: column;
-  padding: 20px 14px 18px;
+  padding: 14px 12px 18px;
+  overflow: hidden;
   border-right: 1px solid var(--app-color-border);
-  background: #ffffff;
-  box-shadow: 6px 0 24px rgb(37 57 44 / 4%);
+  background: #fbfdfb;
+  transition:
+    width var(--app-motion-base) var(--app-ease-standard),
+    flex-basis var(--app-motion-base) var(--app-ease-standard),
+    padding var(--app-motion-base) var(--app-ease-standard);
 }
 
-.layout__nav-caption {
-  margin: 0 12px 10px;
+.layout--sidebar-collapsed .layout__aside {
+  flex-basis: 76px;
+  padding-inline: 10px;
+}
+
+.layout__aside-head {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.layout--sidebar-collapsed .layout__aside-head {
+  justify-content: center;
+}
+
+.layout__aside-title {
+  margin-left: 8px;
+  color: var(--app-color-text-muted);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+
+.layout__sidebar-toggle {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--app-color-border);
+  border-radius: 10px;
   color: var(--app-color-text-muted);
+  font-size: 22px;
+  line-height: 1;
+  background: #ffffff;
+  cursor: pointer;
+  transition:
+    color var(--app-motion-fast) var(--app-ease-standard),
+    border-color var(--app-motion-fast) var(--app-ease-standard),
+    background-color var(--app-motion-fast) var(--app-ease-standard);
 }
 
-.layout__menu {
+.layout__sidebar-toggle:hover {
+  border-color: var(--app-color-primary);
+  color: var(--app-color-primary-strong);
+  background: #edf7e8;
+}
+
+.layout__side-nav {
+  display: flex;
+  min-height: 0;
   flex: 1;
-  border-right: 0;
-  background: transparent;
+  flex-direction: column;
+  gap: 5px;
 }
 
-.layout__menu :deep(.el-menu-item) {
-  height: 46px;
-  margin: 4px 0;
-  padding: 0 14px !important;
-  border-radius: 14px;
+.layout__side-nav button {
+  display: flex;
+  width: 100%;
+  min-height: 46px;
+  align-items: center;
+  gap: 11px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 13px;
   color: var(--app-color-text-secondary);
-  line-height: 46px;
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
   transition:
     color var(--app-motion-fast) var(--app-ease-standard),
     background-color var(--app-motion-fast) var(--app-ease-standard);
 }
 
-.layout__menu :deep(.el-menu-item:hover) {
-  color: var(--app-color-text);
-  background: #f5f8f6;
+.layout--sidebar-collapsed .layout__side-nav button {
+  justify-content: center;
+  padding: 0;
 }
 
-.layout__menu :deep(.el-menu-item.is-active) {
+.layout__side-nav button:hover {
+  color: var(--app-color-text);
+  background: #f1f6f1;
+}
+
+.layout__side-nav button.is-active {
   color: var(--app-color-primary-strong);
   font-weight: 650;
-  background: linear-gradient(90deg, #edf7e8 0%, #f7fbf4 100%);
-  box-shadow:
-    inset 3px 0 0 var(--app-color-primary),
-    0 5px 14px rgb(58 91 63 / 6%);
+  background: linear-gradient(90deg, #e8f4e3 0%, #f5faf2 100%);
+  box-shadow: inset 3px 0 0 var(--app-color-primary);
 }
 
-.layout__nav-dot {
-  width: 7px;
-  height: 7px;
-  margin-right: 11px;
+.layout__side-mark {
+  display: grid;
+  width: 28px;
+  height: 28px;
   flex: none;
-  border-radius: 50%;
-  background: #b9c9d0;
-  transition:
-    background-color var(--app-motion-fast) var(--app-ease-standard),
-    box-shadow var(--app-motion-fast) var(--app-ease-standard);
-}
-
-.layout__menu :deep(.el-menu-item.is-active) .layout__nav-dot {
-  background: var(--app-color-primary);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--app-color-primary) 12%, transparent);
-}
-
-.layout__admin-entry {
-  margin-top: auto !important;
-}
-
-.layout__aside-foot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 16px 10px 0;
-  padding-top: 14px;
-  border-top: 1px solid var(--app-color-border);
-  font-size: 11px;
-  line-height: 1.6;
+  place-items: center;
+  border-radius: 9px;
   color: var(--app-color-text-muted);
-  background: #ffffff;
-  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #e9efec;
 }
 
-.layout__aside-foot-dot {
-  width: 6px;
-  height: 6px;
+.layout__side-nav button.is-active .layout__side-mark {
+  color: #ffffff;
+  background: var(--app-color-primary);
+}
+
+.layout__side-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layout__page {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.layout__context-bar {
+  display: flex;
   flex: none;
-  border-radius: 50%;
-  background: var(--app-color-success);
+  justify-content: center;
+  padding: 0 var(--app-page-gutter);
+  border-bottom: 1px solid var(--app-color-border);
+  background: #fbfdfb;
+}
+
+.layout__context-nav {
+  display: flex;
+  width: min(100%, var(--app-content-max));
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.layout__context-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.layout__context-nav button {
+  position: relative;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 0;
+  color: var(--app-color-text-muted);
+  font: inherit;
+  white-space: nowrap;
+  background: transparent;
+  cursor: pointer;
+}
+
+.layout__context-nav button:hover,
+.layout__context-nav button.is-active {
+  color: var(--app-color-primary-strong);
+}
+
+.layout__context-nav button.is-active {
+  font-weight: 650;
+}
+
+.layout__context-nav button.is-active::after {
+  position: absolute;
+  right: 14px;
+  bottom: 0;
+  left: 14px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--app-color-primary);
+  content: '';
 }
 
 .layout__main {
+  flex: 1;
   min-width: 0;
   padding: var(--app-page-gutter);
   background: #ffffff;
+}
+
+.layout__content {
+  width: 100%;
+  max-width: var(--app-content-max);
+  margin: 0 auto;
 }
 
 .layout__drawer-nav {
@@ -604,18 +759,10 @@ async function handleLogout(): Promise<void> {
   background: var(--app-color-surface-soft);
 }
 
-/* 手机端：侧栏改为抽屉，底部只保留 4～5 个高频入口；内容不再被横向菜单挤压。 */
-@media (max-width: 768px) {
-  .layout__header {
-    position: sticky;
-    z-index: 40;
-    top: 0;
-    height: 56px !important;
-    padding: 0 12px;
-  }
-
-  .layout__brand {
-    gap: 9px;
+/* 平板和窄桌面：主导航收进抽屉，内容区保持完整宽度。 */
+@media (max-width: 1040px) {
+  .layout__aside {
+    display: none;
   }
 
   .layout__mobile-menu {
@@ -640,6 +787,21 @@ async function handleLogout(): Promise<void> {
     border-radius: 2px;
     background: var(--app-color-text-secondary);
   }
+}
+
+/* 手机端：底部只保留 4～5 个高频入口。 */
+@media (max-width: 768px) {
+  .layout__header {
+    position: sticky;
+    z-index: 40;
+    top: 0;
+    height: 56px !important;
+    padding: 0 12px;
+  }
+
+  .layout__brand {
+    gap: 9px;
+  }
 
   .layout__brand-mark {
     width: 32px;
@@ -656,12 +818,12 @@ async function handleLogout(): Promise<void> {
     display: none;
   }
 
-  .layout__aside {
-    display: none;
-  }
-
   .layout__main {
     padding: 16px 14px calc(82px + env(safe-area-inset-bottom));
+  }
+
+  .layout__context-bar {
+    padding: 0 8px;
   }
 
   .layout__title {

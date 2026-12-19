@@ -6,7 +6,7 @@
  * 契约红线：本 feature 不建任何 mock，全部真实接口。
  */
 
-import { get, post } from '../../../shared/api/request'
+import { createIdempotencyKey, get, post } from '../../../shared/api/request'
 import type {
   AnalyzeInterviewResult,
   CreateInterviewSessionResult,
@@ -38,8 +38,15 @@ export function fetchInterviewQuestions(
 }
 
 /** 创建会话 POST /interview/sessions {questionId} */
-export function createInterviewSession(questionId: number): Promise<CreateInterviewSessionResult> {
-  return post<CreateInterviewSessionResult>(INTERVIEW_PATHS.sessions, { questionId })
+export function createInterviewSession(
+  questionId: number,
+  idempotencyKey: string = createIdempotencyKey(),
+): Promise<CreateInterviewSessionResult> {
+  return post<CreateInterviewSessionResult>(
+    INTERVIEW_PATHS.sessions,
+    { questionId },
+    { headers: { 'Idempotency-Key': idempotencyKey } },
+  )
 }
 
 /** 绑定录制文件 POST /interview/sessions/{id}/media {fileId, durationSeconds} */
@@ -55,8 +62,15 @@ export function uploadInterviewMedia(
 }
 
 /** 触发分析 POST /interview/sessions/{id}/analyze */
-export function analyzeInterviewSession(sessionId: number): Promise<AnalyzeInterviewResult> {
-  return post<AnalyzeInterviewResult>(INTERVIEW_PATHS.analyze(sessionId))
+export function analyzeInterviewSession(
+  sessionId: number,
+  idempotencyKey: string = createIdempotencyKey(),
+): Promise<AnalyzeInterviewResult> {
+  return post<AnalyzeInterviewResult>(
+    INTERVIEW_PATHS.analyze(sessionId),
+    undefined,
+    { headers: { 'Idempotency-Key': idempotencyKey } },
+  )
 }
 
 /** 会话详情 GET /interview/sessions/{id}（含 FINISHED 时的 report） */

@@ -108,13 +108,8 @@ export interface SubmitResult {
   questionCount: number
 }
 
-/**
- * 可组卷学科。
- *
- * <p>题库当前已发布且可组卷的题目只有「专业课」5 道；契约未提供学科列表接口，
- * 因此前端先固定这一个选项，等题库扩充后再由后端接口下发，避免下拉列出选不出题的学科。</p>
- */
-export const MOCK_SUBJECTS = ['专业课'] as const
+/** 后端题库接口异常时的保底学科；正常页面会使用两个题库的实时可用题量。 */
+export const MOCK_SUBJECTS = ['数学一', 'CS408'] as const
 
 /** 题量档位，与后端校验区间 5~10 一致 */
 export const QUESTION_COUNT_OPTIONS = [5, 6, 7, 8, 9, 10] as const

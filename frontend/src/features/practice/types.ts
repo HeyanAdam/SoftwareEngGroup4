@@ -3,19 +3,13 @@ export interface PracticeKnowledgePoint {
   name: string
 }
 
-export interface PracticeCatalogItem {
-  id: number
-  stem: string
+export interface PracticeBank {
   subject: string
-  type: string
-  difficulty: string
-  knowledgePoints: PracticeKnowledgePoint[]
-}
-
-export interface PracticeCatalogPage {
-  items: PracticeCatalogItem[]
+  label: string
   total: number
-  subjects: string[]
+  answered: number
+  nextQuestionId: number | null
+  completed: boolean
 }
 
 export interface PracticeQuestion {

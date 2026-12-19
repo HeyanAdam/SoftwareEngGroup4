@@ -162,6 +162,24 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '资料' },
       },
       {
+        path: 'practice',
+        name: 'PracticeHome',
+        component: () => import('../../features/practice/PracticeHomePage.vue'),
+        meta: { title: '刷题练习', permission: PERMISSIONS.QUESTION_VIEW },
+      },
+      {
+        path: 'practice/wrong',
+        name: 'PracticeWrong',
+        component: () => import('../../features/wrongbook/WrongBookPage.vue'),
+        meta: { title: '错题本' },
+      },
+      {
+        path: 'practice/bank/:subject',
+        name: 'PracticeBank',
+        component: () => import('../../features/practice/PracticeBankPage.vue'),
+        meta: { title: '题库练习', permission: PERMISSIONS.QUESTION_VIEW },
+      },
+      {
         path: 'practice/question/:questionId',
         name: 'PracticeQuestion',
         component: () => import('../../features/practice/QuestionPracticePage.vue'),
