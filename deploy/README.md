@@ -36,6 +36,27 @@ docker compose -f deploy\docker-compose.yml ps
 | Kafka | `localhost:9092`，Topic `kaoyan.learning-events.v1` / `kaoyan.profile-updated.v1` |
 | Flink Web UI | `http://localhost:8081` |
 
+## Nginx 负载均衡
+
+Nginx 的 `/api/` 使用 `least_conn` 在三台后端实例之间分发请求，`/ws/` 使用
+`ip_hash` 保持 WebSocket 长连接命中同一实例。默认节点为
+`8080`、`18080`、`18081`：
+
+```powershell
+# 构建一次 JAR，启动缺少的节点；已有且健康的 8080 会被自动复用
+pwsh tools\start-backend-cluster.ps1
+
+# 重建并启动 Nginx
+docker compose -f deploy\docker-compose.yml up -d --build nginx
+```
+
+节点 PID 和状态保存在 `logs\backend-cluster\cluster-nodes.json`，各节点日志分别写入
+`logs\backend-cluster\backend-<port>.*.log`。Nginx 访问日志会记录
+`upstream=`、`upstream_status=` 和 `upstream_time=`，可以直接确认请求实际命中的节点。
+
+如果只需要单后端本地开发，仍可使用 `tools\start-backend.ps1`；需要验证负载均衡时，
+请改用上面的集群启动脚本。
+
 ## 说明
 
 - Kafka 使用 KRaft，容器间监听 `kafka:29092`，宿主机/后端监听
