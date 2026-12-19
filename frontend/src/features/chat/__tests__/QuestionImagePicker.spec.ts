@@ -2,7 +2,7 @@
  * 图片选择组件单测（文档 10.3 要求的 QuestionImagePicker.spec.ts）
  *
  * jsdom 没有 Canvas / ImageBitmap，所以这里只覆盖「进入压缩之前」的校验分支，
- * 以及初始界面必须具备的三个入口（相册 / 拍照 / 拖拽粘贴提示）。
+ * 以及图片入口已收敛到父级对话框内、不再保留手机拍照和重复相册入口。
  */
 
 import { describe, expect, it, vi } from 'vitest'
@@ -32,21 +32,19 @@ function fileOf(size: number, type: string, name = 'q.png'): File {
 }
 
 describe('QuestionImagePicker', () => {
-  it('初始状态显示相册、拍照两个入口和拖拽/粘贴提示', () => {
+  it('未选择文件时只显示读取态，不再重复放置相册和拍照入口', () => {
     const wrapper = mountPicker()
     const text = wrapper.text()
-    expect(text).toContain('相册选择')
-    expect(text).toContain('手机拍照')
-    expect(text).toContain('Ctrl+V')
-    expect(wrapper.find('[data-test="picker-drop"]').exists()).toBe(true)
+    expect(text).toContain('正在读取图片')
+    expect(text).not.toContain('相册选择')
+    expect(text).not.toContain('手机拍照')
+    expect(wrapper.find('[data-test="camera-input"]').exists()).toBe(false)
   })
 
-  it('拍照输入框带 capture=environment，移动端才会调起后置摄像头', () => {
+  it('没有移动端拍照输入框，桌面端不会展示不可用的相机能力', () => {
     const wrapper = mountPicker()
-    const camera = wrapper.find('[data-test="camera-input"]')
-    expect(camera.exists()).toBe(true)
-    expect(camera.attributes('capture')).toBe('environment')
-    expect(camera.attributes('accept')).toBe('image/jpeg,image/png')
+    expect(wrapper.find('input[capture]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="album-input"]').exists()).toBe(false)
   })
 
   it('拒绝非 JPG/PNG：直接进入 ERROR，不发起上传', async () => {

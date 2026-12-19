@@ -24,8 +24,7 @@
         </el-button>
         <template #dropdown>
           <el-dropdown-menu>
-            <el-dropdown-item command="camera">拍照 / 粘贴题目图片</el-dropdown-item>
-            <el-dropdown-item command="album">从相册选择题目图片</el-dropdown-item>
+            <el-dropdown-item command="image">图片搜题</el-dropdown-item>
             <el-dropdown-item divided command="doc">导入题目文档</el-dropdown-item>
           </el-dropdown-menu>
         </template>
@@ -96,8 +95,6 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
   send: []
   stop: []
-  /** 点击「拍照搜题」，由父组件打开图片选择器 */
-  'pick-image': []
   /** 选了本地文件：交给父组件直接喂给识别面板 */
   'select-file': [file: File]
   /** 选了题目文档：交给父组件解析成题干文字 */
@@ -116,11 +113,7 @@ function openFileDialog(): void {
 
 function handleAddCommand(command: string): void {
   if (props.disabled || props.sending) return
-  if (command === 'camera') {
-    emit('pick-image')
-    return
-  }
-  if (command === 'album') {
+  if (command === 'image') {
     openFileDialog()
     return
   }
