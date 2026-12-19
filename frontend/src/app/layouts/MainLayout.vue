@@ -41,70 +41,11 @@
         <p class="layout__nav-caption">学习空间</p>
         <!-- 当前菜单按路由高亮：默认值随 route.path 变化，刷新后也能保持 -->
         <el-menu router :default-active="activeMenu" class="layout__menu">
-          <!-- 学生只看到学习与练习入口；题库管理和原始文件表不进入学生导航。 -->
-          <el-menu-item v-if="hasPermission(TODAY_PERMISSION)" index="/today">
-            <span class="layout__nav-dot" aria-hidden="true"></span>
-            <span>今日</span>
-          </el-menu-item>
-
-          <el-menu-item index="/learn/qa">
-            <span class="layout__nav-dot" aria-hidden="true"></span>
-            <span>答疑</span>
-          </el-menu-item>
-
-          <el-menu-item index="/learn/docs">
-            <span class="layout__nav-dot" aria-hidden="true"></span>
-            <span>资料</span>
-          </el-menu-item>
-
-          <el-sub-menu index="nav-practice">
-            <template #title>
-              <span class="layout__nav-dot" aria-hidden="true"></span>
-              <span>练习</span>
-            </template>
-            <el-menu-item v-if="hasPermission(PERMISSIONS.QUESTION_VIEW)" index="/practice">
-              刷题
-            </el-menu-item>
-            <el-menu-item index="/practice/wrong">错题本</el-menu-item>
-            <el-menu-item v-if="hasPermission(MOCK_PERMISSION)" index="/practice/mock">
-              模考
-            </el-menu-item>
-            <el-menu-item v-if="hasPermission(INTERVIEW_PERMISSION)" index="/practice/interview">
-              复试训练
-            </el-menu-item>
-          </el-sub-menu>
-
-          <el-sub-menu index="nav-report">
-            <template #title>
-              <span class="layout__nav-dot" aria-hidden="true"></span>
-              <span>报告</span>
-            </template>
-            <el-menu-item index="/report">报告概览</el-menu-item>
-            <el-menu-item v-if="hasPermission(PERMISSIONS.SCHOOL_VIEW)" index="/report/schools">
-              择校对比
-            </el-menu-item>
-          </el-sub-menu>
-
-          <el-menu-item v-if="hasPermission(PERMISSIONS.NOTICE_VIEW)" index="/notices">
-            <span class="layout__nav-dot" aria-hidden="true"></span>
-            <span>资讯提醒</span>
-          </el-menu-item>
-
-          <el-menu-item index="/me">
-            <span class="layout__nav-dot" aria-hidden="true"></span>
-            <span>我</span>
-          </el-menu-item>
-
-          <!-- 管理后台入口：按权限码显隐，学生无 admin:user:list / admin:role:list 时不渲染 -->
-          <el-menu-item
-            v-if="hasAnyPermission(ADMIN_MENU_PERMISSIONS)"
-            index="/admin/dashboard"
-            class="layout__admin-entry"
-            @click="rememberStudentPath"
-          >
-            <span class="layout__nav-dot" aria-hidden="true"></span>
-            <span>管理后台</span>
-          </el-menu-item>
+          <DynamicMenuItems
+            :items="menuTree"
+            variant="student"
+            @select="handleMenuSelect"
+          />
         </el-menu>
 
         <div class="layout__aside-foot">
@@ -165,14 +106,12 @@ import { useNotificationStore } from '../stores/notification'
 import { usePersonaStore } from '../stores/persona'
 import { usePermission } from '../../shared/utils/permission'
 import { PERMISSIONS } from '../../shared/constants/permissions'
-import {
-  INTERVIEW_PERMISSION,
-  MOCK_PERMISSION,
-  TODAY_PERMISSION,
-} from '../router/access'
 import NotificationBell from '../../features/notification/components/NotificationBell.vue'
 import NotificationDrawer from '../../features/notification/components/NotificationDrawer.vue'
 import PersonaPet from '../../features/persona/components/PersonaPet.vue'
+import DynamicMenuItems from '../../features/system/components/DynamicMenuItems.vue'
+import { fetchMyMenus } from '../../features/system/api/menu.api'
+import type { MenuNode } from '../../features/admin/api/admin.types'
 import type { NotificationCreatedEvent } from '../../features/notification/types'
 import {
   maybeAutoSpeakReminder,
@@ -220,9 +159,10 @@ const activeMenu = computed(() => {
 const authStore = useAuthStore()
 const notificationStore = useNotificationStore()
 const personaStore = usePersonaStore()
-const { hasAnyPermission, hasPermission } = usePermission()
+const { hasPermission } = usePermission()
 const APP_SIDEBAR_WIDTH = 232
 const STUDENT_RETURN_PATH_KEY = 'student_return_path'
+const menuTree = ref<MenuNode[]>([])
 
 /**
  * 桌宠显隐：
@@ -237,13 +177,6 @@ const showPersonaPet = computed(
     && !personaStore.petHidden
     && route.name !== 'Persona',
 )
-
-/**
- * 管理后台入口所需权限码（数组为「或」逻辑）。
- * 与 router meta 中 /admin 的权限要求（admin:user:list）保持一致，
- * 额外带上 admin:role:list，使仅具备角色管理权限的账号也能看到入口。
- */
-const ADMIN_MENU_PERMISSIONS: string[] = ['admin:user:list', 'admin:role:list']
 
 /** 右上角展示名：优先昵称，其次用户名 */
 const displayName = computed(() => authStore.nickname || authStore.username || '未登录')
@@ -260,54 +193,72 @@ interface MobileNavItem {
   section: string
 }
 
+function flattenMenus(items: MenuNode[]): MenuNode[] {
+  return items.flatMap((item) => item.menuType === 'GROUP'
+    ? flattenMenus(item.children)
+    : item.path ? [item] : [])
+}
+
+function sectionOf(path: string): string {
+  if (path.startsWith('/practice')) return 'practice'
+  if (path.startsWith('/report')) return 'report'
+  if (path.startsWith('/learn/qa')) return 'qa'
+  if (path.startsWith('/learn/docs')) return 'docs'
+  if (path.startsWith('/notices')) return 'notices'
+  if (path === '/me' || path.startsWith('/persona')) return 'me'
+  return 'today'
+}
+
+const menuLeaves = computed(() => flattenMenus(menuTree.value))
+
 const drawerNavItems = computed<Array<Omit<MobileNavItem, 'mark'>>>(() => {
-  const items: Array<Omit<MobileNavItem, 'mark'>> = []
-  if (hasPermission(TODAY_PERMISSION)) items.push({ path: '/today', label: '今日', section: 'today' })
-  items.push({ path: '/learn/qa', label: 'AI 答疑', section: 'qa' })
-  items.push({ path: '/learn/docs', label: '资料搜索', section: 'docs' })
-  if (hasPermission(PERMISSIONS.QUESTION_VIEW)) {
-    items.push({ path: '/practice', label: '刷题练习', section: 'practice' })
-    items.push({ path: '/practice/wrong', label: '错题本', section: 'practice' })
-  }
-  if (hasPermission(MOCK_PERMISSION)) items.push({ path: '/practice/mock', label: '模拟考试', section: 'practice' })
-  if (hasPermission(INTERVIEW_PERMISSION)) {
-    items.push({ path: '/practice/interview', label: '复试训练', section: 'practice' })
-  }
-  items.push({ path: '/report', label: '学习报告', section: 'report' })
-  if (hasPermission(PERMISSIONS.SCHOOL_VIEW)) {
-    items.push({ path: '/report/schools', label: '择校对比', section: 'report' })
-  }
-  if (hasPermission(PERMISSIONS.NOTICE_VIEW)) {
-    items.push({ path: '/notices', label: '资讯提醒', section: 'notices' })
-  }
-  items.push({ path: '/me', label: '我的', section: 'me' })
-  return items
+  return menuLeaves.value
+    .filter((item) => !item.path?.startsWith('/admin'))
+    .map((item) => ({
+      path: item.path as string,
+      label: item.title,
+      section: sectionOf(item.path as string),
+    }))
 })
 
 const bottomNavItems = computed<MobileNavItem[]>(() => {
-  const items: MobileNavItem[] = []
-  if (hasPermission(TODAY_PERMISSION)) {
-    items.push({ path: '/today', label: '今日', mark: '今', section: 'today' })
-  }
-  items.push({ path: '/learn/qa', label: '答疑', mark: '问', section: 'qa' })
-  const practicePath = hasPermission(PERMISSIONS.QUESTION_VIEW)
-    ? '/practice'
-    : hasPermission(MOCK_PERMISSION)
-      ? '/practice/mock'
-      : hasPermission(INTERVIEW_PERMISSION)
-        ? '/practice/interview'
-        : ''
-  if (practicePath) {
-    items.push({ path: practicePath, label: '练习', mark: '练', section: 'practice' })
-  }
-  items.push({ path: '/report', label: '报告', mark: '报', section: 'report' })
-  items.push({ path: '/me', label: '我的', mark: '我', section: 'me' })
-  return items
+  const definitions: Array<[string, string, string]> = [
+    ['today', '今日', '今'],
+    ['qa', '答疑', '问'],
+    ['practice', '练习', '练'],
+    ['report', '报告', '报'],
+    ['me', '我的', '我'],
+  ]
+  return definitions.flatMap(([section, label, mark]) => {
+    const candidates = menuLeaves.value.filter(
+      (item) => !item.path?.startsWith('/admin') && sectionOf(item.path as string) === section,
+    )
+    const preferred = candidates.find((item) => item.path === `/practice` || item.path === `/report`)
+      ?? candidates[0]
+    return preferred?.path
+      ? [{ path: preferred.path, label, mark, section }]
+      : []
+  })
 })
 
 function go(path: string): void {
   navDrawerVisible.value = false
   if (route.path !== path) void router.push(path)
+}
+
+async function loadMenus(): Promise<void> {
+  try {
+    menuTree.value = await fetchMyMenus('USER')
+  } catch {
+    // 统一请求层负责提示；布局保持可用，不退回硬编码菜单造成“假动态”。
+    menuTree.value = []
+  }
+}
+
+function handleMenuSelect(item: MenuNode): void {
+  if (item.path?.startsWith('/admin')) {
+    rememberStudentPath()
+  }
 }
 
 function isDrawerActive(path: string): boolean {
@@ -350,6 +301,7 @@ function handleNotificationCreated(event: NotificationCreatedEvent): void {
  * 3. 订阅全局实时事件源，为"聊天连接提升为全局连接"留好入口——这里不新建第二条 WebSocket。
  */
 onMounted(() => {
+  void loadMenus()
   if (hasPermission(PERMISSIONS.PERSONA_VIEW)) {
     // 桌宠可能因路由或隐藏状态不挂载，但通知播报仍需要数字人设置。
     void personaStore.loadOverview()
