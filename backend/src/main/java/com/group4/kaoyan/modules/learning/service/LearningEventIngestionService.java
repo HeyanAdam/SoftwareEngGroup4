@@ -19,7 +19,7 @@ public class LearningEventIngestionService {
     private final LearningEventService learningEventService;
     private final Clock studyClock;
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public LearningEventBatchResult ingest(Long userId, LearningEventBatchRequest batch) {
         List<ClientLearningEventValidator.Validated> events = validator.validate(userId, batch);
         int accepted = 0;

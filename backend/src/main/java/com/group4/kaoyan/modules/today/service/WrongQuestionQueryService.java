@@ -70,7 +70,7 @@ public class WrongQuestionQueryService {
      * <p>错误码分工：题目对该用户完全没有记录且全站也没有 → 404；
      * 全站有记录但都不是该用户的 → 403；已经是已掌握 → 直接成功（幂等）。</p>
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public MarkMasteredResult markMastered(Long userId, Long questionId) {
         if (questionId == null || questionId <= 0) {
             throw new BizException(ErrorCode.PARAM_INVALID, "questionId 必须为正整数");

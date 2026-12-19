@@ -1,5 +1,6 @@
 package com.group4.kaoyan.modules.recommendation.controller;
 
+import jakarta.validation.Valid;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.common.security.PermissionConstants;
@@ -49,7 +50,7 @@ public class RecommendationController {
     @PostMapping("/recommendations/{id}/accept")
     public R<AcceptRecommendationResult> accept(
             @PathVariable Long id,
-            @RequestBody(required = false) AcceptRecommendationRequest request) {
+            @Valid @RequestBody(required = false) AcceptRecommendationRequest request) {
         return R.ok(recommendationService.accept(
                 SecurityUtils.currentUserId(), id,
                 request == null ? null : request.targetDate()));

@@ -1,5 +1,8 @@
 package com.group4.kaoyan.modules.admin.knowledge.controller;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaCheckRole;
 import cn.dev33.satoken.annotation.SaMode;
@@ -32,7 +35,10 @@ public class QuestionAdminController {
 
     private final QuestionAdminService questionAdminService;
 
-    public record BatchIdsRequest(List<Long> ids) {
+    public record BatchIdsRequest(
+            @NotNull(message = "ID 列表不能为空")
+            @Size(min = 1, max = 100, message = "单次批量操作数量必须为 1～100")
+            List<@NotNull Long> ids) {
     }
 
     @SaCheckPermission("kb:view")
@@ -50,7 +56,7 @@ public class QuestionAdminController {
     @AuditLog(module = "kb", action = "CREATE_QUESTION", resourceType = "QUESTION")
     @PostMapping
     public R<QuestionAdminService.QuestionVO> create(
-            @RequestBody QuestionAdminService.SaveReq req) {
+            @Valid @RequestBody QuestionAdminService.SaveReq req) {
         return R.ok(questionAdminService.create(req));
     }
 
@@ -64,7 +70,7 @@ public class QuestionAdminController {
     @AuditLog(module = "kb", action = "UPDATE_QUESTION", resourceType = "QUESTION")
     @PutMapping("/{questionId}")
     public R<QuestionAdminService.QuestionVO> update(@PathVariable Long questionId,
-                                                    @RequestBody QuestionAdminService.SaveReq req) {
+                                                    @Valid @RequestBody QuestionAdminService.SaveReq req) {
         return R.ok(questionAdminService.update(questionId, req));
     }
 
@@ -85,7 +91,8 @@ public class QuestionAdminController {
     @SaCheckPermission("doc:upload")
     @AuditLog(module = "kb", action = "BATCH_APPROVE_QUESTION", resourceType = "QUESTION")
     @PostMapping("/batch-approve")
-    public R<QuestionAdminService.BatchResult> batchApprove(@RequestBody BatchIdsRequest request) {
+    public R<QuestionAdminService.BatchResult> batchApprove(
+            @Valid @RequestBody BatchIdsRequest request) {
         return R.ok(questionAdminService.batchApprove(request == null ? null : request.ids()));
     }
 
@@ -99,7 +106,8 @@ public class QuestionAdminController {
     @SaCheckPermission("doc:upload")
     @AuditLog(module = "kb", action = "BATCH_PUBLISH_QUESTION", resourceType = "QUESTION")
     @PostMapping("/batch-publish")
-    public R<QuestionAdminService.BatchResult> batchPublish(@RequestBody BatchIdsRequest request) {
+    public R<QuestionAdminService.BatchResult> batchPublish(
+            @Valid @RequestBody BatchIdsRequest request) {
         return R.ok(questionAdminService.batchPublish(request == null ? null : request.ids()));
     }
 

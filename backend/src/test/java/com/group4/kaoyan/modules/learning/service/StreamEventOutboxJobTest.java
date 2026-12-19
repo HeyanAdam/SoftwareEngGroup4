@@ -23,12 +23,15 @@ class StreamEventOutboxJobTest {
         @SuppressWarnings("unchecked")
         KafkaTemplate<String, String> kafka = mock(KafkaTemplate.class);
         when(mapper.selectDue(any(), anyInt())).thenReturn(List.of(row(1)));
+        when(mapper.claim(eq(1L), any())).thenReturn(1);
         when(kafka.send("topic", "7", "{}"))
                 .thenReturn(CompletableFuture.completedFuture(null));
         StreamEventOutboxJob job = job(mapper, kafka, 3);
 
         job.publishBatch();
 
+        verify(mapper).resetStuck(any(), any());
+        verify(mapper).claim(eq(1L), any());
         verify(mapper).markPublished(eq(1L), any());
         verify(mapper, never()).markFailedAttempt(anyLong(), anyString(), anyInt(), any(), anyString(), any());
     }
@@ -39,6 +42,7 @@ class StreamEventOutboxJobTest {
         @SuppressWarnings("unchecked")
         KafkaTemplate<String, String> kafka = mock(KafkaTemplate.class);
         when(mapper.selectDue(any(), anyInt())).thenReturn(List.of(row(1)));
+        when(mapper.claim(eq(1L), any())).thenReturn(1);
         when(kafka.send(anyString(), anyString(), anyString()))
                 .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("kafka down")));
         StreamEventOutboxJob job = job(mapper, kafka, 1);
@@ -48,6 +52,21 @@ class StreamEventOutboxJobTest {
         verify(mapper).markFailedAttempt(eq(1L), eq("FAILED"), eq(1),
                 any(), contains("kafka down"), any());
         verify(mapper, never()).markPublished(anyLong(), any());
+    }
+
+    @Test
+    void skipsEventClaimedByAnotherInstance() {
+        StreamEventOutboxMapper mapper = mock(StreamEventOutboxMapper.class);
+        @SuppressWarnings("unchecked")
+        KafkaTemplate<String, String> kafka = mock(KafkaTemplate.class);
+        when(mapper.selectDue(any(), anyInt())).thenReturn(List.of(row(1)));
+        when(mapper.claim(eq(1L), any())).thenReturn(0);
+
+        job(mapper, kafka, 3).publishBatch();
+
+        verifyNoInteractions(kafka);
+        verify(mapper, never()).markPublished(anyLong(), any());
+        verify(mapper, never()).markFailedAttempt(anyLong(), anyString(), anyInt(), any(), anyString(), any());
     }
 
     private StreamEventOutboxJob job(StreamEventOutboxMapper mapper,

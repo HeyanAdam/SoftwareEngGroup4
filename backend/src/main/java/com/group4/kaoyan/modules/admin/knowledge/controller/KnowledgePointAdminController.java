@@ -1,5 +1,6 @@
 package com.group4.kaoyan.modules.admin.knowledge.controller;
 
+import jakarta.validation.Valid;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaCheckRole;
 import cn.dev33.satoken.annotation.SaMode;
@@ -50,7 +51,7 @@ public class KnowledgePointAdminController {
     @AuditLog(module = "kb", action = "CREATE_KNOWLEDGE_POINT", resourceType = "KNOWLEDGE_POINT")
     @PostMapping
     public R<KnowledgePointAdminService.KpVO> create(
-            @RequestBody KnowledgePointAdminService.CreateReq req) {
+            @Valid @RequestBody KnowledgePointAdminService.CreateReq req) {
         return R.ok(knowledgePointAdminService.create(req));
     }
 
@@ -59,7 +60,7 @@ public class KnowledgePointAdminController {
     @AuditLog(module = "kb", action = "UPDATE_KNOWLEDGE_POINT", resourceType = "KNOWLEDGE_POINT")
     @PutMapping("/{id}")
     public R<KnowledgePointAdminService.KpVO> update(@PathVariable Long id,
-                                                    @RequestBody KnowledgePointAdminService.UpdateReq req) {
+                                                    @Valid @RequestBody KnowledgePointAdminService.UpdateReq req) {
         return R.ok(knowledgePointAdminService.update(id, req));
     }
 

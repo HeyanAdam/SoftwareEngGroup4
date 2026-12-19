@@ -2,6 +2,7 @@ package com.group4.kaoyan.platform.idempotency;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -19,6 +20,7 @@ public class IdempotencyCleanupJob {
     private final IdempotencyService idempotencyService;
 
     @Scheduled(cron = "0 0 3 * * ?")
+    @SchedulerLock(name = "idempotency-record-cleanup", lockAtMostFor = "PT5M")
     public void cleanup() {
         int deleted;
         try {

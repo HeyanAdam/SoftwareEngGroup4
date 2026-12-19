@@ -1,5 +1,8 @@
 package com.group4.kaoyan.modules.knowledge.controller;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.modules.audit.annotation.AuditLog;
@@ -35,7 +38,12 @@ public class KnowledgeController {
 
     private final KnowledgeService knowledgeService;
 
-    public record KbCreateReq(String name, String description) {
+    public record KbCreateReq(
+            @NotBlank(message = "知识库名称不能为空")
+            @Size(max = 100, message = "知识库名称不能超过 100 位")
+            String name,
+            @Size(max = 1000, message = "知识库描述不能超过 1000 字")
+            String description) {
     }
 
     @SaCheckPermission("kb:view")
@@ -47,7 +55,7 @@ public class KnowledgeController {
     @SaCheckPermission("kb:create")
     @AuditLog(module = "kb", action = "CREATE", resourceType = "KNOWLEDGE_BASE")
     @PostMapping("/knowledge-bases")
-    public R<KbKnowledgeBase> create(@RequestBody KbCreateReq req) {
+    public R<KbKnowledgeBase> create(@Valid @RequestBody KbCreateReq req) {
         return R.ok(knowledgeService.create(req.name(), req.description()));
     }
 

@@ -42,15 +42,18 @@ class DashboardSummaryServiceTest {
     private final SystemHealthMetricsService health = mock(SystemHealthMetricsService.class);
     private final RabbitQueueMetricsService queues = mock(RabbitQueueMetricsService.class);
     private final OutboxMetricsService outbox = mock(OutboxMetricsService.class);
+    private final HikariMetricsService hikari = mock(HikariMetricsService.class);
 
     private final DashboardSummaryService service =
-            new DashboardSummaryService(cache, providers, health, queues, outbox);
+            new DashboardSummaryService(cache, providers, health, queues, outbox, hikari);
 
     @BeforeEach
     void stubMetrics() {
         when(health.probe()).thenReturn(new SystemHealthMetricsService.SystemHealth("UP", "UP", "UP"));
         when(queues.probe()).thenReturn(new RabbitQueueMetricsService.QueueMetrics(true, 35L, 2L, 7L));
         when(outbox.probe()).thenReturn(new OutboxMetricsService.OutboxMetrics(true, 12L, 5L));
+        when(hikari.probe()).thenReturn(new HikariMetricsService.HikariMetrics(
+                true, 3, 7, 10, 10, 0));
     }
 
     private AdminDashboardSummaryVO business(int days, long totalUsers) {
@@ -101,6 +104,8 @@ class DashboardSummaryServiceTest {
         assertEquals("UP", result.getSystem().getMysql());
         assertEquals(35L, result.getSystem().getDocParseReady());
         assertEquals(12L, result.getSystem().getOutboxPending());
+        assertEquals(3L, result.getSystem().getHikariActive());
+        assertEquals(7L, result.getSystem().getHikariIdle());
         verify(cache, times(1)).put(14, result);
     }
 

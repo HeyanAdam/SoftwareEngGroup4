@@ -52,7 +52,7 @@ public class WeeklyReportService {
     /**
      * 生成或更新单个用户报告。重复执行只更新同一行，不创建重复周报。
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public WeeklyStudyReportSummaryVO generateForUser(Long userId, LocalDate weekStart) {
         LocalDate normalizedWeekStart =
                 weekStart.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));

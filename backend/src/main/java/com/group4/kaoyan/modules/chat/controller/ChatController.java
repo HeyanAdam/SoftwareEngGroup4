@@ -1,5 +1,9 @@
 package com.group4.kaoyan.modules.chat.controller;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.group4.kaoyan.common.R;
@@ -58,17 +62,31 @@ public class ChatController {
     private final ChatStreamStore chatStreamStore;
     private final ChatAttachmentService chatAttachmentService;
 
-    public record ChatReq(Long conversationId, Long kbId, String question, String clientMessageId,
-                                  Long imageTaskId) {
+    public record ChatReq(
+            Long conversationId,
+            Long kbId,
+            @Size(max = 20000, message = "问题不能超过 20000 字")
+            String question,
+            @Size(max = 64, message = "clientMessageId 不能超过 64 位")
+            String clientMessageId,
+            Long imageTaskId) {
 
         /** 兼容旧调用：不带图片任务。 */
         public ChatReq(Long conversationId, Long kbId, String question, String clientMessageId) {
             this(conversationId, kbId, question, clientMessageId, null);
         }
+
+        @AssertTrue(message = "文本问题和图片任务不能同时为空")
+        public boolean hasInput() {
+            return (question != null && !question.isBlank()) || imageTaskId != null;
+        }
     }
 
     /** 会话重命名请求体：仅更新标题 */
-    public record RenameReq(String title) {
+    public record RenameReq(
+            @NotBlank(message = "会话标题不能为空")
+            @Size(max = 100, message = "会话标题不能超过 100 字")
+            String title) {
     }
 
     /** 文档口径：SSE 流式问答，会话 ID 在路径上。事件依次为 meta / references / delta / done */
@@ -76,7 +94,7 @@ public class ChatController {
     @PostMapping(value = "/conversations/{conversationId}/messages/stream",
             produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(@PathVariable Long conversationId,
-                             @RequestBody ChatReq req,
+                             @Valid @RequestBody ChatReq req,
                              @RequestHeader(value = "X-Request-Id", required = false) String requestId) {
         ChatReq body = req == null ? new ChatReq(null, null, null, null, null) : req;
         AiRequestContext context = contextOf(conversationId, body, requestId);
@@ -86,7 +104,7 @@ public class ChatController {
     /** 兼容旧口径：会话 ID 放请求体；conversationId 为空表示新建会话。 */
     @SaCheckPermission("chat:send")
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter streamLegacy(@RequestBody ChatReq req,
+    public SseEmitter streamLegacy(@Valid @RequestBody ChatReq req,
                                    @RequestHeader(value = "X-Request-Id", required = false) String requestId) {
         ChatReq body = req == null ? new ChatReq(null, null, null, null, null) : req;
         AiRequestContext context = contextOf(body.conversationId(), body, requestId);
@@ -105,7 +123,7 @@ public class ChatController {
     @SaCheckPermission("chat:send")
     @PostMapping("/conversations/{conversationId}/messages/async")
     public R<ChatAsyncService.ChatSubmission> async(@PathVariable Long conversationId,
-                                                    @RequestBody ChatReq req,
+                                                    @Valid @RequestBody ChatReq req,
                                                     @RequestHeader(value = "X-Request-Id", required = false) String requestId) {
         ChatReq body = req == null ? new ChatReq(null, null, null, null, null) : req;
         AiRequestContext context = contextOf(conversationId, body, requestId);
@@ -115,7 +133,7 @@ public class ChatController {
     /** 兼容旧口径：会话 ID 放请求体。 */
     @SaCheckPermission("chat:send")
     @PostMapping("/messages/async")
-    public R<ChatAsyncService.ChatSubmission> asyncLegacy(@RequestBody ChatReq req,
+    public R<ChatAsyncService.ChatSubmission> asyncLegacy(@Valid @RequestBody ChatReq req,
                                                          @RequestHeader(value = "X-Request-Id", required = false) String requestId) {
         ChatReq body = req == null ? new ChatReq(null, null, null, null, null) : req;
         AiRequestContext context = contextOf(body.conversationId(), body, requestId);
@@ -153,7 +171,7 @@ public class ChatController {
     /** 重命名会话（归属校验在 Service 内完成），权限与删除一致：chat:send。 */
     @SaCheckPermission("chat:send")
     @PatchMapping("/conversations/{id}")
-    public R<Void> rename(@PathVariable Long id, @RequestBody RenameReq req) {
+    public R<Void> rename(@PathVariable Long id, @Valid @RequestBody RenameReq req) {
         chatService.rename(StpUtil.getLoginIdAsLong(), id, req == null ? null : req.title());
         return R.ok();
     }

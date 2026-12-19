@@ -52,9 +52,14 @@
     <update id="resetProcessing">
         UPDATE sys_message_consume_log
         SET status = 'PROCESSING',
+            retry_count = 0,
+            error_message = NULL,
             update_time = NOW()
         WHERE id = #{id}
-          AND status IN ('PROCESSING', 'FAILED')
+          AND (
+            status IN ('FAILED', 'DEAD_LETTER')
+            OR (status = 'PROCESSING' AND update_time &lt; #{staleBefore})
+          )
     </update>
 
     <update id="markDeadLetter">

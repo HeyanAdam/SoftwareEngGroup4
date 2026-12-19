@@ -90,7 +90,7 @@ public class NoticeAdminService {
                 null);
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Long create(NoticeSaveRequest request, Long authorId) {
         KaoyanNotice notice = new KaoyanNotice();
         apply(notice, request);
@@ -102,7 +102,7 @@ public class NoticeAdminService {
         return notice.getId();
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void update(Long id, NoticeSaveRequest request) {
         KaoyanNotice notice = requireNotice(id);
         apply(notice, request);
@@ -111,7 +111,7 @@ public class NoticeAdminService {
     }
 
     /** 发布：幂等——已发布的通知再次调用只补一次“缺 publish_at”，不会重复发广播。 */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public KaoyanNotice publish(Long id) {
         KaoyanNotice notice = requireNotice(id);
         if (!StringUtils.hasText(notice.getTitle()) || !StringUtils.hasText(notice.getContent())) {

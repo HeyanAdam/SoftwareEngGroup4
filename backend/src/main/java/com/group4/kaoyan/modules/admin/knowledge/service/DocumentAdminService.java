@@ -1,5 +1,12 @@
 package com.group4.kaoyan.modules.admin.knowledge.service;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -77,18 +84,52 @@ public class DocumentAdminService {
                           String contentType, Long milvusId) {
     }
 
-    public record UpdateReq(String subject, String docType, String sourceName, String sourceUrl,
-                            String authority, Integer examYear) {
+    public record UpdateReq(
+            @Size(max = 32, message = "科目不能超过 32 位")
+            String subject,
+            @Size(max = 32, message = "文档类型不能超过 32 位")
+            String docType,
+            @Size(max = 255, message = "来源名称不能超过 255 位")
+            String sourceName,
+            @Size(max = 1000, message = "来源地址不能超过 1000 位")
+            String sourceUrl,
+            @Size(max = 32, message = "权威级别不能超过 32 位")
+            String authority,
+            @Min(value = 1900, message = "年份不合法") @Max(value = 2100, message = "年份不合法")
+            Integer examYear) {
     }
 
-    public record Relation(Long knowledgePointId, String relationType, BigDecimal weight) {
+    public record Relation(
+            @Positive(message = "知识点 ID 必须大于 0")
+            Long knowledgePointId,
+            @Size(max = 16, message = "关系类型不能超过 16 位")
+            String relationType,
+            @PositiveOrZero(message = "权重不能为负数")
+            BigDecimal weight) {
     }
 
-    public record BindReq(List<Long> knowledgePointIds, List<Relation> relations) {
+    public record BindReq(
+            @Size(max = 100, message = "知识点不能超过 100 个")
+            List<@Positive Long> knowledgePointIds,
+            @Valid
+            @Size(max = 100, message = "知识点关系不能超过 100 个")
+            List<Relation> relations) {
     }
 
-    public record ChunkUpdateReq(String content, Long knowledgePointId, Integer pageNo,
-                                 String chapter, String heading, String contentType) {
+    public record ChunkUpdateReq(
+            @NotBlank(message = "切片内容不能为空")
+            @Size(max = 100000, message = "切片内容不能超过 100000 字")
+            String content,
+            @Positive(message = "知识点 ID 必须大于 0")
+            Long knowledgePointId,
+            @PositiveOrZero(message = "页码不能为负数")
+            Integer pageNo,
+            @Size(max = 255, message = "章节不能超过 255 位")
+            String chapter,
+            @Size(max = 255, message = "标题不能超过 255 位")
+            String heading,
+            @Size(max = 32, message = "内容类型不能超过 32 位")
+            String contentType) {
     }
 
     // ---------- 文档 ----------
@@ -113,7 +154,7 @@ public class DocumentAdminService {
     }
 
     /** 更新文档元数据；科目变化且文档已 READY 时自动重跑流水线同步 Milvus 元数据 */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public DocVO updateMeta(Long docId, UpdateReq req) {
         KbDocument doc = requireDoc(docId);
         if (req == null) {
@@ -154,7 +195,7 @@ public class DocumentAdminService {
     }
 
     /** 绑定文档知识点：传 relations 时按关系写，否则 knowledgePointIds 一律按 PRIMARY 处理 */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public DocVO bindKnowledgePoints(Long docId, BindReq req) {
         KbDocument doc = requireDoc(docId);
         if (req == null) {
@@ -213,7 +254,7 @@ public class DocumentAdminService {
         knowledgeService.reparse(docId);
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public DocVO publish(Long docId) {
         KbDocument doc = requireDoc(docId);
         int processingVersion = versionOf(doc.getProcessingContentVersion());
@@ -303,7 +344,7 @@ public class DocumentAdminService {
         }).toList();
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ChunkVO updateChunk(Long docId, Long chunkId, ChunkUpdateReq req) {
         KbDocument doc = requireDoc(docId);
         if (req == null) {

@@ -33,10 +33,13 @@ class RabbitQueueMetricsServiceTest {
     @DisplayName("正常：主队列 ready/consumers 与死信消息数分别取数")
     void probeReadsMainAndDlqCounts() {
         when(adminProvider.getIfAvailable()).thenReturn(rabbitAdmin);
-        when(rabbitAdmin.getQueueInfo(RabbitTopologyConfig.DOC_PARSE_QUEUE))
-                .thenReturn(queueInfo(35L, 2L));
-        when(rabbitAdmin.getQueueInfo(RabbitTopologyConfig.DLQ_QUEUE))
-                .thenReturn(queueInfo(7L, 0L));
+        for (RabbitQueueMetricsService.QueueDefinition definition
+                : RabbitQueueMetricsService.definitions()) {
+            when(rabbitAdmin.getQueueInfo(definition.mainQueue()))
+                    .thenReturn(queueInfo(35L, 2L));
+            when(rabbitAdmin.getQueueInfo(definition.dlqQueue()))
+                    .thenReturn(queueInfo(7L, 0L));
+        }
 
         RabbitQueueMetricsService.QueueMetrics metrics = service.probe();
 
@@ -44,6 +47,8 @@ class RabbitQueueMetricsServiceTest {
         assertEquals(35L, metrics.docParseReady());
         assertEquals(2L, metrics.docParseConsumers());
         assertEquals(7L, metrics.docParseDlq());
+        assertEquals(5, metrics.queues().size());
+        assertEquals("search-index", metrics.queues().get(4).key());
     }
 
     @Test
