@@ -232,6 +232,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '错题本' },
       },
       {
+        path: 'practice/bank/:subject',
+        name: 'PracticeBank',
+        component: () => import('../../features/practice/PracticeBankPage.vue'),
+        meta: { title: '题库练习', permission: PERMISSIONS.QUESTION_VIEW },
+      },
+      {
         path: 'practice/question/:questionId',
         name: 'PracticeQuestion',
         component: () => import('../../features/practice/QuestionPracticePage.vue'),

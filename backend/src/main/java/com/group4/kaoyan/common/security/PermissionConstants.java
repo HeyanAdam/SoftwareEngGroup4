@@ -31,7 +31,7 @@ public final class PermissionConstants {
     /** 查看学习计划：GET /api/v1/study-plans、/{plan_id}、/today */
     public static final String STUDY_PLAN_VIEW = "study-plan:view";
 
-    /** 生成学习计划：POST /api/v1/study-plans */
+    /** 管理学习计划与手动任务；保留旧权限码兼容既有角色配置。 */
     public static final String STUDY_PLAN_CREATE = "study-plan:create";
 
     /** 调整学习计划：POST /api/v1/study-plans/{plan_id}/adjust */
@@ -164,7 +164,7 @@ public final class PermissionConstants {
     /** 权限字典：全量 36 个权限码，顺序即后台展示顺序。 */
     public static final List<PermissionDef> CATALOG = List.of(
             new PermissionDef(STUDY_PLAN_VIEW, "查看学习计划", "督学陪伴", 1),
-            new PermissionDef(STUDY_PLAN_CREATE, "生成学习计划", "督学陪伴", 2),
+            new PermissionDef(STUDY_PLAN_CREATE, "管理学习计划", "督学陪伴", 2),
             new PermissionDef(STUDY_PLAN_UPDATE, "调整学习计划", "督学陪伴", 3),
             new PermissionDef(STUDY_TASK_UPDATE, "更新任务状态", "督学陪伴", 4),
             new PermissionDef(RECOMMENDATION_VIEW, "查看导学推荐", "督学陪伴", 45),
