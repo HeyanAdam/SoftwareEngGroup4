@@ -1,5 +1,5 @@
 <template>
-  <div class="settings-page" v-loading="loading" data-persona-avoid>
+  <div class="settings-page" v-loading="loading">
     <header class="settings-page__header">
       <div>
         <h2>学习目标与画像</h2>

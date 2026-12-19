@@ -14,6 +14,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+// [精读] 所属任务：全文检索（中文错字纠正）。
+// [精读] 文件定位：搜索前/联想前调 correct(keyword, subjectCode)；词表来自 ES 聚合（知识点名 500 条 + 资料标题 300 条），内存缓存 5 分钟；只处理长度 3~20 的词。
+// [精读] 算法要点：按与关键词等长窗口做字符级编辑距离（只允许替换/相邻换位，不做增删），避免半截输入被误纠；原词已在词表中或支持度不高于原词时不纠正；无把握返回 null，调用方不得自猜。
+// [精读] 答辩边界：ES completion 的 fuzzy 按 UTF-8 字节算编辑距离，一个汉字 3 字节，替换一次就超过 fuzziness 上限，所以中文纠错必须自己算。
+// [精读] 易混：这是“轻量纠错”，不是完整中文拼写检查；只作为建议（响应 suggestion/autoCorrected），用户仍可用原词重搜。
 /**
  * 中文错字纠正：受控词表 + 字符级编辑距离。
  *

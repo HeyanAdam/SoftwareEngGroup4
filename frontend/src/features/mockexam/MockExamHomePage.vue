@@ -1,5 +1,5 @@
 <template>
-  <div class="mock-home" data-persona-avoid>
+  <div class="mock-home">
     <AppPageHeader title="模考训练" :description="`共 ${total} 场模考`">
       <template #actions>
         <el-button size="small" :loading="loading" @click="reload">刷新</el-button>

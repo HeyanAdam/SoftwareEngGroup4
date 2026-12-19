@@ -1,6 +1,11 @@
 /**
  * /search 的 URL 状态工具（契约 §5.1 + §5.5）
  *
+ * 【精读】所属任务：全文检索（前端 URL 状态工具）。
+ * 【精读】文件定位：parseSearchQuery 把 vue-router query 归一化为 SearchQuery（非法枚举回落默认值、参数截断）；buildSearchLocation 只把非默认值写回 URL；游标 base64 字符串原样透传不解析。
+ * 【精读】最近搜索：存 localStorage 键 sa_search_recent，最多 8 条，与 URL 无关；清空只影响本地。
+ * 【精读】易混：URL 是查询条件的唯一来源，刷新/前进后退/分享都靠这里恢复。
+ *
  * - URL 是关键词、筛选、排序、分页位置的唯一来源，刷新与前进后退都必须能恢复；
  * - 只把「非默认值」写进 URL，保持链接干净；
  * - 游标是服务端下发的 search_after 值，原样放进 URL（不解析、不改写）；

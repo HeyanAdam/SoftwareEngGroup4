@@ -1,3 +1,8 @@
+// [精读] 所属任务：文件分片与断点续传（上传安全校验：压缩包/Office 包内检查）。
+// [精读] 文件定位：被 FileService.requireSafeArchiveContent 调用的静态工具；只对 zip/docx/xlsx/pptx 生效（needsInspection）。
+// [精读] 三项检查：①宏：条目名以 vbaProject.bin 结尾直接 415；②zip slip：条目名含 ../ 或以 / 开头拒绝；③压缩炸弹：条目数 ≤10000、累计真实解压 ≤200MB、单条目解压量/压缩量 >100 倍拒绝（不信任 entry.getSize，边读边统计）。
+// [精读] 调用时机：直传在写 MinIO 之前；分片在合并成完整对象之后（所以 FileService 会在失败时删掉已合并成品）。流会被读到末尾，不能复用同一个 InputStream。
+// [精读] 边界：不是杀毒引擎，只能查包结构与宏，不能查恶意文档内容漏洞。
 package com.group4.kaoyan.platform.security.upload;
 
 import com.group4.kaoyan.common.BizException;

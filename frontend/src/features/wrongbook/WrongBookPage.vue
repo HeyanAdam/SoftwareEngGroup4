@@ -1,5 +1,5 @@
 <template>
-  <div class="wrongbook" data-persona-avoid>
+  <div class="wrongbook">
     <AppPageHeader title="错题本" :description="`共 ${total} 道待复习错题`">
       <template #actions>
         <el-button size="small" :loading="loading" @click="reload">刷新</el-button>

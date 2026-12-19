@@ -1,5 +1,5 @@
 <template>
-  <div class="mock-report" data-persona-avoid>
+  <div class="mock-report">
     <AppPageHeader :title="paper?.title ?? '模考报告'" :description="description">
       <template #actions>
         <el-button size="small" @click="backHome">返回列表</el-button>

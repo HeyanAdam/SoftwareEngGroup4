@@ -11,6 +11,7 @@ import com.group4.kaoyan.modules.school.mapper.SchoolMapper;
 import com.group4.kaoyan.modules.search.SearchConstants;
 import com.group4.kaoyan.modules.search.SearchProperties;
 import com.group4.kaoyan.modules.search.client.ElasticsearchSearchClient;
+import com.group4.kaoyan.modules.search.service.SearchIndexDocumentFactory;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+// [精读] 所属任务：全文检索（外部接入点：院校文档索引）。
+// [精读] 文件定位：院校与资料切片共用 material 索引（docType=SCHOOL、docId=school:{id}），不新建索引；buildDocs() 只读 MySQL 生成 IndexDoc，indexAll() 与 SearchIndexService.rebuildMaterials 都复用它，避免重建资料索引切别名后院校文档丢失；indexSchool 用于单校同步，searchSchoolIds 在 ES 不可用时返回 null 让调用方退回 MySQL LIKE。
+// [精读] 易混：院校文档没有 chunkId，资料搜索分支带 exists:chunkId 过滤，所以不会混进「资料」结果；ES 关闭或未就绪时只跳过、不抛异常。
 /**
  * 院校搜索：复用现有 ES 索引，只新增 {@code docType=school} 文档，不新建索引。
  *
@@ -57,28 +61,45 @@ public class SchoolSearchIndexService {
     private final SchoolMajorMapper schoolMajorMapper;
     private final SchoolAdmissionStatMapper admissionStatMapper;
 
+    /**
+     * 生成全部已发布院校的索引文档（只读 MySQL，不写 ES）。
+     *
+     * <p>院校文档与资料切片共用 material 索引（契约要求不新建索引），所以资料索引全量重建时
+     * 也会调用本方法把院校文档一起写进新索引，避免切别名后院校文档丢失。</p>
+     */
+    public List<SearchIndexDocumentFactory.IndexDoc> buildDocs() {
+        List<School> schools = schoolMapper.selectList(Wrappers.<School>lambdaQuery()
+                .eq(School::getDeleted, 0)
+                .eq(School::getPublishStatus, "PUBLISHED"));
+        if (schools.isEmpty()) {
+            return List.of();
+        }
+        List<SearchIndexDocumentFactory.IndexDoc> docs = new ArrayList<>(schools.size());
+        for (School school : schools) {
+            docs.add(new SearchIndexDocumentFactory.IndexDoc(
+                    "school:" + school.getId(), toSource(school)));
+        }
+        return docs;
+    }
+
     /** 全量重建院校文档，返回写入条数；ES 未启用时返回 0。只写已发布、未删除的院校。 */
     public int indexAll() {
         if (!available()) {
             return 0;
         }
-        List<School> schools = schoolMapper.selectList(Wrappers.<School>lambdaQuery()
-                .eq(School::getDeleted, 0)
-                .eq(School::getPublishStatus, "PUBLISHED"));
-        if (schools.isEmpty()) {
+        List<SearchIndexDocumentFactory.IndexDoc> docs = buildDocs();
+        if (docs.isEmpty()) {
             return 0;
         }
-        List<ElasticsearchSearchClient.BulkDoc> docs = new ArrayList<>(schools.size());
-        for (School school : schools) {
-            docs.add(new ElasticsearchSearchClient.BulkDoc(
-                    "school:" + school.getId(), toSource(school)));
-        }
+        List<ElasticsearchSearchClient.BulkDoc> bulkDocs = docs.stream()
+                .map(doc -> new ElasticsearchSearchClient.BulkDoc(doc.id(), doc.source()))
+                .toList();
         try {
-            client.bulk(writeTarget(), docs, List.of());
+            client.bulk(writeTarget(), bulkDocs, List.of());
             client.refresh(properties.getMaterialAlias());
             log.info("院校索引重建完成，共 {} 条（docType=SCHOOL，写入 {}）",
-                    docs.size(), writeTarget());
-            return docs.size();
+                    bulkDocs.size(), writeTarget());
+            return bulkDocs.size();
         } catch (Exception e) {
             log.warn("院校索引重建失败，下一步退回 MySQL 检索：{}", e.getMessage());
             return 0;

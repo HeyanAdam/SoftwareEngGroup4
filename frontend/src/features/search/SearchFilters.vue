@@ -81,6 +81,9 @@
 </template>
 
 <script setup lang="ts">
+// [精读] 所属任务：全文检索（筛选栏组件）。
+// [精读] 定位：展示并修改 type（全部/讲义/知识卡/题目）、subjectCode、knowledgePointId、sort 四个筛选条件；变化时 emit update:modelValue 给 SearchPage 写入 URL，组件自己不请求数据。
+// [精读] 易混：筛选值受控于 props.modelValue；组件内只有 open 这个窄屏折叠状态。科目列表来自后端 /search/subjects，未收录资料的科目不展示（URL 显式指定的例外，为了能显示空态）。
 import { computed, ref } from 'vue'
 import {
   SEARCH_SORT_LABELS,

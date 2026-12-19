@@ -1,6 +1,10 @@
 /**
  * 全文搜索前端类型（合作契约 §3，字段名以契约为唯一来源，不得私自改名）
  *
+ * 【精读】所属任务：全文检索（前端类型与常量表）。
+ * 【精读】重点类型：SearchQuery 是写入 URL 的完整查询条件；SearchItem 是单条结果；SearchFailure 的 kind（forbidden/cursor/param/indexNotReady/unavailable/network/unknown）决定页面展示哪种错误态。
+ * 【精读】常量：SEARCH_DEFAULT_SIZE/MAX_SIZE 与后端 20/50 对齐；联想防抖 300ms、最小 2 字符；HOT_SEARCH_KEYWORDS 只是落地页静态引导词。
+ *
  * 请求参数：q / type / subjectCode / knowledgePointId / sort / cursor / size
  * 响应字段：items / nextCursor / hasMore / suggestion / titleHighlight / snippet
  */
@@ -17,13 +21,8 @@ export type SearchSubjectCode = 'ALL' | 'MATH1' | 'CS408'
 /** 排序：相关度 / 最新更新 / 题目难度 */
 export type SearchSort = 'relevance' | 'updatedAt' | 'difficulty'
 
-/** 联想条目类型 */
-export type SuggestionKind =
-  | 'KNOWLEDGE_POINT'
-  | 'DOCUMENT'
-  | 'RECENT_SEARCH'
-  | 'HOT_SEARCH'
-  | 'CORRECTION'
+/** 联想条目类型：后端 SuggestionService 实际只会产出这三种 */
+export type SuggestionKind = 'KNOWLEDGE_POINT' | 'DOCUMENT' | 'CORRECTION'
 
 /** 题目难度：仅题目结果返回，且不返回答案与解析 */
 export type QuestionDifficulty = 'EASY' | 'MEDIUM' | 'HARD'
@@ -185,7 +184,7 @@ export const DEFAULT_SEARCH_QUERY: SearchQuery = {
 }
 
 /**
- * 首页热门搜索词：后续可由后端 HOT_SEARCH 联想接口下发，现阶段使用数一验收词。
+ * 首页热门搜索词：前端内置的静态引导词（后端没有热词接口，search_history 只写不读）。
  * 不得写死「数学一」作为唯一科目，408 复用同一列表扩展。
  */
 export const HOT_SEARCH_KEYWORDS = [
@@ -195,8 +194,3 @@ export const HOT_SEARCH_KEYWORDS = [
   '线性方程组',
   '二次型',
 ]
-
-/** 类型标签：与结果卡上的中文标签保持一致 */
-export function searchTypeLabel(type: SearchResultType): string {
-  return SEARCH_TYPE_LABELS[type]
-}

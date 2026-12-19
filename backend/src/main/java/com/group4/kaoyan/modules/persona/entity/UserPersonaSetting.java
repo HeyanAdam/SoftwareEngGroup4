@@ -1,3 +1,5 @@
+// [精读] 所属任务：AI 数字人（实体：user_persona_setting 表，一个用户一行）。
+// [精读] 易混：voiceEnabled / autoRead 在库里是 TINYINT，实体用 Integer(1/0)，PersonaSettingsService.toVO 才转 Boolean；已删除旧的 auto_move_enabled、avatar_style 两列，对应迁移 V57。
 package com.group4.kaoyan.modules.persona.entity;
 
 import com.group4.kaoyan.common.mybatis.TimedEntity;
@@ -26,12 +28,7 @@ public class UserPersonaSetting implements TimedEntity {
 
     private Integer autoRead;
 
-    private Integer autoMoveEnabled;
-
     private BigDecimal speechRate;
-
-    /** MVP 只允许 DEFAULT */
-    private String avatarStyle;
 
     private LocalDateTime createTime;
 

@@ -1,5 +1,5 @@
 <template>
-  <div class="composer" data-persona-avoid>
+  <div class="composer">
     <el-input
       :model-value="modelValue"
       type="textarea"

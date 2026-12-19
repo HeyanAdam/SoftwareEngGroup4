@@ -1,5 +1,7 @@
 package com.group4.kaoyan.modules.search.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.group4.kaoyan.modules.search.SearchProperties;
 import com.group4.kaoyan.modules.search.client.ElasticsearchSearchClient;
 import com.group4.kaoyan.modules.search.dto.ReindexRequest;
@@ -8,7 +10,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.core.io.ClassPathResource;
 
+import java.io.InputStream;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.concurrent.Executor;
 
@@ -25,6 +30,10 @@ import static org.mockito.Mockito.when;
 @DisplayName("搜索索引启动自动初始化")
 class SearchIndexBootstrapTest {
 
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final Set<String> MATERIAL_FIELDS = fieldsOf("elasticsearch/kaoyan_material_v1.json");
+    private static final Set<String> QUESTION_FIELDS = fieldsOf("elasticsearch/kaoyan_question_v1.json");
+
     private SearchProperties properties;
     private ElasticsearchSearchClient client;
     private SearchIndexService indexService;
@@ -39,7 +48,9 @@ class SearchIndexBootstrapTest {
         client = mock(ElasticsearchSearchClient.class);
         indexService = mock(SearchIndexService.class);
         Executor directExecutor = Runnable::run;
-        bootstrap = new SearchIndexBootstrap(properties, client, indexService, directExecutor);
+        bootstrap = new SearchIndexBootstrap(properties, client, indexService, directExecutor, MAPPER);
+        when(client.aliasMappingFields(properties.getMaterialAlias())).thenReturn(MATERIAL_FIELDS);
+        when(client.aliasMappingFields(properties.getQuestionAlias())).thenReturn(QUESTION_FIELDS);
     }
 
     @Test
@@ -92,7 +103,7 @@ class SearchIndexBootstrapTest {
     }
 
     @Test
-    @DisplayName("两个读别名都已存在时不重建，保留现有索引数据")
+    @DisplayName("两个读别名都已存在且 mapping 字段完整时不重建，保留现有索引数据")
     void keepsExistingIndices() {
         stubAliases(Set.of("kaoyan_material_v1"), Set.of("kaoyan_question_v1"));
         when(client.ping()).thenReturn(true);
@@ -100,6 +111,44 @@ class SearchIndexBootstrapTest {
         bootstrap.initializeSafely();
 
         verify(indexService, never()).reindex(any());
+    }
+
+    @Test
+    @DisplayName("别名存在但题目索引 mapping 缺少 suggest 字段时只重建 QUESTION")
+    void rebuildsQuestionIndexWhenMappingIsOutdated() {
+        stubAliases(Set.of("kaoyan_material_v1"), Set.of("kaoyan_question_v1"));
+        when(client.aliasMappingFields(properties.getQuestionAlias()))
+                .thenReturn(Set.of("id", "questionId", "stem"));
+        when(client.ping()).thenReturn(true);
+        when(indexService.reindex(any())).thenReturn(result("QUESTION"));
+
+        bootstrap.initializeSafely();
+
+        assertEquals("QUESTION", capturedTarget());
+    }
+
+    @Test
+    @DisplayName("别名存在但资料索引 mapping 缺少 suggest 字段时只重建 MATERIAL")
+    void rebuildsMaterialIndexWhenMappingIsOutdated() {
+        stubAliases(Set.of("kaoyan_material_v1"), Set.of("kaoyan_question_v1"));
+        when(client.aliasMappingFields(properties.getMaterialAlias())).thenReturn(Set.of("id", "docId"));
+        when(client.ping()).thenReturn(true);
+        when(indexService.reindex(any())).thenReturn(result("MATERIAL"));
+
+        bootstrap.initializeSafely();
+
+        assertEquals("MATERIAL", capturedTarget());
+    }
+
+    private static Set<String> fieldsOf(String resource) {
+        try (InputStream in = new ClassPathResource(resource).getInputStream()) {
+            JsonNode properties = MAPPER.readTree(in).path("mappings").path("properties");
+            Set<String> fields = new LinkedHashSet<>();
+            properties.fieldNames().forEachRemaining(fields::add);
+            return fields;
+        } catch (Exception e) {
+            throw new IllegalStateException("读取 mapping 模板失败：" + resource, e);
+        }
     }
 
     @Test

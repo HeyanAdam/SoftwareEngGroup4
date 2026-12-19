@@ -7,6 +7,7 @@ import com.group4.kaoyan.modules.persona.dto.CheckinResultVO;
 import com.group4.kaoyan.modules.persona.dto.CheckinVO;
 import com.group4.kaoyan.modules.persona.dto.CheckinWriteRequest;
 import com.group4.kaoyan.modules.persona.dto.PersonaOverviewVO;
+import com.group4.kaoyan.modules.persona.dto.PersonaSettingsDTO;
 import com.group4.kaoyan.modules.persona.dto.PersonaSettingsVO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -15,7 +16,6 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -28,18 +28,16 @@ class PersonaApiContractTest {
     private final ObjectMapper mapper = new ObjectMapper();
 
     @Test
-    @DisplayName("settings 返回 camelCase 六个字段，布尔值为 true/false")
+    @DisplayName("settings 返回 camelCase 四个字段，布尔值为 true/false")
     void settingsJsonShape() throws Exception {
-        PersonaSettingsVO vo = new PersonaSettingsVO("GENTLE", true, true, true,
-                new BigDecimal("0.95"), "DEFAULT");
+        PersonaSettingsVO vo = new PersonaSettingsVO("GENTLE", true, true,
+                new BigDecimal("0.95"));
         JsonNode json = mapper.readTree(mapper.writeValueAsString(vo));
 
-        assertEquals(List.of("mode", "voiceEnabled", "autoRead", "autoMoveEnabled",
-                        "speechRate", "avatarStyle"),
+        assertEquals(List.of("mode", "voiceEnabled", "autoRead", "speechRate"),
                 fieldNames(json));
         assertTrue(json.get("voiceEnabled").isBoolean(), "布尔值不能返回 0/1");
         assertTrue(json.get("autoRead").isBoolean());
-        assertTrue(json.get("autoMoveEnabled").isBoolean());
         assertEquals("GENTLE", json.get("mode").asText());
     }
 
@@ -47,7 +45,7 @@ class PersonaApiContractTest {
     @DisplayName("overview 返回 9 个字段，settings 为嵌套对象")
     void overviewJsonShape() throws Exception {
         PersonaOverviewVO vo = new PersonaOverviewVO(
-                new PersonaSettingsVO("GENTLE", true, true, true, new BigDecimal("0.95"), "DEFAULT"),
+                new PersonaSettingsVO("GENTLE", true, true, new BigDecimal("0.95")),
                 "下午好，今天先完成一项最小任务，状态会慢慢回来。",
                 false, 4, 5, 3, 1, 1, 90);
         JsonNode json = mapper.readTree(mapper.writeValueAsString(vo));
@@ -90,18 +88,10 @@ class PersonaApiContractTest {
     }
 
     @Test
-    @DisplayName("非法 autoMoveEnabled 类型解析失败，交由全局处理器回 400")
+    @DisplayName("非法 autoRead 类型解析失败，交由全局处理器回 400")
     void nonBooleanSwitchIsRejected() {
         assertThrows(JsonProcessingException.class, () -> mapper.readValue(
-                "{\"autoMoveEnabled\":\"yes\"}", PersonaSettingsVO.class));
-    }
-
-    @Test
-    @DisplayName("空列表按数组返回，不是 null")
-    void emptyCalendarSerializes() throws Exception {
-        String json = mapper.writeValueAsString(List.of());
-        assertTrue(json.startsWith("["));
-        assertFalse(json.contains("null"));
+                "{\"autoRead\":\"yes\"}", PersonaSettingsDTO.class));
     }
 
     private static List<String> fieldNames(JsonNode node) {

@@ -1,6 +1,11 @@
 /**
  * 全文搜索接口层（合作契约 §3）
  *
+ * 【精读】所属任务：全文检索（前端接口层）。
+ * 【精读】文件定位：封装 GET /api/v1/search、/search/suggestions、/search/subjects 三个接口；buildSearchParams 只在有值时下发 knowledgePointId/cursor，autoCorrect=false 才显式传。
+ * 【精读】错误分类 toSearchFailure：403→forbidden；400 含“游标”→cursor（页面会清游标重查）；503 含“索引”→indexNotReady（说明别名未初始化）；503→unavailable；status 0→network；页面据此展示不同文案与是否可重试。
+ * 【精读】边界：前端只传参数、只做分类展示，不在本地过滤/改写服务端结果。
+ *
  * - 前缀 /api/v1 由 shared/api/request 统一携带；
  * - 请求参数名严格按契约：q / type / subjectCode / knowledgePointId / sort / cursor / size；
  * - 前端只负责传参数，绝不在本地重新过滤服务端结果。

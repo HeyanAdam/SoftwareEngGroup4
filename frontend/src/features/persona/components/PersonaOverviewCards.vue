@@ -41,6 +41,9 @@
 </template>
 
 <script setup lang="ts">
+// [精读] 所属任务：AI 数字人（今日概览卡片）。
+// [精读] 文件定位：纯展示 data: PersonaOverview 的四项指标（今日任务 完成/总数、逾期、预计学习分钟、连续打卡天数）；不自己请求，重试只 emit('retry') 由 PersonaPage 调 loadOverview(true)。
+// [精读] 易混：今日任务数/预计时长由后端 PersonaOverviewService 从 StudyPlanService.today 汇总，不是前端算；逾期 >0 时卡片只标红，不在这里跳转。
 import type { PersonaOverview } from '../types'
 
 /** 四项指标，不堆更多：概览卡的目的是让人一眼看完，不是报表 */

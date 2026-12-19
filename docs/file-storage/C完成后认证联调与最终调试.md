@@ -1,5 +1,7 @@
 # C 完成后的认证联调与文件存储最终调试指南
 
+> **历史记录（2026-12-19）**：本文是文件存储阶段的设计/操作记录，正文保留历史内容；**当前实现以代码与 [`三任务当前实现索引`](../00_项目管理/三任务当前实现索引.md) 为准**。已过时项：`file.http.ts`、`file.mock.ts`、`UploadTaskCenter.vue`、`FilePage.vue`、`UploadEntry.vue`、`FileTable.vue` 已删除；文件接口统一走 `shared/api/request.ts`，错误归一化在 `file.error.ts`；不再提供独立文件页面（`/learn/files` 重定向 `/learn/docs`），分片上传唯一业务入口是 `features/interview/lib/upload.ts`（复试录制）。
+
 > 读者：集成负责人 D、前端认证负责人 C、文件模块负责人 A 和 B
 > 触发条件：C 已交付登录页面、共享 Token 会话层和请求处理
 > 目标：从开发阶段临时 Token 切换到正式登录态，并完成文件存储的端到端验收

@@ -14,6 +14,7 @@ import com.group4.kaoyan.modules.search.service.SearchIndexService;
 import com.group4.kaoyan.modules.search.service.SearchService;
 import com.group4.kaoyan.modules.search.service.SuggestionService;
 import com.group4.kaoyan.modules.search.mapper.SearchHistoryMapper;
+import com.group4.kaoyan.modules.school.service.SchoolSearchIndexService;
 import org.apache.http.HttpHost;
 import org.elasticsearch.client.RestClient;
 import org.junit.jupiter.api.AfterAll;
@@ -67,7 +68,8 @@ class SearchEsIntegrationTest {
         ObjectMapper objectMapper = new ObjectMapper();
         client = new ElasticsearchSearchClient(restClient, properties, objectMapper);
         SearchIndexDocumentFactory factory = fakeFactory();
-        indexService = new SearchIndexService(factory, client, properties);
+        indexService = new SearchIndexService(factory, client, properties,
+                mock(SchoolSearchIndexService.class));
         correctionService = new SearchCorrectionService(client, properties);
         searchService = new SearchService(client, properties, objectMapper,
                 mock(SearchHistoryService.class), correctionService);

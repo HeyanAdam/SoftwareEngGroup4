@@ -3,22 +3,22 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.group4.kaoyan.modules.persona.mapper.PersonaSettingMapper">
 
+    <!-- [精读] 所属任务：AI 数字人。按 user_id 单行读写；updateByUserId 是整行覆盖四个配置列（不是动态 SQL），所以 Service 必须先 selectByUserId 再合并空字段，否则只改一个开关会把其他列写成 null。唯一索引 uk_persona_setting_user 防止同一用户插两行。旧列 auto_move_enabled、avatar_style 已由迁移 V57 删除。 -->
+
     <resultMap id="BaseResultMap" type="com.group4.kaoyan.modules.persona.entity.UserPersonaSetting">
         <id column="id" property="id"/>
         <result column="user_id" property="userId"/>
         <result column="persona_mode" property="personaMode"/>
         <result column="voice_enabled" property="voiceEnabled"/>
         <result column="auto_read" property="autoRead"/>
-        <result column="auto_move_enabled" property="autoMoveEnabled"/>
         <result column="speech_rate" property="speechRate"/>
-        <result column="avatar_style" property="avatarStyle"/>
         <result column="create_time" property="createTime"/>
         <result column="update_time" property="updateTime"/>
     </resultMap>
 
     <sql id="Base_Column_List">
-        id, user_id, persona_mode, voice_enabled, auto_read, auto_move_enabled,
-        speech_rate, avatar_style, create_time, update_time
+        id, user_id, persona_mode, voice_enabled, auto_read,
+        speech_rate, create_time, update_time
     </sql>
 
     <select id="selectByUserId" resultMap="BaseResultMap">
@@ -30,11 +30,11 @@
     <insert id="insert" parameterType="com.group4.kaoyan.modules.persona.entity.UserPersonaSetting"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO user_persona_setting
-            (user_id, persona_mode, voice_enabled, auto_read, auto_move_enabled,
-             speech_rate, avatar_style, create_time, update_time)
+            (user_id, persona_mode, voice_enabled, auto_read,
+             speech_rate, create_time, update_time)
         VALUES
-            (#{userId}, #{personaMode}, #{voiceEnabled}, #{autoRead}, #{autoMoveEnabled},
-             #{speechRate}, #{avatarStyle}, #{createTime}, #{updateTime})
+            (#{userId}, #{personaMode}, #{voiceEnabled}, #{autoRead},
+             #{speechRate}, #{createTime}, #{updateTime})
     </insert>
 
     <update id="updateByUserId"
@@ -43,9 +43,7 @@
         SET persona_mode = #{personaMode},
             voice_enabled = #{voiceEnabled},
             auto_read = #{autoRead},
-            auto_move_enabled = #{autoMoveEnabled},
             speech_rate = #{speechRate},
-            avatar_style = #{avatarStyle},
             update_time = #{updateTime}
         WHERE user_id = #{userId}
     </update>

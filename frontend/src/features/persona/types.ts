@@ -1,12 +1,16 @@
 /**
  * AI 伴学数字人（persona）前端类型
  *
+ * 【精读】所属任务：AI 数字人（前端类型定义）。
+ * 【精读】文件定位：只放类型与两个 localStorage 键，不含逻辑；PersonaMode 是前端小写联合类型，后端存大写 SCHOLAR/GENTLE/STRICT。
+ * 【精读】链路：PersonaSettings ← adaptSettings；PersonaOverview ← GET /persona/overview；CheckinPayload → buildCheckinBody → PUT /persona/checkins/today。
+ * 【精读】边界：字段与后端 PersonaSettingsVO 严格一一对应（mode/voiceEnabled/autoRead/speechRate），后端已删除旧巡游/形象字段，前端也不再忽略任何多余字段。
+ * 【精读】易混：PERSONA_PET_POSITION_KEY 与 PERSONA_PET_HIDDEN_KEY 只在桌宠坐标/隐藏用，不进 Pinia，也不同步服务端。
+ *
  * 与后端 PersonaController 对齐：
  * 1. 后端 mode 存大写 SCHOLAR / GENTLE / STRICT，前端内部统一小写，
  *    大小写只在 api 层 normalizePersonaMode / 保存时 toUpperCase 消化；
- * 2. 后端仍返回 autoMoveEnabled、avatarStyle 等字段，简化后的前端不再使用，
- *    适配层直接忽略，不改动后端 DTO 与迁移；
- * 3. 语速 0.70~1.30（后端会校验），前端 clamp 后再提交。
+ * 2. 语速 0.70~1.30（后端会校验），前端 clamp 后再提交。
  */
 
 /** 数字人模式（与 persona_setting.persona_mode 一致，小写） */

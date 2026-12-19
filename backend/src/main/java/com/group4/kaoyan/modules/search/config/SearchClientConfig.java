@@ -1,3 +1,5 @@
+// [精读] 所属任务：全文检索（ES 客户端配置）。
+// [精读] 作用：按 kaoyan.search.* 创建带超时与可选 Basic Auth 的 RestClient Bean；连接超时 1s、读超时 3s，避免 ES 挂掉时拖慢搜索接口。
 package com.group4.kaoyan.modules.search.config;
 
 import com.group4.kaoyan.modules.search.SearchProperties;

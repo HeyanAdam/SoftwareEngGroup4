@@ -1,5 +1,5 @@
 <template>
-  <div class="mock-taking" data-persona-avoid>
+  <div class="mock-taking">
     <AppPageHeader :title="paper?.title ?? '模考答题'" :description="description">
       <template #actions>
         <el-button size="small" :disabled="submitting || confirming" @click="backHome">返回列表</el-button>

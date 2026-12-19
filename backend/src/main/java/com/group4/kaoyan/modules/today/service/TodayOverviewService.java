@@ -200,6 +200,8 @@ public class TodayOverviewService {
         return new TodayOverviewVO.Countdown(examDate, daysUntil, null);
     }
 
+    // [精读] 所属任务：AI 数字人（外部接入点：今日页“寄语”卡片）。直接复用 personaOverviewService.overview，失败由 safe(...) 捕获 → degraded 记 "persona"，今日页其余模块不受影响。
+    // [精读] 易混：speak 取自 settings.autoRead（不是 voiceEnabled）；mood 现在没有数据来源恒为 null；mode 兜底写的 SCHOLAR 是今日页自己的兜底，与 Persona 模块默认 GENTLE 不同，前端只把 mode 当文本标签展示。
     private TodayOverviewVO.PersonaBrief safePersona(Long userId,
                                                      List<String> degraded) {
         PersonaOverviewVO overview = safe(() -> personaOverviewService.overview(userId),

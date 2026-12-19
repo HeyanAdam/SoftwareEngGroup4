@@ -1,15 +1,20 @@
 /**
  * 数字人接口适配层
  *
+ * 【精读】所属任务：AI 数字人（前端 API 适配层）。
+ * 【精读】文件定位：所有 /persona 请求的唯一出口；normalize* 做大小写/非法值兜底，adapt* 把后端原始 JSON 收窄成前端类型，保证脏数据不进组件。
+ * 【精读】核心链路：fetchPersonaOverview → GET /persona/overview（页面唯一总请求）；savePersonaSettings → PUT /persona/settings（空 body 时直接回读，不发请求）；checkinToday → PUT /persona/checkins/today（upsert，无 Idempotency-Key）。
+ * 【精读】易混：请求体 mode / mood 发大写、响应回来的都转小写；speechRate 提交前 clampSpeechRate（0.70~1.30），后端越界会 400。
+ * 【精读】边界：adaptSettings 的缺省兜底与 PersonaSettingsService.defaultSettings() 对齐（voiceEnabled/autoRead 缺省都为 true），响应缺字段时不会把自动朗读误显示为关闭。
+ *
  * 统一走 shared/api/request.ts（自带 /api/v1 前缀与 Token），不新建 axios 实例。
  *
  * 契约以 PersonaController 为准：
- * - GET  /persona/settings       → { mode, voiceEnabled, autoRead, speechRate, ... }
+ * - GET  /persona/settings       → { mode, voiceEnabled, autoRead, speechRate }
  * - PUT  /persona/settings       → 字段全部可空，空表示沿用原值
  * - GET  /persona/overview       → settings + greeting + 打卡/任务统计
  * - PUT  /persona/checkins/today → { studyMinutes, mood, note }，同一天重复提交是 upsert
  *
- * 后端仍返回 autoMoveEnabled、avatarStyle 等字段，简化后的前端不再使用，直接忽略；
  * 保留一层薄的 normalize 只做大小写归一与数值兜底，避免脏数据直接进组件。
  */
 
@@ -87,7 +92,7 @@ export function adaptSettings(raw: unknown): PersonaSettings {
   return {
     mode: normalizePersonaMode(readField(record, ['mode', 'personaMode'])),
     voiceEnabled: toBool(readField(record, ['voiceEnabled']), true),
-    autoRead: toBool(readField(record, ['autoRead']), false),
+    autoRead: toBool(readField(record, ['autoRead']), true),
     speechRate: clampSpeechRate(toNumber(readField(record, ['speechRate']), DEFAULT_SPEECH_RATE)),
   }
 }
@@ -107,10 +112,18 @@ export function adaptOverview(raw: unknown): PersonaOverview {
   }
 }
 
+/** 本地日历日期（YYYY-MM-DD）；不能用 toISOString()，UTC 比北京时间晚 8 小时会差一天 */
+function localDateString(date: Date = new Date()): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 export function adaptCheckinResult(raw: unknown, payload: CheckinPayload): CheckinResult {
   const record = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   return {
-    checkinDate: toText(readField(record, ['checkinDate']), new Date().toISOString().slice(0, 10)),
+    checkinDate: toText(readField(record, ['checkinDate']), localDateString()),
     checkedIn: toBool(readField(record, ['checkedIn']), true),
     studyMinutes: toNumber(readField(record, ['studyMinutes']), payload.studyMinutes ?? 0),
     mood: normalizeCheckinMood(readField(record, ['mood']), payload.mood),

@@ -199,6 +199,8 @@ const menuTree = ref<MenuNode[]>([])
  * - 用户点过「暂时隐藏」后本次不再出现（菜单入口仍可进完整页）。
  * 登录页/后台不在 MainLayout 下，天然不会出现。
  */
+// [精读] 所属任务：AI 数字人（桌宠挂载条件，外部接入点）。
+// [精读] 三条件同时满足才挂 PersonaPet：有 persona:view 权限、用户没点过“暂时隐藏”（Store.petHidden 来自 localStorage）、当前不在 /persona（避免同屏两个数字人）；登录页和后台不在 MainLayout 下，天然不出现。
 const showPersonaPet = computed(
   () =>
     hasPermission(PERMISSIONS.PERSONA_VIEW)
@@ -328,6 +330,8 @@ let mockRealtime: NotificationMockRealtime | null = null
 /** 真实事件的解绑函数（当前由单连接 owner 往 window 事件里投递，本组件不建连） */
 let unbindRealtime: (() => void) | null = null
 
+// [精读] 所属任务：AI 数字人（实时提醒进入桌宠的唯一入口）。
+// [精读] 链路：通知Store 去重成功后 → personaStore.acceptReminder（类型必须在 PERSONA_REMINDER_CONFIG 里且 id 未接收过）→ maybeAutoSpeakReminder 按策略自动朗读；真实 WebSocket 与 Mock 推送都走这里，保证两条来源行为一致。
 /** 所有通知只经这里进入通知 Store 与数字人，保证真实/Mock 两条来源一致。 */
 function handleNotificationCreated(event: NotificationCreatedEvent): void {
   const accepted = notificationStore.applyNotificationCreated(event)
@@ -345,6 +349,7 @@ function handleNotificationCreated(event: NotificationCreatedEvent): void {
 onMounted(() => {
   void loadMenus()
   if (hasPermission(PERMISSIONS.PERSONA_VIEW)) {
+    // [精读] 所属任务：AI 数字人。主布局挂载时先拉一次 overview：桌宠可能因路由或“暂时隐藏”不挂载，但通知播报仍要读 settings.voiceEnabled/autoRead，所以不能等 PersonaPet 自己拉；Store 内 loaded 短路保证与 /persona 页面不重复请求。
     // 桌宠可能因路由或隐藏状态不挂载，但通知播报仍需要数字人设置。
     void personaStore.loadOverview()
   }
@@ -386,6 +391,7 @@ onBeforeUnmount(() => {
   unbindRealtime?.()
   unbindRealtime = null
   getChatPort().dispose?.()
+  // [精读] 所属任务：AI 数字人。主布局卸载时停掉模块级朗读状态与去重集合，防止离开学生端后语音状态残留。
   resetSpeechCoordinator()
 })
 
@@ -400,6 +406,7 @@ async function handleLogout(): Promise<void> {
   }
   // 换账号必须清通知，否则角标会带着上一个人的未读数进登录页
   notificationStore.reset()
+  // [精读] 所属任务：AI 数字人。换账号必须同时清三处：语音协调器（停朗读 + 清 attempted 去重集合）、persona Store（overview/打卡/待填草稿/提醒去重集合）、通知 Store，否则上一个人的模式、打卡状态或草稿会残留。
   // 数字人同样要清：模式、打卡概览、待填草稿都不能跨账号残留
   resetSpeechCoordinator()
   personaStore.reset()

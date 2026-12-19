@@ -1,11 +1,11 @@
 # AI 数字人模块：成员 B 操作文档
 
-> **简化说明（2026-12-19）**：前端已按答辩要求收敛实现，若本文与当前代码不一致，以本节为准；文档中涉及已移除项的章节保留为历史设计记录：  
+> **历史记录（2026-12-19）**：本文是 AI 数字人阶段的设计/操作文档，正文保留历史设计；**当前实现以代码与 [`三任务当前实现索引`](./三任务当前实现索引.md) 为准**。当前差异：  
 > - **形象**：纯内联 SVG + CSS 状态动画（`DigitalAvatar.vue`），**不引入 Live2D / pixi.js / 模型资源 / 逐字口型同步**；  
-> - **语音**：浏览器 `speechSynthesis` TTS 朗读（`lib/speech.ts` 单文件）；**语音识别输入（SpeechRecognition、麦克风按钮）已移除**，交互改为文字输入 + TTS 朗读；  
+> - **语音**：浏览器 `speechSynthesis` TTS 朗读，唯一入口 `lib/speech.ts` 的 `startSpeech(token, text)`（聊天自动/手动朗读、桌宠提醒、问候朗读、复试念题共用，token 守卫状态）；**语音识别输入（SpeechRecognition、麦克风按钮）已移除**；  
 > - **桌宠**：固定角落 + 手动拖拽 + 位置记忆（localStorage）+ 暂时隐藏 + 快捷面板 + 提醒气泡；**自动巡游与边界避让已移除**；  
 > - **打卡**：打卡卡片 + 打卡弹窗；**近七天打卡日历条（CheckinCalendarStrip）已移除**（后端 `GET /persona/checkins` 保留但前端不调用）；  
-> - **数据**：无前端 mock（`persona.mock.ts`、`isPersonaMockEnabled` 已删除），始终调用真实接口；后端 `autoMoveEnabled`、`avatarStyle` 字段仍会返回，前端忽略；  
+> - **数据**：无前端 mock（`persona.mock.ts`、`isPersonaMockEnabled` 已删除），始终调用真实接口；后端已删除 `autoMoveEnabled`、`avatarStyle`（迁移 V57），前端类型与适配层同步删除，`autoRead` 缺省兜底与服务端一致为 `true`；  
 > - **状态**：仅 `idle` / `thinking` / `speaking`（无 `listening`）。  
 > 已移除项所在章节标题或开头均标注“已移除（2026-12-19）”。
 
@@ -169,8 +169,7 @@ frontend/src/features/persona/
 ├── types.ts
 └── __tests__/
     ├── persona.api.spec.ts
-    ├── speech.spec.ts
-    └── persona.copy.spec.ts
+    └── speech.spec.ts
 ```
 
 新增 Store：
@@ -1005,21 +1004,19 @@ Mock 只用于并行开发和状态演示，最终验收必须关闭 Mock，使�
 
 ## 19. 前端测试
 
-至少覆盖（2026-12-19 与当前实现同步，共 3 个测试文件）：
+至少覆盖（2026-12-19 与当前实现同步，共 2 个测试文件）：
 
-1. 三种模式文案与主色互不相同、未知模式回退温柔模式（`persona.copy.spec.ts`）。
-2. 四种打卡心情选项齐全，数字人三种状态都有中文标签（`persona.copy.spec.ts`）。
-3. 枚举归一：后端大写与文档写法都能接受并统一成小写，非法值回退默认不抛错（`persona.api.spec.ts`）。
-4. `adaptSettings` 按 `PersonaSettingsVO` 解析并忽略已废弃的 `autoMoveEnabled`/`avatarStyle`，语速越界夹到 0.70~1.30（`persona.api.spec.ts`）。
-5. `adaptOverview` / `adaptCheckinResult` 缺失字段兜底；打卡请求体为 camelCase、mood 大写、空字段不下发（`persona.api.spec.ts`）。
-6. `stripForSpeech` 清理代码块、公式、链接、标题、引用与强调标记（`speech.spec.ts`）。
-7. `isSpeechSynthesisSupported` 不支持时返回 false，`speakText` 不抛错并走 `onError`（`speech.spec.ts`）。
-8. `speakText` 朗读前先取消上一段、超长文本截断、空白内容不朗读、`stopSpeaking` 无 API 时不抛错（`speech.spec.ts`）。
-9. 提醒配置表：只有配置表里的通知类型驱动桌宠，每日计划只弹气泡不自动朗读，重复提醒不重复念（`speech.spec.ts`）。
-10. 自动朗读条件：语音开 + 自动朗读开 + 浏览器支持 + 页面可见 + 空闲时才允许（`speech.spec.ts`）。
-11. 全局朗读状态：同一时间只标记一条消息为正在朗读（`speech.spec.ts`）。
+1. 枚举归一：后端大写与文档写法都能接受并统一成小写，非法值回退默认不抛错（`persona.api.spec.ts`）。
+2. `adaptSettings` 按 `PersonaSettingsVO` 解析并忽略已废弃的 `autoMoveEnabled`/`avatarStyle`，语速越界夹到 0.70~1.30（`persona.api.spec.ts`）。
+3. `adaptOverview` / `adaptCheckinResult` 缺失字段兜底；打卡请求体为 camelCase、mood 大写、空字段不下发（`persona.api.spec.ts`）。
+4. `stripForSpeech` 清理代码块、公式、链接、标题、引用与强调标记（`speech.spec.ts`）。
+5. `isSpeechSynthesisSupported` 不支持时返回 false，`speakText` 不抛错并走 `onError`（`speech.spec.ts`）。
+6. `speakText` 朗读前先取消上一段、超长文本截断、空白内容不朗读、`stopSpeaking` 无 API 时不抛错（`speech.spec.ts`）。
+7. 提醒配置表：只有配置表里的通知类型驱动桌宠，每日计划只弹气泡不自动朗读，重复提醒不重复念（`speech.spec.ts`）。
+8. 自动朗读条件：语音开 + 自动朗读开 + 浏览器支持 + 页面可见 + 空闲时才允许（`speech.spec.ts`）。
+9. 全局朗读状态：同一时间只标记一条消息为正在朗读（`speech.spec.ts`）。
 
-> 原 24 条清单中的语音识别、自动巡游、口型联动相关条目及 `petMotion.spec.ts` 已随 2026-12-19 简化删除（`PersonaPage.spec.ts` 也不在当前测试目录中）。
+> 原 24 条清单中的语音识别、自动巡游、口型联动相关条目及 `petMotion.spec.ts` 已随 2026-12-19 简化删除（`PersonaPage.spec.ts` 也不在当前测试目录中）。原 `persona.copy.spec.ts`（4 条纯文案/常量断言）因不涉及业务逻辑已删除。
 
 执行：
 

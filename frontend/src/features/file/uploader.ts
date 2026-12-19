@@ -1,6 +1,15 @@
 ﻿/**
  * B：上传引擎（上传状态机）
  *
+ * 【精读】所属任务：文件分片与断点续传（前端上传层）。
+ * 【精读】文件定位：整个前端上传链路的调度中心，切片、并发、重试、暂停/继续、续传恢复都在这里；当前唯一业务调用方是 features/interview/lib/upload.ts（复试录制上传）。
+ * 【精读】核心链路（大文件）：计算整文件 SHA-256（Worker）→ initUploadSession（携带 Idempotency-Key）→ 按服务端 missingParts 并发上传分片 → getUploadSession 复核缺口（最多再补 1 轮）→ completeUploadSession 合并。
+ * 【精读】小文件链路：≤50MB 不走会话，单个走 uploadSmall，多个按场景合批走 uploadBatch（单批 ≤20 个且 ≤50MB）。
+ * 【精读】续传机制：会话 id 与会话进度写入 localStorage（RESUME_STORAGE_KEY）；刷新或重启后由 resumeWithFiles 用「文件名+大小+lastModified」匹配用户重新选择的文件，再查服务端会话，仅补缺失分片。
+ * 【精读】任务状态机：WAITING → HASHING → UPLOADING → MERGING → COMPLETED；中途可 PAUSED / FAILED / CANCELLED。
+ * 【精读】答辩要点：并发是全局槽位（activeSlots ≤ maxConcurrency，默认 3）而非每任务 3；单片失败不中断其他 worker，最终以服务端会话明细为准再补一轮；401 停止所有任务，403 只让当前任务失败。
+ * 【精读】边界：partHash 只上报不校验；SHA-256 只用于秒传与续传指纹匹配；断点续传需要用户重新选择同一文件（浏览器不允许自动读本地文件）。
+ *
  * 覆盖《B 指南》第 7–13 章：
  * - 小文件直传 + 批量直传（≤20 个 / 批，≤50MB / 批）
  * - 50MB 阈值判定，超过走分片
@@ -27,6 +36,7 @@ import type {
 // 仅用于类型：worker 消息协议（不引入运行代码）
 import type { HashWorkerRequest, HashWorkerResponse } from './hash.worker'
 
+// [精读] 与后端 FileService.MAX_DIRECT_SIZE 必须保持一致，否则 50MB 边界会出现前端判为直传、后端却按超限拒绝。
 /** 小文件阈值：50MB（与后端 FileService.MAX_DIRECT_SIZE 一致） */
 export const SMALL_FILE_MAX_SIZE = 50 * 1024 * 1024
 
@@ -68,6 +78,7 @@ export interface UploadEngineOptions {
   onProgress?: (task: UploadTask) => void
 }
 
+// [精读] 单个任务的运行时上下文：与响应式 task（给 UI 看）分离，这里放暂停/取消标记、已完成分片集合、幂等键等控制字段。
 interface TaskContext {
   file: File
   /** Vue 响应式任务对象 */
@@ -275,9 +286,10 @@ class HashService {
 // ============ 上传引擎 ============
 
 /**
- * 上传引擎：一个实例管理一组上传任务，页面跨路由可保持同一实例。
- * 任务列表是响应式的，页面可直接把 `engine.tasks` 交给 FileTable 渲染。
+ * 上传引擎：一个实例管理一组上传任务，同一次上传流程内可保持同一实例。
+ * 任务列表是响应式的（`engine.tasks`），调用方可按需渲染进度/暂停/继续/取消。
  */
+// [精读] 引擎唯一对外入口：调用方只做 addFiles → start/pauseTask/resumeTask/cancelTask，所有网络与状态流转都在内部完成。
 export class UploadEngine {
   private readonly taskRef = ref<UploadTask[]>([])
 
@@ -333,6 +345,7 @@ export class UploadEngine {
     return created
   }
 
+  // [精读] start 只负责“分流”：小文件按 scene 分组（同一次批量请求的 scene 必须一致），大文件各自直接 launch。
   /** 启动所有等待中的任务 */
   start(): void {
     const smallGroups = new Map<FileScene, TaskContext[]>()
@@ -360,6 +373,7 @@ export class UploadEngine {
     }
   }
 
+  // [精读] 暂停不会取消服务端会话，只阻止新的分片被领取；在途分片会跑完，所以之后仍可用同一个 sessionId 续传。
   /** 暂停：停止启动新分片，等在途分片结束，保留服务端会话 */
   pauseTask(taskId: string): void {
     const ctx = this.contexts.get(taskId)
@@ -372,6 +386,7 @@ export class UploadEngine {
     }
   }
 
+  // [精读] 续传入口：有 sessionId 才会查服务端会话补片（launch → runChunkedTask(ctx, sessionId)）；没有会话（小文件或从未开始）只能从头重跑。
   /** 继续：先查会话进度，再只补缺失分片 */
   resumeTask(taskId: string): void {
     const ctx = this.contexts.get(taskId)
@@ -392,6 +407,7 @@ export class UploadEngine {
     void this.launch(ctx)
   }
 
+  // [精读] 取消顺序：先 abort 直传请求/置取消标记让调度停 → 立即把界面置为 CANCELLED → 再调后端 cancel 清理会话与分片，并删除本地续传记录。
   /** 取消：停分片、取消服务端会话、删本地记录 */
   async cancelTask(taskId: string): Promise<void> {
     const ctx = this.contexts.get(taskId)
@@ -445,6 +461,7 @@ export class UploadEngine {
     this.taskRef.value = this.taskRef.value.filter((task) => task.id !== taskId)
   }
 
+  // [精读] 刷新/重启后的恢复：本地记录只有会话元数据，拿不到 File 对象，所以必须让用户重新选择文件，按 文件名+大小+lastModified 三者完全匹配。
   /**
    * 刷新后恢复：把本地未完成会话与用户重新选择的文件对齐。
    * 文件按「名称 + 大小 + 最后修改时间」匹配，哈希在任务内重新计算后再核对。
@@ -519,6 +536,7 @@ export class UploadEngine {
     return ctx
   }
 
+  // [精读] launch 是唯一的“执行分发器”：resumeSessionId 存在走续传分支；否则小文件走 runSmallTask，大文件走 runChunkedTask；异常统一进 failTask。
   private async launch(ctx: TaskContext, resumeSessionId?: number): Promise<void> {
     if (ctx.running) return
     ctx.running = true
@@ -539,6 +557,7 @@ export class UploadEngine {
     }
   }
 
+  // [精读] 小文件也先算 SHA-256：后端靠 (owner, sha256) 命中秒传直接返回已有文件记录，重复文件不会再写 MinIO。
   /** 小文件单传：先算 SHA-256，再 POST /files */
   private async runSmallTask(ctx: TaskContext): Promise<void> {
     const t = ctx.task
@@ -578,6 +597,7 @@ export class UploadEngine {
     if (file) this.options.onCompleted?.(t, file)
   }
 
+  // [精读] 批量直传没有分片/会话，整批共用一个进度回调和一个失败结果；任一文件失败由后端整批回滚，前端把这一批任务全部标记 FAILED。
   /** 批量直传：同场景小文件按 ≤20 个 / ≤50MB 拆批，逐批 POST /files/upload */
   private async launchSmallBatch(scene: FileScene, group: TaskContext[]): Promise<void> {
     const files = group.map((ctx) => ctx.file)
@@ -636,6 +656,7 @@ export class UploadEngine {
     }
   }
 
+  // [精读] 分片链路第 1 步：本地先算整文件哈希（用于指纹/续传核对，并透传给后端记 file_hash），完成后检查是否已被暂停或取消。
   /**
    * 大文件分片：哈希 → 初始化/查询会话 → 并发补片 → 合并
    * @param resumeSessionId 有值时走「刷新后续传」，只补缺失分片
@@ -650,6 +671,8 @@ export class UploadEngine {
 
     let session: UploadSession | null = null
 
+    // [精读] 断点续传主线：先用本地 fileHash 核对文件是否被改过；再向服务端查会话拿到权威进度；失败/过期则清本地记录退化成全新上传。
+    // [精读] 注意：不能仅凭本地记录直接补片，必须调用 getUploadSession 获取服务端当前 missingParts。
     if (resumeSessionId) {
       const record = readResumeRecords().find((item) => item.sessionId === resumeSessionId)
       // 内容变了（哈希不一致）就丢弃旧会话，重建
@@ -671,6 +694,7 @@ export class UploadEngine {
       }
     }
 
+    // [精读] 分片链路第 2 步：没有可续传会话才初始化；同一任务的 idempotencyKey 重试时不变，后端 @Idempotent 保证不会重复建会话。
     if (!session) {
       session = await this.api.initUploadSession(
         {
@@ -705,6 +729,7 @@ export class UploadEngine {
       return
     }
 
+    // [精读] 分片链路第 3 步：并发补片。循环最多 1+MAX_PART_RECONCILE_ROUNDS 轮——第 0 轮传本地认为缺的片，末尾以服务端 getUploadSession 返回的 missingParts 为准；若仍有缺口（响应丢失/单片失败）再补 1 轮，避免带着 71/72 直接去合并。
     let missing = this.missingPartsOf(ctx, session)
 
     // 先补当前已知缺口，再回查服务端确认。一次“请求成功但响应丢失”
@@ -747,6 +772,7 @@ export class UploadEngine {
       })
     }
 
+    // [精读] 分片链路第 4 步：所有分片确认齐全后才合并；后端重复 complete 是幂等的，会按已完成对象键返回同一 FileObject。
     // 合并（重复 complete 时后端返回同一文件对象）
     t.status = 'MERGING'
     t.error = undefined
@@ -762,6 +788,7 @@ export class UploadEngine {
     if (file) this.options.onCompleted?.(t, file)
   }
 
+  // [精读] 进度合并规则：服务端返回的 uploadedParts/missingParts 覆盖本地 doneParts，保证“服务端落库才算已传”，本地请求 200 但响应丢失的分片会被重新标为缺失。
   /** 会话进度写回本地任务；服务端返回明细时以服务端为准。 */
   private applySessionProgress(ctx: TaskContext, session: UploadSession): void {
     if (Array.isArray(session.uploadedParts)) {
@@ -774,6 +801,7 @@ export class UploadEngine {
     this.updateProgress(ctx)
   }
 
+  // [精读] 缺片判定优先级：missingParts > uploadedParts > 本地 doneParts；空数组 missingParts=[] 是“已收齐”的有效答案，必须用 Array.isArray 判断而不是看 length。
   /**
    * 计算需要补传的分片。
    * 优先用后端返回的 missingParts / uploadedParts（《B 指南》约定字段）；
@@ -794,6 +822,7 @@ export class UploadEngine {
     return all.filter((part) => !ctx.doneParts.has(part))
   }
 
+  // [精读] 并发模型：所有任务共享同一批 worker 槽位；某片最终失败只记入 failedParts，不打断其他 worker，等全部结束后再回查服务端缺片。
   /** 并发上传分片，每个 worker 循环取队列 */
   private async uploadParts(ctx: TaskContext, missing: number[]): Promise<void> {
     const queue = [...missing]
@@ -815,6 +844,7 @@ export class UploadEngine {
     }
   }
 
+  // [精读] 每个分片上传成功即写本地续传记录并刷新进度；暂停/取消标记在这里被检查，所以暂停最多只等当前在途分片完成。
   private async partWorker(
     ctx: TaskContext,
     queue: number[],
@@ -850,6 +880,7 @@ export class UploadEngine {
     }
   }
 
+  // [精读] 单片上传：file.slice 切出 [start,end) → 算分片哈希 → 在全局并发槽位内上传；可重试错误按 retryDelays（1s/2s/4s）退避，最多重试 3 次；401/403 不重试直接向上抛。
   /** 单分片上传 + 自动重试 */
   private async uploadOnePart(ctx: TaskContext, partNumber: number): Promise<void> {
     const sessionId = ctx.task.sessionId
@@ -920,6 +951,7 @@ export class UploadEngine {
     removeResumeRecord(sessionId)
   }
 
+  // [精读] updateProgress 把已完成分片的字节数累加换算成百分比，上限锁 99，只有服务端合并成功后才置 100。
   private updateProgress(ctx: TaskContext): void {
     const t = ctx.task
     if (t.status === 'CANCELLED') return
@@ -931,6 +963,7 @@ export class UploadEngine {
     t.progress = t.fileSize > 0 ? Math.min(99, Math.round((doneBytes / t.fileSize) * 100)) : 0
   }
 
+  // [精读] 续传记录只在“会话已创建且未完成/未取消”时写；完成后必须移除，这样刷新页面时不会提示恢复一个已经上传成功的文件。
   private persist(ctx: TaskContext): void {
     const t = ctx.task
     if (!t.sessionId) return
@@ -951,6 +984,7 @@ export class UploadEngine {
     })
   }
 
+  // [精读] 失败分两类：401 表示登录态失效，置 halted 让所有任务停止；其他失败只影响当前任务，已上传分片和服务端会话保留，retryTask 可继续补片。
   private failTask(ctx: TaskContext, error: unknown): void {
     const t = ctx.task
     if (ctx.cancelled) {
@@ -976,6 +1010,7 @@ export class UploadEngine {
     this.options.onProgress?.(task)
   }
 
+  // [精读] 全局信号量：activeSlots 是跨任务共享的，保证浏览器同时向 /parts/{n} 发出的请求不超过 maxConcurrency（默认 3），避免浏览器连接数被打满。
   private async acquireSlot(): Promise<void> {
     if (this.activeSlots < this.maxConcurrency) {
       this.activeSlots++
