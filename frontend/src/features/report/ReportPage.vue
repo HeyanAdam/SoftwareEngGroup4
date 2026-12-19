@@ -2,7 +2,19 @@
   <div class="report-page" data-persona-avoid>
     <AppPageHeader title="学情报告" description="用真实练习记录生成学情雷达、薄弱点和本周诊断">
       <template #actions>
-        <el-button size="small" :loading="loadingMastery" @click="loadMastery">刷新</el-button>
+        <el-button size="small" :loading="refreshing" @click="refreshAll">刷新</el-button>
+        <el-button
+          v-if="canGeneratePlan"
+          data-test="report-generate-plan"
+          size="small"
+          type="success"
+          plain
+          :loading="generating"
+          :disabled="generating"
+          @click="handleGeneratePlan"
+        >
+          生成明日任务
+        </el-button>
         <el-button size="small" type="primary" @click="router.push('/practice')">去练习提升</el-button>
       </template>
     </AppPageHeader>
@@ -33,11 +45,19 @@
       >
         <MasteryRadarChart :items="masteryItems" />
         <ul class="report-page__list">
-          <li v-for="item in sortedItems" :key="item.knowledgePointId" class="report-page__row">
-            <span>{{ item.name }}</span>
-            <span class="report-page__muted">
-              {{ item.subject }} · {{ percent(item.masteryScore) }} · {{ item.weaknessLabel }}
-            </span>
+          <li v-for="item in sortedItems" :key="item.knowledgePointId">
+            <button
+              type="button"
+              class="report-page__row report-page__row--clickable"
+              data-test="report-mastery-row"
+              :disabled="!item.deepLink"
+              @click="openKnowledgePoint(item)"
+            >
+              <span>{{ item.name }}</span>
+              <span class="report-page__muted">
+                {{ item.subject }} · {{ percent(item.masteryScore) }} · {{ item.weaknessLabel }}
+              </span>
+            </button>
           </li>
         </ul>
       </AppAsyncState>
@@ -64,22 +84,126 @@
         </template>
       </AppAsyncState>
     </AppSectionCard>
+
+    <!-- 院校趋势：复用丁的 getMajorTrend + TrendChart；无权限不显示，无目标院校不画空图 -->
+    <AppSectionCard v-if="canViewSchool" title="院校趋势" :description="schoolDescription">
+      <AppAsyncState
+        :loading="loadingSchool && !schoolLoaded"
+        :error="schoolError"
+        :empty="schoolLoaded && trendPoints.length === 0"
+        :empty-title="schoolEmptyTitle"
+        :empty-description="schoolEmptyDescription"
+        @retry="loadSchool"
+      >
+        <TrendChart :points="trendPoints" :height="240" />
+      </AppAsyncState>
+    </AppSectionCard>
+
+    <!-- 最近模考：复用丙的 listMockPapers；只展示已提交/已判分记录 -->
+    <AppSectionCard v-if="canViewMock" title="最近模考" description="最近的模考记录与得分">
+      <AppAsyncState
+        :loading="loadingMock && !mockLoaded"
+        :error="mockError"
+        :empty="mockLoaded && recentMocks.length === 0"
+        empty-title="暂无模考记录"
+        empty-description="完成一次模考后会在这里展示"
+        @retry="loadMock"
+      >
+        <ul class="report-page__list">
+          <li v-for="paper in recentMocks" :key="paper.paperId">
+            <button
+              type="button"
+              class="report-page__row report-page__row--clickable"
+              data-test="report-mock-row"
+              @click="goMockReport(paper)"
+            >
+              <span class="report-page__row-main">
+                <span class="report-page__row-title">{{ paper.title }}</span>
+                <span class="report-page__muted">
+                  {{ paper.subject }} · {{ shortDateTime(paper.submittedAt) }}
+                </span>
+              </span>
+              <span class="report-page__muted">
+                {{ mockPaperStatusLabel(paper.status) }} · {{ mockPaperScoreLabel(paper) }}
+              </span>
+            </button>
+          </li>
+        </ul>
+      </AppAsyncState>
+    </AppSectionCard>
+
+    <!-- 最近复试：复用戊的 fetchInterviewSessionPage；点击进入会话详情 -->
+    <AppSectionCard v-if="canViewInterview" title="最近复试" description="最近的复试训练会话">
+      <AppAsyncState
+        :loading="loadingInterview && !interviewLoaded"
+        :error="interviewError"
+        :empty="interviewLoaded && recentInterviews.length === 0"
+        empty-title="暂无复试记录"
+        empty-description="完成一次复试训练后会在这里展示"
+        @retry="loadInterview"
+      >
+        <ul class="report-page__list">
+          <li v-for="session in recentInterviews" :key="session.id">
+            <button
+              type="button"
+              class="report-page__row report-page__row--clickable"
+              data-test="report-interview-row"
+              @click="goInterviewSession(session)"
+            >
+              <span class="report-page__row-main">
+                <span class="report-page__row-title">{{ session.questionContent }}</span>
+                <span class="report-page__muted">
+                  {{ shortDateTime(session.submittedAt ?? session.createTime) }}
+                </span>
+              </span>
+              <span class="report-page__muted">{{ interviewStatusLabel(session.status) }}</span>
+            </button>
+          </li>
+        </ul>
+      </AppAsyncState>
+    </AppSectionCard>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { PERMISSIONS } from '../../shared/constants/permissions'
+import { resolveDeepLink } from '../../shared/deeplink'
 import AppAsyncState from '../../shared/components/AppAsyncState.vue'
 import AppPageHeader from '../../shared/components/AppPageHeader.vue'
 import AppSectionCard from '../../shared/components/AppSectionCard.vue'
-import { fetchWeeklyReport } from '../studyplan/api/studyplan.api'
+import { usePermission } from '../../shared/utils/permission'
+import { fetchInterviewSessionPage } from '../interview/api'
+import type { InterviewSessionListItem } from '../interview/types'
+import { listMockPapers } from '../mockexam/api/mockExam.api'
+import type { PaperListItem } from '../mockexam/types'
+import { getMajorTrend } from '../school/api/school.api'
+import TrendChart from '../school/components/TrendChart.vue'
+import type { TrendPoint } from '../school/types'
+import { fetchWeeklyReport, generateTodayPlan } from '../studyplan/api/studyplan.api'
 import type { WeeklyStudyReportSummary } from '../studyplan/types'
+import { fetchTodayOverview } from '../today/api/today.api'
+import type { TodayTargetSchool } from '../today/types'
 import { fetchKnowledgeStates } from './api/knowledgeState.api'
 import MasteryRadarChart from './components/MasteryRadarChart.vue'
 import type { KnowledgeStateItem } from './types'
+import {
+  interviewStatusLabel,
+  mockPaperScoreLabel,
+  mockPaperStatusLabel,
+  recentMockPapers,
+  shortDateTime,
+} from './utils'
 
 const router = useRouter()
+const { hasPermission } = usePermission()
+
+const canGeneratePlan = computed(() => hasPermission(PERMISSIONS.STUDY_PLAN_CREATE))
+const canViewSchool = computed(() => hasPermission(PERMISSIONS.SCHOOL_VIEW))
+const canViewMock = computed(() => hasPermission(PERMISSIONS.MOCK_VIEW))
+const canViewInterview = computed(() => hasPermission(PERMISSIONS.INTERVIEW_VIEW))
 
 /** 0~1 的分数按百分比展示，保留整数（与今日页展示口径一致） */
 function percent(score: number): string {
@@ -95,6 +219,24 @@ const weeklyReport = ref<WeeklyStudyReportSummary | null>(null)
 const loadingWeekly = ref(false)
 const weeklyError = ref('')
 
+const targetSchool = ref<TodayTargetSchool | null>(null)
+const trendPoints = ref<TrendPoint[]>([])
+const schoolLoaded = ref(false)
+const loadingSchool = ref(false)
+const schoolError = ref('')
+
+const mockPapers = ref<PaperListItem[]>([])
+const mockLoaded = ref(false)
+const loadingMock = ref(false)
+const mockError = ref('')
+
+const interviewSessions = ref<InterviewSessionListItem[]>([])
+const interviewLoaded = ref(false)
+const loadingInterview = ref(false)
+const interviewError = ref('')
+
+const generating = ref(false)
+
 /** 按薄弱优先排序：掌握度升序，服务端已给标签与分数，前端只排序展示 */
 const sortedItems = computed(() =>
   [...masteryItems.value].sort((a, b) => a.masteryScore - b.masteryScore),
@@ -104,6 +246,34 @@ const averageMastery = computed(() => {
   if (!masteryItems.value.length) return 0
   return masteryItems.value.reduce((sum, item) => sum + item.masteryScore, 0) / masteryItems.value.length
 })
+
+const hasTargetSchool = computed(() => Boolean(targetSchool.value?.schoolMajorId))
+const schoolDescription = computed(() => {
+  const school = targetSchool.value
+  if (!school) return '目标院校专业近三年分数线趋势'
+  const parts = [school.schoolName, school.majorName].filter(Boolean)
+  return parts.length ? parts.join(' · ') : '目标院校专业近三年分数线趋势'
+})
+const schoolEmptyTitle = computed(() =>
+  hasTargetSchool.value ? '暂无院校趋势数据' : '尚未设置目标院校',
+)
+const schoolEmptyDescription = computed(() =>
+  hasTargetSchool.value
+    ? '目标院校专业还没有近三年分数线数据'
+    : '可在「我」中完善目标院校后再查看趋势',
+)
+
+const recentMocks = computed(() => recentMockPapers(mockPapers.value, 3))
+const recentInterviews = computed(() => interviewSessions.value.slice(0, 3))
+
+const refreshing = computed(
+  () =>
+    loadingMastery.value ||
+    loadingWeekly.value ||
+    loadingSchool.value ||
+    loadingMock.value ||
+    loadingInterview.value,
+)
 
 async function loadMastery(): Promise<void> {
   loadingMastery.value = true
@@ -134,9 +304,104 @@ async function loadWeekly(): Promise<void> {
   }
 }
 
+/** 目标院校的 schoolMajorId 来自今日概览的 user.targetSchool；无权限/失败只影响本区块 */
+async function loadSchool(): Promise<void> {
+  if (!canViewSchool.value) return
+  loadingSchool.value = true
+  schoolError.value = ''
+  try {
+    const overview = await fetchTodayOverview()
+    const school = overview.user.targetSchool
+    targetSchool.value = school
+    if (!school?.schoolMajorId) {
+      trendPoints.value = []
+      return
+    }
+    trendPoints.value = await getMajorTrend(school.schoolMajorId, 3)
+  } catch (err) {
+    schoolError.value = err instanceof Error ? err.message : '院校趋势加载失败'
+    trendPoints.value = []
+  } finally {
+    schoolLoaded.value = true
+    loadingSchool.value = false
+  }
+}
+
+async function loadMock(): Promise<void> {
+  if (!canViewMock.value) return
+  loadingMock.value = true
+  mockError.value = ''
+  try {
+    const res = await listMockPapers(1, 5)
+    mockPapers.value = res.items
+  } catch (err) {
+    mockError.value = err instanceof Error ? err.message : '模考记录加载失败'
+    mockPapers.value = []
+  } finally {
+    mockLoaded.value = true
+    loadingMock.value = false
+  }
+}
+
+async function loadInterview(): Promise<void> {
+  if (!canViewInterview.value) return
+  loadingInterview.value = true
+  interviewError.value = ''
+  try {
+    const res = await fetchInterviewSessionPage(1, 3)
+    interviewSessions.value = res.items
+  } catch (err) {
+    interviewError.value = err instanceof Error ? err.message : '复试记录加载失败'
+    interviewSessions.value = []
+  } finally {
+    interviewLoaded.value = true
+    loadingInterview.value = false
+  }
+}
+
+/** 各区块独立加载：一个失败只影响自己的错误态，其余照常展示 */
+async function refreshAll(): Promise<void> {
+  await Promise.allSettled([
+    loadMastery(),
+    loadWeekly(),
+    loadSchool(),
+    loadMock(),
+    loadInterview(),
+  ])
+}
+
+/** 掌握度跳转统一走 deepLink 白名单校验，不拼路径 */
+function openKnowledgePoint(item: KnowledgeStateItem): void {
+  if (!item.deepLink) return
+  void router.push(resolveDeepLink(item.deepLink))
+}
+
+/** 模考报告用命名路由传参，避免手工拼接字符串路径 */
+function goMockReport(paper: PaperListItem): void {
+  void router.push({ name: 'PracticeMockReport', params: { paperId: paper.paperId } })
+}
+
+function goInterviewSession(session: InterviewSessionListItem): void {
+  void router.push({ name: 'PracticeInterviewSession', params: { sessionId: session.id } })
+}
+
+async function handleGeneratePlan(): Promise<void> {
+  if (generating.value) return
+  generating.value = true
+  try {
+    await generateTodayPlan()
+    ElMessage.success('已生成学习任务，报告数据已刷新')
+    // 今日页下次进入会重新拉取 overview，这里刷新报告各区块即可
+    await refreshAll()
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : '生成明日任务失败，请稍后重试')
+  } finally {
+    generating.value = false
+  }
+}
+
 onMounted(() => {
-  void loadMastery()
-  void loadWeekly()
+  void refreshAll()
 })
 </script>
 
@@ -182,10 +447,38 @@ onMounted(() => {
 }
 .report-page__row {
   display: flex;
+  width: 100%;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 6px 0;
+  border: 0;
   border-bottom: 1px solid var(--app-color-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.report-page__row--clickable:not(:disabled) {
+  cursor: pointer;
+}
+.report-page__row--clickable:not(:disabled):hover {
+  background: #f7fbf4;
+}
+.report-page__row--clickable:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.report-page__row-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.report-page__row-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .report-page__muted {
   color: var(--app-color-text-muted);
