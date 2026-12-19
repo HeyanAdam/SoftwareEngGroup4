@@ -20,24 +20,52 @@
         empty-description="管理员发布考试节点后会出现在这里；草稿节点不会展示。"
         @retry="loadCalendar"
       >
-        <ol class="calendar">
-          <li v-for="node in calendar" :key="node.id" class="calendar__item">
-            <div class="calendar__date">
-              <span class="calendar__day">{{ formatDate(node.startDate) }}</span>
-              <span v-if="node.endDate && node.endDate !== node.startDate" class="calendar__range">
-                至 {{ formatDate(node.endDate) }}
-              </span>
-            </div>
-            <div class="calendar__body">
-              <div class="calendar__head">
-                <span class="calendar__stage">{{ node.stage }}</span>
-                <h3 class="calendar__title">{{ node.title }}</h3>
-                <span v-if="leftDays(node.startDate) !== null" class="calendar__left" :class="leftClass(node.startDate)">
-                  {{ leftText(node.startDate) }}
+        <div class="calendar-overview">
+          <div class="calendar-overview__copy">
+            <span>备考进度</span>
+            <strong>{{ completedCalendarCount }} / {{ calendar.length }} 个节点已完成</strong>
+          </div>
+          <div class="calendar-overview__progress">
+            <el-progress
+              :percentage="calendarProgress"
+              :stroke-width="8"
+              :show-text="false"
+            />
+          </div>
+        </div>
+
+        <ol class="calendar-timeline">
+          <li
+            v-for="row in calendarRows"
+            :key="row.node.id"
+            class="calendar-timeline__item"
+            :class="`calendar-timeline__item--${row.status}`"
+          >
+            <span class="calendar-timeline__marker" aria-hidden="true">
+              <span class="calendar-timeline__dot"></span>
+            </span>
+
+            <article class="calendar-timeline__card">
+              <div class="calendar-timeline__top">
+                <div class="calendar-timeline__date">
+                  <time>{{ formatDate(row.node.startDate) }}</time>
+                  <span v-if="row.node.endDate && row.node.endDate !== row.node.startDate">
+                    至 {{ formatDate(row.node.endDate) }}
+                  </span>
+                </div>
+                <span class="calendar-timeline__status">
+                  {{ statusText(row.node, row.status) }}
                 </span>
               </div>
-              <p v-if="node.content" class="calendar__content">{{ node.content }}</p>
-            </div>
+
+              <div class="calendar-timeline__head">
+                <span class="calendar-timeline__stage">{{ row.node.stage }}</span>
+                <h3>{{ row.node.title }}</h3>
+              </div>
+              <p v-if="row.node.content" class="calendar-timeline__content">
+                {{ row.node.content }}
+              </p>
+            </article>
           </li>
         </ol>
       </AppAsyncState>
@@ -156,9 +184,11 @@ import {
 } from './readState'
 import {
   CATEGORY_META,
+  calendarNodeStatus,
   daysUntil,
   formatDate,
   formatDateTime,
+  type CalendarNodeStatus,
   type CalendarItem,
   type NoticeCategory,
   type NoticeDetail,
@@ -172,6 +202,17 @@ const activeTab = ref<'calendar' | 'notice'>('calendar')
 const calendar = ref<CalendarItem[]>([])
 const calendarLoading = ref(false)
 const calendarError = ref('')
+const calendarRows = computed(() =>
+  calendar.value.map((node) => ({ node, status: calendarNodeStatus(node) })),
+)
+const completedCalendarCount = computed(
+  () => calendarRows.value.filter((row) => row.status === 'completed').length,
+)
+const calendarProgress = computed(() =>
+  calendar.value.length
+    ? Math.round((completedCalendarCount.value / calendar.value.length) * 100)
+    : 0,
+)
 
 const notices = ref<NoticeSummary[]>([])
 const noticeLoading = ref(false)
@@ -265,24 +306,12 @@ async function openNotice(id: number): Promise<void> {
   }
 }
 
-function leftDays(date: string | null): number | null {
-  return daysUntil(date)
-}
-
-function leftText(date: string | null): string {
-  const days = daysUntil(date)
-  if (days === null) return ''
-  if (days < 0) return '已结束'
-  if (days === 0) return '就是今天'
-  return `还有 ${days} 天`
-}
-
-function leftClass(date: string | null): string {
-  const days = daysUntil(date)
-  if (days === null) return ''
-  if (days < 0) return 'calendar__left--past'
-  if (days <= 7) return 'calendar__left--soon'
-  return ''
+function statusText(node: CalendarItem, status: CalendarNodeStatus): string {
+  if (status === 'completed') return '已完成'
+  if (status === 'current') return '进行中'
+  const days = daysUntil(node.startDate)
+  if (days === null) return '时间待公布'
+  return days === 0 ? '就是今天' : `还有 ${days} 天`
 }
 
 function handleTabChange(name: string | number): void {
@@ -332,83 +361,225 @@ onMounted(async () => {
   width: 110px;
 }
 
-.calendar {
+.calendar-overview {
   display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 24px;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--app-color-primary) 16%, var(--app-color-border));
+  border-radius: var(--app-radius-lg);
+  background: linear-gradient(135deg, #f5faf2 0%, #ffffff 70%);
+}
+
+.calendar-overview__copy {
+  display: flex;
+  flex: none;
+  min-width: 190px;
   flex-direction: column;
-  gap: var(--app-space-3);
+  gap: 4px;
+  color: var(--app-color-text-muted);
+  font-size: var(--app-font-size-xs);
+}
+
+.calendar-overview__copy strong {
+  color: var(--app-color-text);
+  font-size: var(--app-font-size-sm);
+}
+
+.calendar-overview__progress {
+  flex: 1;
+  min-width: 160px;
+}
+
+.calendar-timeline {
   margin: 0;
-  padding: 0;
+  padding: 4px 0 0;
   list-style: none;
 }
 
-.calendar__item {
-  display: flex;
-  gap: var(--app-space-4);
-  padding: var(--app-space-3) var(--app-space-4);
-  border: var(--app-border-width) solid var(--app-color-border);
-  border-radius: var(--app-radius-md);
-  background: #fff;
+.calendar-timeline__item {
+  position: relative;
+  padding: 0 0 18px 46px;
 }
 
-.calendar__date {
+.calendar-timeline__item:not(:last-child)::before {
+  position: absolute;
+  top: 30px;
+  bottom: -12px;
+  left: 16px;
+  width: 2px;
+  border-radius: 2px;
+  background: #dce7de;
+  content: '';
+}
+
+.calendar-timeline__item--completed:not(:last-child)::before {
+  background: color-mix(in srgb, var(--app-color-primary) 58%, #fff);
+}
+
+.calendar-timeline__marker {
+  position: absolute;
+  z-index: 1;
+  top: 20px;
+  left: 6px;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.calendar-timeline__dot {
+  width: 13px;
+  height: 13px;
+  border: 2px solid #b9c8bd;
+  border-radius: 50%;
+  background: #ffffff;
+  transition:
+    transform var(--app-motion-fast) var(--app-ease-standard),
+    background-color var(--app-motion-fast) var(--app-ease-standard);
+}
+
+.calendar-timeline__item--completed .calendar-timeline__dot {
+  border-color: var(--app-color-primary);
+  background: var(--app-color-primary);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--app-color-primary) 13%, transparent);
+}
+
+.calendar-timeline__item--current .calendar-timeline__marker {
+  border: 2px solid color-mix(in srgb, var(--app-color-primary) 46%, #fff);
+  background: #ffffff;
+}
+
+.calendar-timeline__item--current .calendar-timeline__dot {
+  width: 9px;
+  height: 9px;
+  border: 0;
+  background: var(--app-color-primary);
+}
+
+.calendar-timeline__card {
+  padding: 14px 16px;
+  border: 1px solid var(--app-color-border);
+  border-radius: 16px;
+  background: #ffffff;
+  transition:
+    border-color var(--app-motion-fast) var(--app-ease-standard),
+    box-shadow var(--app-motion-fast) var(--app-ease-standard),
+    transform var(--app-motion-fast) var(--app-ease-standard);
+}
+
+.calendar-timeline__item:hover .calendar-timeline__card {
+  border-color: color-mix(in srgb, var(--app-color-primary) 28%, var(--app-color-border));
+  box-shadow: 0 8px 24px rgb(50 83 57 / 7%);
+  transform: translateY(-1px);
+}
+
+.calendar-timeline__item--completed .calendar-timeline__card {
+  background: #fbfdfb;
+}
+
+.calendar-timeline__item--current .calendar-timeline__card {
+  border-color: color-mix(in srgb, var(--app-color-primary) 42%, #fff);
+  background: #f7fbf4;
+  box-shadow: 0 8px 24px rgb(65 112 72 / 9%);
+}
+
+.calendar-timeline__top {
   display: flex;
-  flex: none;
-  flex-direction: column;
-  width: 96px;
-  font-size: var(--app-font-size-xs);
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.calendar-timeline__date {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   color: var(--app-color-text-muted);
+  font-size: var(--app-font-size-xs);
 }
 
-.calendar__day {
-  font-weight: 600;
+.calendar-timeline__date time {
   color: var(--app-color-text-secondary);
+  font-weight: 650;
 }
 
-.calendar__body {
-  flex: 1;
-  min-width: 0;
+.calendar-timeline__status {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: var(--app-radius-pill);
+  color: var(--app-color-text-muted);
+  font-size: var(--app-font-size-xs);
+  background: #f0f3f1;
 }
 
-.calendar__head {
+.calendar-timeline__item--completed .calendar-timeline__status {
+  color: var(--app-color-primary-strong);
+  background: #e7f2e3;
+}
+
+.calendar-timeline__item--current .calendar-timeline__status {
+  color: #ffffff;
+  background: var(--app-color-primary);
+}
+
+.calendar-timeline__head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--app-space-2);
+  gap: 8px;
+  margin-top: 10px;
 }
 
-.calendar__stage {
+.calendar-timeline__stage {
   padding: 1px 8px;
   border-radius: var(--app-radius-pill);
-  background: #eef6ea;
   color: var(--app-color-primary-strong);
   font-size: var(--app-font-size-xs);
+  background: #eef6ea;
 }
 
-.calendar__title {
+.calendar-timeline__head h3 {
+  margin: 0;
   font-size: var(--app-font-size-sm);
   font-weight: 600;
   color: var(--app-color-text);
 }
 
-.calendar__left {
-  margin-left: auto;
-  font-size: var(--app-font-size-xs);
-  color: var(--app-color-text-muted);
-}
-
-.calendar__left--soon {
-  color: var(--app-color-warning);
-}
-
-.calendar__left--past {
-  color: #a6b0a8;
-}
-
-.calendar__content {
-  margin-top: var(--app-space-2);
+.calendar-timeline__content {
+  margin: 9px 0 0;
   font-size: var(--app-font-size-xs);
   color: var(--app-color-text-secondary);
-  line-height: 1.8;
+  line-height: 1.75;
+}
+
+@media (max-width: 640px) {
+  .calendar-overview {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .calendar-timeline__item {
+    padding-left: 38px;
+  }
+
+  .calendar-timeline__item:not(:last-child)::before {
+    left: 14px;
+  }
+
+  .calendar-timeline__marker {
+    left: 4px;
+  }
+
+  .calendar-timeline__top {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
 }
 
 .notice-list {
