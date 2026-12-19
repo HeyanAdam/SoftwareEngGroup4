@@ -115,7 +115,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getChatPort, setChatPort, useChatStore } from '../../app/stores/chat'
 import { usePersonaStore } from '../../app/stores/persona'
-import { maybeAutoReadAssistant } from '../persona/lib/speechCoordinator'
+import { maybeAutoReadAssistant } from '../persona/lib/speech'
 import { TOKEN_STORAGE_KEY } from '../../shared/api/request'
 import { usePermission } from '../../shared/utils/permission'
 import { PERMISSIONS } from '../../shared/constants/permissions'
@@ -156,7 +156,7 @@ if (incomingPrompt) draft.value = incomingPrompt
 
 /**
  * 数字人状态联动：发送即 thinking；朗读由消息组件自己置 speaking；
- * 优先级 speaking > listening > thinking，所以只在当前是 idle 时切 thinking。
+ * 优先级 speaking > thinking，所以只在当前是 idle 时切 thinking。
  */
 watch(
   () => chat.sending,
@@ -172,7 +172,7 @@ watch(
         .reverse()
         .find((item) => item.role === 'assistant')
       if (latestAssistant?.status === 'completed') {
-        maybeAutoReadAssistant(latestAssistant, draft.value.trim().length > 0)
+        maybeAutoReadAssistant(latestAssistant)
       }
     })
   },

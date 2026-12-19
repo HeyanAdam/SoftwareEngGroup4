@@ -12,8 +12,6 @@ export interface PersonaModeMeta {
   description: string
   /** 主色，直接写 CSS 变量值 */
   color: string
-  /** 待机动作组名 */
-  idleMotion: string
   /** 没有后端问候时的兜底文案 */
   fallbackGreeting: string
 }
@@ -24,7 +22,6 @@ export const PERSONA_MODES: readonly PersonaModeMeta[] = [
     name: '学霸模式',
     description: '高密度任务 / 强化练习 / 原理追问',
     color: '#3f9c5a',
-    idleMotion: 'Idle',
     fallbackGreeting: '今天先把最难的原理啃下来：先做题，再回头看定义。',
   },
   {
@@ -32,7 +29,6 @@ export const PERSONA_MODES: readonly PersonaModeMeta[] = [
     name: '温柔模式',
     description: '情绪安抚 / 小步推进 / 鼓励式反馈',
     color: '#e6a23c',
-    idleMotion: 'Idle',
     fallbackGreeting: '慢慢来，今天只要完成最小的一步，也算往前走。',
   },
   {
@@ -40,7 +36,6 @@ export const PERSONA_MODES: readonly PersonaModeMeta[] = [
     name: '严管模式',
     description: '明确截止 / 逾期优先 / 执行复盘',
     color: '#e05a4f',
-    idleMotion: 'Idle',
     fallbackGreeting: '逾期任务优先，今天先清掉最晚的那一个。',
   },
 ]
@@ -52,7 +47,6 @@ export function getModeMeta(mode: PersonaMode): PersonaModeMeta {
 /** 状态的中文标签：动画不能是唯一表达，旁边必须有字 */
 export const SPEECH_STATE_LABEL: Record<PersonaSpeechState, string> = {
   idle: '待机',
-  listening: '正在听…',
   thinking: '思考中…',
   speaking: '正在说…',
 }

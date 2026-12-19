@@ -116,7 +116,7 @@ import type { NotificationCreatedEvent } from '../../features/notification/types
 import {
   maybeAutoSpeakReminder,
   resetSpeechCoordinator,
-} from '../../features/persona/lib/speechCoordinator'
+} from '../../features/persona/lib/speech'
 import { TOKEN_STORAGE_KEY } from '../../shared/api/request'
 import { getChatPort, setChatPort } from '../stores/chat'
 import { createRealtimeChatClient } from '../../features/chat/realtimeClient'
