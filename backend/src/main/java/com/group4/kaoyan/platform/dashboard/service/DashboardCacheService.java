@@ -1,6 +1,7 @@
 package com.group4.kaoyan.platform.dashboard.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.group4.kaoyan.common.cache.CacheTtlPolicy;
 import com.group4.kaoyan.modules.admin.dashboard.dto.AdminDashboardSummaryVO;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
@@ -95,7 +96,7 @@ public class DashboardCacheService {
         String key = keyOf(days);
         Future<?> future = cacheExecutor.submit(() -> {
             try {
-                redisTemplate.opsForValue().set(key, objectMapper.writeValueAsString(summary), TTL);
+                redisTemplate.opsForValue().set(key, objectMapper.writeValueAsString(summary), CacheTtlPolicy.jittered(TTL));
             } catch (Exception e) {
                 throw new IllegalStateException(e.getMessage(), e);
             }

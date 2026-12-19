@@ -38,4 +38,12 @@ public interface PermissionMapper extends BaseMapper<SysPermission> {
 
     @Delete("DELETE FROM sys_role_permission WHERE role_id = #{roleId}")
     int unbindRolePermissions(@Param("roleId") Long roleId);
+
+    /** 绑定了某个权限点的全部角色 ID（删除权限点前清理授权关系用）。 */
+    @Select("SELECT role_id FROM sys_role_permission WHERE permission_id = #{permissionId}")
+    List<Long> selectRoleIdsByPermissionId(@Param("permissionId") Long permissionId);
+
+    /** 解除某权限点与所有角色的绑定。 */
+    @Delete("DELETE FROM sys_role_permission WHERE permission_id = #{permissionId}")
+    int unbindByPermissionId(@Param("permissionId") Long permissionId);
 }

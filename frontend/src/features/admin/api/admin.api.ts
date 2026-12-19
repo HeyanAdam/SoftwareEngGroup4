@@ -28,6 +28,8 @@ import type {
   SysDictItem,
   SysDictType,
   SysMenuRecord,
+  PermissionCreatePayload,
+  PermissionUpdatePayload,
   SysPermission,
   SysRole,
 } from './admin.types'
@@ -132,6 +134,21 @@ export function removeRole(id: number): Promise<null> {
 /** GET /admin/permissions 权限字典（全量 20 条） */
 export function listPermissions(): Promise<SysPermission[]> {
   return adminGet<SysPermission[]>('/permissions')
+}
+
+/** POST /admin/permissions 新增权限点（permCode 创建后不可修改） */
+export function createPermission(payload: PermissionCreatePayload): Promise<SysPermission> {
+  return adminPost<SysPermission>('/permissions', payload)
+}
+
+/** PUT /admin/permissions/{id} 编辑权限点：只改名称/类型/上级/路径/排序 */
+export function updatePermission(id: number, payload: PermissionUpdatePayload): Promise<SysPermission> {
+  return adminPut<SysPermission>(`/permissions/${id}`, payload)
+}
+
+/** DELETE /admin/permissions/{id} 删除权限点（后端先解除角色授权关系） */
+export function removePermission(id: number): Promise<null> {
+  return adminDel<null>(`/permissions/${id}`)
 }
 
 /**

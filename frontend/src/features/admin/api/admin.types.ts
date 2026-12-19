@@ -40,6 +40,19 @@ export interface SysPermission {
   sort: number
 }
 
+/** 新建权限点请求体（permCode 创建后不可改） */
+export interface PermissionCreatePayload {
+  permCode: string
+  permName: string
+  permType: string
+  parentId: number | null
+  path: string | null
+  sort: number | null
+}
+
+/** 编辑权限点请求体：不包含 permCode */
+export type PermissionUpdatePayload = Omit<PermissionCreatePayload, 'permCode'>
+
 /** 后端 LoginLog：登录日志一行（只增不改） */
 export interface AdminLoginLog {
   id: number

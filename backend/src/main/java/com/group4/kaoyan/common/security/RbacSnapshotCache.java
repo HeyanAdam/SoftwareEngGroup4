@@ -5,9 +5,10 @@ import com.group4.kaoyan.modules.auth.mapper.RoleMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 用户角色/权限快照缓存（P2 任务 2 的性能与一致性层）。
@@ -33,10 +34,20 @@ public class RbacSnapshotCache {
     /** 默认快照有效期：5 分钟。 */
     private static final long DEFAULT_TTL_MILLIS = 5 * 60 * 1000L;
 
+    /** 本地快照容量上限（M3 内存淘汰）：超过后按访问顺序淘汰最久未使用的条目。 */
+    private static final int CAPACITY = 1000;
+
     private final RoleMapper roleMapper;
     private final PermissionMapper permissionMapper;
     private final long ttlMillis;
-    private final Map<Long, Entry> cache = new ConcurrentHashMap<>();
+    /** 访问顺序 LRU 本地缓存，容量到顶后自动淘汰 eldest（M3 内存淘汰策略）。 */
+    private final Map<Long, Entry> cache = Collections.synchronizedMap(
+            new LinkedHashMap<>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<Long, Entry> eldest) {
+                    return size() > CAPACITY;
+                }
+            });
 
     /**
      * 生产环境用的构造函数：Spring 注入两个 Mapper。
@@ -67,19 +78,23 @@ public class RbacSnapshotCache {
             return Snapshot.EMPTY;
         }
         long now = System.currentTimeMillis();
-        Entry cached = cache.get(userId);
-        if (cached != null && cached.expireAt() > now) {
-            return cached.snapshot();
+        synchronized (this) {
+            Entry cached = cache.get(userId);
+            if (cached != null && cached.expireAt() > now) {
+                return cached.snapshot();
+            }
+            Snapshot fresh = load(userId);
+            cache.put(userId, new Entry(fresh, now + ttlMillis));
+            return fresh;
         }
-        Snapshot fresh = load(userId);
-        cache.put(userId, new Entry(fresh, now + ttlMillis));
-        return fresh;
     }
 
     /** 授权变更后失效单个用户。 */
     public void evict(Long userId) {
         if (userId != null) {
-            cache.remove(userId);
+            synchronized (this) {
+                cache.remove(userId);
+            }
         }
     }
 
@@ -92,15 +107,21 @@ public class RbacSnapshotCache {
         try {
             userIds = roleMapper.selectUserIdsByRoleId(roleId);
         } catch (RuntimeException e) {
-            cache.clear();
+            synchronized (this) {
+                cache.clear();
+            }
             return;
         }
-        userIds.forEach(cache::remove);
+        synchronized (this) {
+            userIds.forEach(cache::remove);
+        }
     }
 
     /** 全量失效（初始化、批量导入等场景）。 */
     public void evictAll() {
-        cache.clear();
+        synchronized (this) {
+            cache.clear();
+        }
     }
 
     private Snapshot load(Long userId) {
