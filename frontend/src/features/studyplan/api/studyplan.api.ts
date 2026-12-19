@@ -1,6 +1,6 @@
 /**
  * 学习计划接口适配层
- * 契约 5.1 / 5.2 / 5.3 / 5.11；统一走 shared/api/request.ts，不新建 axios 实例。
+ * 契约 5.1 / 5.3 / 5.11；统一走 shared/api/request.ts，不新建 axios 实例。
  * Mock 判定集中在 API 层，页面与 Store 不出现 Mock 分支。
  */
 
@@ -8,7 +8,6 @@ import { ApiError, del, get, patch, post, put } from '../../../shared/api/reques
 import {
   getStudyPlanMockScenario,
   isStudyPlanMockEnabled,
-  mockGenerateTodayPlan,
   mockCreateTask,
   mockDeleteTask,
   mockTodayPlan,
@@ -41,15 +40,6 @@ export async function fetchTodayPlan(): Promise<TodayStudyPlan> {
     return mockTodayPlan()
   }
   return get<TodayStudyPlan>(STUDY_PLAN_PATHS.today)
-}
-
-/** POST /study-plans/today/generate：无备考目标时后端返回 400 + 10000（契约 5.2） */
-export async function generateTodayPlan(): Promise<TodayStudyPlan> {
-  if (isStudyPlanMockEnabled()) {
-    if (getStudyPlanMockScenario() === 'error') throw mockServiceError()
-    return mockGenerateTodayPlan()
-  }
-  return post<TodayStudyPlan>(STUDY_PLAN_PATHS.generateToday, {})
 }
 
 /** PATCH /study-tasks/{id}：提交 status + expectedVersion，版本冲突由后端返回 409（契约 5.3） */

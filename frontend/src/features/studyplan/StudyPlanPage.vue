@@ -29,9 +29,6 @@
 
           <AppErrorState v-if="errorMessage" title="今日计划加载失败" :message="errorMessage">
             <template #actions>
-              <el-button v-if="needsGoal" size="small" type="primary" @click="openSettings">
-                填写备考目标
-              </el-button>
               <el-button size="small" :loading="loadingPlan" @click="handleRefresh">重试</el-button>
             </template>
           </AppErrorState>
@@ -51,10 +48,6 @@
               >
                 添加任务
               </el-button>
-              <el-button v-if="canGeneratePlan" :loading="loadingPlan" @click="handleGenerate">
-                AI 生成计划
-              </el-button>
-              <el-button v-if="canGeneratePlan" @click="openSettings">先完善学习目标</el-button>
             </template>
           </AppEmptyState>
 
@@ -129,11 +122,10 @@ import { isPlanEmpty, nextToggleStatus } from './utils'
 
 /** 契约 8.1：403 缺少接口权限时的业务码 */
 const PERMISSION_DENIED_CODE = 10008
-const NO_EXAM_GOAL_CODE = 10000
 
 /**
  * 学习计划页（前端 A）
- * 契约：5.1 今日计划、5.2 生成、5.3 任务状态、5.4 推荐、5.11 周报；状态处理 9.1 / 9.2。
+ * 契约：5.1 今日计划、5.3 任务状态、5.4 推荐、5.11 周报；状态处理 9.1 / 9.2。
  * 加载顺序：今日计划 → 推荐 → 周报；推荐与周报失败不阻塞任务列表。
  */
 const store = useInsightStore()
@@ -151,26 +143,21 @@ const {
   errorMessage,
   recommendationErrorMessage,
   weeklyReportErrorMessage,
-  lastErrorCode,
   dataMode,
 } = storeToRefs(store)
 
 const { hasPermission } = usePermission()
 const canViewRecommendations = computed(() => hasPermission(PERMISSIONS.RECOMMENDATION_VIEW))
-const canGeneratePlan = computed(() => hasPermission(PERMISSIONS.STUDY_PLAN_CREATE))
 const canManageTasks = computed(() => hasPermission(PERMISSIONS.STUDY_TASK_UPDATE))
 
 const emptyDescription = computed(() =>
-  !canManageTasks.value && !canGeneratePlan.value
+  !canManageTasks.value
     ? '当前账号没有管理任务的权限。'
-    : '可以自己添加一个明确的小目标，也可以让 AI 根据你的备考目标、基础水平和每周可学习时间生成今日任务。',
+    : '今天还没有学习任务，可以点击“添加任务”自行安排。',
 )
 
 const plan = computed(() => todayPlan.value)
 const emptyPlan = computed(() => isPlanEmpty(todayPlan.value))
-const needsGoal = computed(
-  () => lastErrorCode.value === NO_EXAM_GOAL_CODE || errorMessage.value.includes('备考目标'),
-)
 
 const taskEditorVisible = ref(false)
 const editingTask = ref<StudyTask | null>(null)
@@ -196,10 +183,6 @@ onMounted(async () => {
 
 function handleRefresh(): void {
   void store.loadTodayStudy()
-}
-
-function handleGenerate(): void {
-  void store.generateTodayStudy()
 }
 
 function openSettings(): void {

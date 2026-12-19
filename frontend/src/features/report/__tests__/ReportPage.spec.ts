@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   fetchKnowledgeStates: vi.fn(),
   fetchWeeklyReport: vi.fn(),
-  generateTodayPlan: vi.fn(),
   fetchTodayOverview: vi.fn(),
   getMajorTrend: vi.fn(),
   listMockPapers: vi.fn(),
@@ -37,7 +36,6 @@ vi.mock('../api/knowledgeState.api', () => ({
 
 vi.mock('../../studyplan/api/studyplan.api', () => ({
   fetchWeeklyReport: (...args: unknown[]) => mocks.fetchWeeklyReport(...args),
-  generateTodayPlan: (...args: unknown[]) => mocks.generateTodayPlan(...args),
 }))
 
 vi.mock('../../today/api/today.api', () => ({
@@ -118,7 +116,6 @@ beforeEach(() => {
   mocks.push.mockReset()
   mocks.fetchKnowledgeStates.mockReset().mockResolvedValue({ items: [], total: 0 })
   mocks.fetchWeeklyReport.mockReset().mockResolvedValue(emptyWeekly())
-  mocks.generateTodayPlan.mockReset().mockResolvedValue({})
   mocks.fetchTodayOverview.mockReset().mockResolvedValue(overviewWithTargetSchool(null))
   mocks.getMajorTrend.mockReset().mockResolvedValue([])
   mocks.listMockPapers.mockReset().mockResolvedValue({ items: [], total: 0 })
@@ -143,7 +140,6 @@ describe('ReportPage 报告页', () => {
     expect(mocks.getMajorTrend).not.toHaveBeenCalled()
     expect(mocks.listMockPapers).not.toHaveBeenCalled()
     expect(mocks.fetchInterviewSessionPage).not.toHaveBeenCalled()
-    expect(mocks.generateTodayPlan).not.toHaveBeenCalled()
 
     // 掌握度点击走 deepLink 白名单出口
     await wrapper.find('[data-test="report-mastery-row"]').trigger('click')
@@ -246,30 +242,11 @@ describe('ReportPage 报告页', () => {
     })
   })
 
-  it('生成明日任务：请求中重复点击不重复调用，成功后刷新报告数据', async () => {
+  it('即使具备旧权限，也不再展示生成明日任务入口或调用生成接口', async () => {
     mocks.allowed.add('study-plan:create')
-    let resolveGenerate!: (value: unknown) => void
-    mocks.generateTodayPlan.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolveGenerate = resolve
-        }),
-    )
-
     const wrapper = mountPage()
     await flushPromises()
-    expect(mocks.fetchKnowledgeStates).toHaveBeenCalledTimes(1)
-    expect(mocks.fetchWeeklyReport).toHaveBeenCalledTimes(1)
-
-    const button = wrapper.find('[data-test="report-generate-plan"]')
-    expect(button.exists()).toBe(true)
-    await button.trigger('click')
-    await button.trigger('click')
-    expect(mocks.generateTodayPlan).toHaveBeenCalledTimes(1)
-
-    resolveGenerate({})
-    await flushPromises()
-    expect(mocks.fetchKnowledgeStates).toHaveBeenCalledTimes(2)
-    expect(mocks.fetchWeeklyReport).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-test="report-generate-plan"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('生成明日任务')
   })
 })

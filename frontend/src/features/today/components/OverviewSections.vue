@@ -47,7 +47,7 @@
           </li>
         </ul>
       </template>
-      <p v-else class="today-sections__muted">今天还没有生成计划</p>
+      <p v-else class="today-sections__muted">今天还没有学习任务</p>
     </AppSectionCard>
 
     <!-- 薄弱知识点 -->
