@@ -1,16 +1,27 @@
 <template>
   <el-card class="panel" shadow="never">
     <div class="panel__head">
-      <span class="panel__title">文档解析队列 / Outbox</span>
+      <span class="panel__title">消息队列 / Outbox</span>
       <span v-if="hasAlarm" class="panel__alarm">存在异常指标</span>
     </div>
 
     <div class="panel__rows">
       <div v-for="row in rows" :key="row.key" class="panel__row">
         <span class="panel__label">{{ row.label }}</span>
-        <el-tag :type="row.tagType" size="small" :effect="row.level === 'normal' ? 'plain' : 'dark'">
-          {{ row.value }}
-        </el-tag>
+        <span class="panel__value">
+          <el-tag :type="row.tagType" size="small" :effect="row.level === 'normal' ? 'plain' : 'dark'">
+            {{ row.value }}
+          </el-tag>
+          <el-button
+            v-if="row.replayKey && canReplay"
+            link
+            type="danger"
+            :loading="replayingKey === row.replayKey"
+            @click="$emit('replay', row.replayKey)"
+          >
+            重放
+          </el-button>
+        </span>
       </div>
     </div>
 
@@ -22,13 +33,16 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { DashboardSystem } from '../types'
+import type { DashboardQueue, DashboardSystem } from '../types'
 
 interface Props {
   system: DashboardSystem
+  replayingKey?: string
+  canReplay?: boolean
 }
 
 const props = defineProps<Props>()
+defineEmits<{ replay: [queueKey: string] }>()
 
 type Level = 'normal' | 'warning' | 'danger'
 
@@ -38,6 +52,7 @@ interface Row {
   value: number
   level: Level
   tagType: 'success' | 'warning' | 'danger'
+  replayKey?: string
 }
 
 const TAG_TYPE: Record<Level, 'success' | 'warning' | 'danger'> = {
@@ -55,26 +70,57 @@ function backlogLevel(value: number, dangerAbove: number): Level {
 
 const rows = computed<Row[]>(() => {
   const { system } = props
-  const build = (key: string, label: string, value: number, level: Level): Row => ({
+  const build = (
+    key: string,
+    label: string,
+    value: number,
+    level: Level,
+    replayKey?: string,
+  ): Row => ({
     key,
     label,
     value,
     level,
     tagType: TAG_TYPE[level],
+    replayKey,
   })
 
-  return [
-    // 待解析：>10 条积压即视为严重，可能消费者不足
-    build('ready', '待解析消息数', system.docParseReady, backlogLevel(system.docParseReady, 10)),
-    // 消费者为 0 说明解析服务没起来，即便队列为空也要提示
+  const queues: DashboardQueue[] = system.queues?.length
+    ? system.queues
+    : [{
+        key: 'doc-parse',
+        label: '文档解析',
+        mainQueue: 'kaoyan.doc.parse.queue',
+        dlqQueue: 'kaoyan.doc.parse.dlq',
+        ready: system.docParseReady,
+        consumers: system.docParseConsumers,
+        deadLetters: system.docParseDlq,
+      }]
+
+  const queueRows = queues.flatMap((queue) => [
     build(
-      'consumers',
-      '在线消费者数',
-      system.docParseConsumers,
-      system.docParseConsumers <= 0 ? 'warning' : 'normal',
+      `${queue.key}-ready`,
+      `${queue.label} · 就绪消息`,
+      queue.ready,
+      backlogLevel(queue.ready, 10),
     ),
-    // 死信只要非 0 就是红色
-    build('dlq', '死信队列数', system.docParseDlq, system.docParseDlq > 0 ? 'danger' : 'normal'),
+    build(
+      `${queue.key}-consumers`,
+      `${queue.label} · 在线消费者`,
+      queue.consumers,
+      queue.consumers <= 0 ? 'warning' : 'normal',
+    ),
+    build(
+      `${queue.key}-dlq`,
+      `${queue.label} · 死信`,
+      queue.deadLetters,
+      queue.deadLetters > 0 ? 'danger' : 'normal',
+      queue.deadLetters > 0 ? queue.key : undefined,
+    ),
+  ])
+
+  return [
+    ...queueRows,
     // Outbox 待投递
     build('pending', 'Outbox 待投递', system.outboxPending, backlogLevel(system.outboxPending, 10)),
     // Outbox 失败只要非 0 就是红色
@@ -126,6 +172,12 @@ const hasAlarm = computed(() => rows.value.some((row) => row.level === 'danger')
 .panel__label {
   font-size: 13px;
   color: var(--el-text-color-regular);
+}
+
+.panel__value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .panel__tips {

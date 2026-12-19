@@ -137,7 +137,7 @@ import {
   speakText,
   stopSpeaking,
 } from '../persona/lib/speech'
-import { FileApiError } from '../file/file.http'
+import { FileApiError } from '../file/file.error'
 import {
   analyzeInterviewSession,
   fetchInterviewSession,

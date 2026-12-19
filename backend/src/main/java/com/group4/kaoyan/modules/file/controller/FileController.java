@@ -1,5 +1,10 @@
 package com.group4.kaoyan.modules.file.controller;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.group4.kaoyan.common.R;
@@ -39,11 +44,27 @@ public class FileController {
 
     private final FileService fileService;
 
-    public record InitSessionReq(String filename, Long fileSize, String contentType,
-                                 Integer partSize, String fileHash, String scene) {
+    public record InitSessionReq(
+            @NotBlank(message = "文件名不能为空")
+            @Size(max = 255, message = "文件名不能超过 255 位")
+            String filename,
+            @NotNull(message = "文件大小不能为空")
+            @Positive(message = "文件大小必须大于 0")
+            Long fileSize,
+            @Size(max = 128, message = "Content-Type 不能超过 128 位")
+            String contentType,
+            @Positive(message = "分片大小必须大于 0")
+            Integer partSize,
+            @Size(max = 128, message = "文件哈希不能超过 128 位")
+            String fileHash,
+            @Size(max = 32, message = "文件场景不能超过 32 位")
+            String scene) {
     }
 
-    public record IdsReq(List<Long> fileIds) {
+    public record IdsReq(
+            @NotNull(message = "文件 ID 列表不能为空")
+            @Size(max = 100, message = "单次最多处理 100 个文件")
+            List<@NotNull Long> fileIds) {
     }
 
     // ============ 小文件 ============
@@ -70,7 +91,7 @@ public class FileController {
 
     @SaCheckPermission(PermissionConstants.FILE_UPLOAD)
     @PostMapping("/batch")
-    public R<List<FileObject>> batch(@RequestBody IdsReq req) {
+    public R<List<FileObject>> batch(@Valid @RequestBody IdsReq req) {
         return R.ok(fileService.batch(userId(), req.fileIds()));
     }
 
@@ -80,7 +101,7 @@ public class FileController {
     @SaCheckPermission(PermissionConstants.FILE_UPLOAD)
     @AuditLog(module = "file", action = "INIT_UPLOAD_SESSION", resourceType = "FILE")
     @PostMapping("/upload-sessions")
-    public R<FileUploadSession> initSession(@RequestBody InitSessionReq req) {
+    public R<FileUploadSession> initSession(@Valid @RequestBody InitSessionReq req) {
         return R.ok(fileService.initSession(userId(), new FileService.InitSessionCommand(
                 req.filename(), req.fileSize() == null ? 0 : req.fileSize(),
                 req.contentType(), req.partSize(), req.fileHash(), req.scene())));

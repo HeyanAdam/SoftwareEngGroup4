@@ -168,8 +168,9 @@ public class MinioStorageService implements StorageService, InitializingBean {
                     .object(objectKey)
                     .build());
         } catch (Exception e) {
-            // 删除是尽力而为：对象可能已不存在
-            log.warn("删除对象失败：{}，{}", objectKey, e.getMessage());
+            // 删除任务必须知道真实失败，才能留在清理 Outbox 中重试。
+            log.warn("删除对象失败：{}，{}", objectKey, e.getMessage(), e);
+            throw new IllegalStateException("删除对象失败：" + objectKey, e);
         }
     }
 

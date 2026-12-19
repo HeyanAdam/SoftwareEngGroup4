@@ -1,123 +1,59 @@
 <template>
-  <div class="digital-avatar" :style="{ width: `${pixel}px`, height: `${pixel}px` }">
-    <!-- Live2D 画布容器：runtime 自己往里 append canvas -->
-    <div
-      v-show="live2dActive"
-      ref="hostRef"
-      class="digital-avatar__stage"
-      :class="{ 'digital-avatar__stage--hidden': !live2dActive }"
-      :aria-hidden="!live2dActive"
-    ></div>
-
-    <!-- 降级：无 WebGL / 无 Cubism Core / 模型 404 -->
-    <AvatarFallback v-if="!live2dActive" :mode="mode" :state="state" :size="size" />
-
-    <p v-if="hint" class="digital-avatar__hint">{{ hint }}</p>
+  <div
+    class="digital-avatar"
+    :class="[`digital-avatar--${mode}`, `digital-avatar--${state}`]"
+    :style="{ '--avatar-color': meta.color, width: `${pixel}px`, height: `${pixel}px` }"
+    role="img"
+    :aria-label="ariaLabel"
+  >
+    <svg viewBox="0 0 120 120" class="digital-avatar__svg" aria-hidden="true">
+      <!-- 头发 -->
+      <path
+        d="M28 52c0-19 14-32 32-32s32 13 32 32c0 6-2 10-5 13-2-9-9-15-20-15H53c-11 0-18 6-20 15-3-3-5-7-5-13z"
+        fill="var(--avatar-color)"
+        opacity="0.85"
+      />
+      <!-- 脸 -->
+      <ellipse cx="60" cy="62" rx="27" ry="29" fill="#fdece3" />
+      <!-- 眼睛 -->
+      <g class="digital-avatar__eyes">
+        <ellipse cx="50" cy="60" rx="3.4" ry="4.2" fill="#3c2f2a" />
+        <ellipse cx="70" cy="60" rx="3.4" ry="4.2" fill="#3c2f2a" />
+      </g>
+      <!-- 嘴：speaking 时开合 -->
+      <ellipse class="digital-avatar__mouth" cx="60" cy="76" rx="7" ry="3" fill="#c4695f" />
+      <!-- 状态标记 -->
+      <circle class="digital-avatar__halo" cx="60" cy="62" r="46" fill="none" stroke="var(--avatar-color)" stroke-width="2" />
+    </svg>
+    <span class="digital-avatar__badge">{{ meta.name }}</span>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import AvatarFallback from './AvatarFallback.vue'
-import { onMouthPulse } from '../lib/mouthBus'
-import type { PersonaLive2DRuntime } from '../live2d/live2d.runtime'
+import { computed } from 'vue'
+import { getModeMeta, SPEECH_STATE_LABEL } from '../lib/persona.copy'
 import type { PersonaMode, PersonaSpeechState } from '../types'
 
 /**
- * 数字人渲染器
- *
- * 生命周期：
- * 1. 挂载时才动态 import runtime（pixi + Live2D 不进首屏包）；
- * 2. init 失败（WebGL 关闭、缺 Cubism Core、模型 404）→ 切 AvatarFallback，页面不白屏；
- * 3. 卸载时 destroy 并断开观察器，避免频繁切路由泄漏 WebGL context。
- *
- * 注意：同一时刻页面上只会有一个可见实例（/persona 打开时桌宠会隐藏），
- * 所以不做跨路由的 canvas 复用；切页会重建模型，纹理走浏览器缓存。
+ * 数字人形象（唯一实现）：SVG + CSS 状态动画，不依赖 WebGL / Live2D 模型。
+ * 三种模式用主色、状态用动画区分：待机眨眼、思考旋转光环、说话嘴型开合。
  */
 interface Props {
   mode: PersonaMode
   state: PersonaSpeechState
-  avatarKey?: string
+  /** 尺寸档位 */
   size?: 'sm' | 'md' | 'lg'
 }
 
-const props = withDefaults(defineProps<Props>(), {
-  avatarKey: 'avatar_01',
-  size: 'md',
-})
+const props = withDefaults(defineProps<Props>(), { size: 'md' })
 
-const PIXELS = { sm: 88, md: 160, lg: 240 } as const
+const PIXELS = { sm: 56, md: 120, lg: 200 } as const
 
-const hostRef = ref<HTMLDivElement | null>(null)
-const live2dActive = ref(false)
-const hint = ref('')
-
-let runtime: PersonaLive2DRuntime | null = null
-let resizeObserver: ResizeObserver | null = null
-let stopMouthPulse: (() => void) | null = null
-
+const meta = computed(() => getModeMeta(props.mode))
 const pixel = computed(() => PIXELS[props.size])
-
-function measure(): number {
-  const host = hostRef.value
-  const size = host && host.clientWidth > 0 ? host.clientWidth : PIXELS[props.size]
-  return Math.round(size)
-}
-
-function syncSize(): void {
-  if (!runtime || !live2dActive.value) return
-  const side = measure()
-  runtime.resize(side, side)
-}
-
-onMounted(async () => {
-  const host = hostRef.value
-  if (!host) return
-  const { PersonaLive2DRuntime: Runtime } = await import('../live2d/live2d.runtime')
-  runtime = new Runtime()
-  const side = Math.round(host.clientWidth || PIXELS[props.size])
-  const ok = await runtime.init({
-    host,
-    avatarKey: props.avatarKey,
-    mode: props.mode,
-    state: props.state,
-    width: side,
-    height: side,
-  })
-  live2dActive.value = ok
-  hint.value = ok ? '' : runtime.error
-
-  if (!ok) {
-    runtime.destroy()
-    runtime = null
-    return
-  }
-
-  stopMouthPulse = onMouthPulse(() => runtime?.pulseMouth())
-  if (typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(syncSize)
-    resizeObserver.observe(host)
-  }
-})
-
-watch(
-  () => props.mode,
-  (mode) => runtime?.setMode(mode),
+const ariaLabel = computed(
+  () => `${meta.value.name}数字人，当前${SPEECH_STATE_LABEL[props.state]}`,
 )
-
-watch(
-  () => props.state,
-  (state) => runtime?.setState(state),
-)
-
-onBeforeUnmount(() => {
-  stopMouthPulse?.()
-  stopMouthPulse = null
-  resizeObserver?.disconnect()
-  resizeObserver = null
-  runtime?.destroy()
-  runtime = null
-})
 </script>
 
 <style scoped>
@@ -125,26 +61,71 @@ onBeforeUnmount(() => {
   position: relative;
   display: grid;
   place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--avatar-color) 12%, #fff);
+  transition: background 240ms ease;
 }
 
-.digital-avatar__stage {
+.digital-avatar__svg {
   width: 100%;
   height: 100%;
-  overflow: hidden;
 }
 
-.digital-avatar__stage--hidden {
-  display: none;
+.digital-avatar__eyes {
+  animation: blink 4.2s infinite;
+  transform-origin: center 60px;
 }
 
-.digital-avatar__hint {
+.digital-avatar__mouth {
+  transform-origin: center 76px;
+  transition: transform 120ms ease;
+}
+
+.digital-avatar--speaking .digital-avatar__mouth {
+  animation: talk 260ms infinite alternate;
+}
+
+.digital-avatar__halo {
+  opacity: 0;
+  transform-origin: center;
+}
+
+.digital-avatar--thinking .digital-avatar__halo {
+  opacity: 0.4;
+  stroke-dasharray: 12 10;
+  animation: spin 3s linear infinite;
+}
+
+.digital-avatar__badge {
   position: absolute;
-  bottom: -18px;
-  margin: 0;
-  width: 100%;
-  text-align: center;
+  bottom: -6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--avatar-color);
+  color: #fff;
   font-size: 11px;
-  line-height: 1.4;
-  color: var(--el-text-color-secondary);
+  white-space: nowrap;
+}
+
+@keyframes blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+
+@keyframes talk {
+  from { transform: scaleY(0.6); }
+  to { transform: scaleY(2.2); }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .digital-avatar__eyes,
+  .digital-avatar__mouth,
+  .digital-avatar__halo {
+    animation: none !important;
+  }
 }
 </style>

@@ -1,10 +1,8 @@
 <template>
   <div
-    ref="petRef"
     class="persona-pet"
     :class="{
-      'persona-pet--dragging': motionState === 'dragging',
-      'persona-pet--moving': motionState === 'moving',
+      'persona-pet--dragging': dragging,
       'persona-pet--mobile': isMobile,
     }"
     :style="rootStyle"
@@ -70,16 +68,6 @@
         <el-button size="small" @click="goPersona">进入 AI 伴学</el-button>
       </div>
 
-      <div class="persona-pet__switch">
-        <span class="persona-pet__switch-label">自动巡游</span>
-        <el-switch
-          :model-value="autoMoveEnabled"
-          :loading="savingAutoMove"
-          size="small"
-          @update:model-value="handleToggleAutoMove"
-        />
-      </div>
-
       <div class="persona-pet__foot">
         <el-button link size="small" @click="resetPosition">复位</el-button>
         <el-button link size="small" @click="hidePet">暂时隐藏</el-button>
@@ -93,7 +81,7 @@
       :aria-label="`AI 伴学数字人，${meta.name}，${SPEECH_STATE_LABEL[state]}`"
       @pointerdown="onPointerDown"
     >
-      <DigitalAvatar :mode="mode" :state="state" :avatar-key="avatarKey" size="sm" />
+      <DigitalAvatar :mode="mode" :state="state" size="sm" />
       <span v-if="hasOverdue" class="persona-pet__dot" aria-hidden="true"></span>
     </button>
   </div>
@@ -104,60 +92,50 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import DigitalAvatar from './DigitalAvatar.vue'
 import { getModeMeta, QUICK_PROMPTS, SPEECH_STATE_LABEL } from '../lib/persona.copy'
-import {
-  canAutoMove,
-  chooseAutoTarget,
-  clampPetPosition,
-  defaultPetPosition,
-  PET_HEADER_HEIGHT,
-  PET_DRAG_THRESHOLD,
-  PET_PAGE_MARGIN,
-  PET_SIDEBAR_WIDTH,
-  PET_SIZE_DESKTOP,
-  PET_SIZE_MOBILE,
-  parseTranslateTransform,
-  restorePetPosition,
-  type PetMotionContext,
-  type PetPoint,
-} from '../lib/petMotion'
-import { PERSONA_PET_POSITION_KEY, type PersonaPetMotionState } from '../types'
+import { PERSONA_PET_POSITION_KEY } from '../types'
 import { usePersonaStore } from '../../../app/stores/persona'
 import { useNotificationStore } from '../../../app/stores/notification'
 import { isSafeActionPath } from '../../notification/realtime/notificationRealtime'
-import { reminderSpeechToken, stopSpeechIfToken } from '../lib/speechCoordinator'
+import { reminderSpeechToken, stopSpeechIfToken } from '../lib/speech'
 
 /**
  * 全局悬浮桌宠
  *
- * 三个必须成立的约束：
- * 1. 只在 MainLayout 挂一次，路由切换不销毁（否则待机动作每次从头开始）；
- * 2. 坐标走 transform + CSS transition，不逐帧改 left/top；
- * 3. 自动巡游前要过 canAutoMove 的十条判断，任何一条不满足就停在原地，不排队。
+ * 简化后只保留核心交互：固定角落 + 可拖拽 + 点击展开快捷面板 + 主动提醒气泡。
+ * 去掉自动巡游与边界避让，坐标仍存 localStorage，窗口变化时夹回安全区。
  */
+const PET_SIZE_DESKTOP = 84
+const PET_SIZE_MOBILE = 56
+const PET_PAGE_MARGIN = 20
+const PET_HEADER_HEIGHT = 64
+const PET_SIDEBAR_WIDTH = 220
+const PET_DRAG_THRESHOLD = 5
+
+interface PetPoint {
+  x: number
+  y: number
+}
+
 const router = useRouter()
 const personaStore = usePersonaStore()
 const notificationStore = useNotificationStore()
 
-const petRef = ref<HTMLDivElement | null>(null)
 const handleRef = ref<HTMLButtonElement | null>(null)
 const panelOpen = ref(false)
 const isMobile = ref(typeof window !== 'undefined' ? window.innerWidth <= 768 : false)
 
 const position = ref<PetPoint>({ x: 0, y: 0 })
-const motionState = ref<PersonaPetMotionState>('idle')
-const savingAutoMove = ref(false)
+const dragging = ref(false)
 
 const mode = computed(() => personaStore.mode)
 const meta = computed(() => getModeMeta(mode.value))
 const state = computed(() => personaStore.speechState)
 const greeting = computed(() => personaStore.greeting)
 const activeReminder = computed(() => personaStore.activeReminder)
-const avatarKey = computed(() => personaStore.settings?.avatarKey ?? 'avatar_01')
 const hasOverdue = computed(() => personaStore.hasOverdue)
 const overdueCount = computed(() => personaStore.overview?.overdueTaskCount ?? 0)
 const todayCount = computed(() => personaStore.overview?.todayTaskCount ?? 0)
 const completedCount = computed(() => personaStore.overview?.completedTaskCount ?? 0)
-const autoMoveEnabled = computed(() => personaStore.settings?.autoMoveEnabled ?? true)
 
 const petSize = computed(() => (isMobile.value ? PET_SIZE_MOBILE : PET_SIZE_DESKTOP))
 const rootStyle = computed(() => ({
@@ -166,50 +144,29 @@ const rootStyle = computed(() => ({
   '--pet-size': `${petSize.value}px`,
 }))
 
-/* ── 上下文组装：把 Store + DOM 测量结果拼成纯函数要的结构 ── */
-let lastInteractionAt = Date.now()
-let autoTimer: number | null = null
-let moveSettleTimer: number | null = null
-let moveFrame: number | null = null
-let reminderTimer: number | null = null
-let hoverPaused = false
-let overlayPaused = false
-let disposed = false
-let overlayObserver: MutationObserver | null = null
-
-function collectAvoidRects(): DOMRect[] {
-  const nodes = document.querySelectorAll<HTMLElement>('[data-persona-avoid]')
-  const rects: DOMRect[] = []
-  nodes.forEach((node) => {
-    const rect = node.getBoundingClientRect()
-    if (rect.width > 0 && rect.height > 0) rects.push(rect)
-  })
-  return rects
-}
-
-function buildContext(): PetMotionContext {
+/* ── 位置：固定右下角，可拖拽，始终夹在安全区内 ── */
+function clampPoint(point: PetPoint): PetPoint {
   const size = petSize.value
+  const minX = (isMobile.value ? 0 : PET_SIDEBAR_WIDTH) + PET_PAGE_MARGIN
+  const minY = PET_HEADER_HEIGHT + PET_PAGE_MARGIN
+  const maxX = window.innerWidth - size - PET_PAGE_MARGIN
+  const maxY = window.innerHeight - size - PET_PAGE_MARGIN
+  if (maxX < minX || maxY < minY) {
+    return { x: Math.max(0, minX), y: Math.max(0, minY) }
+  }
   return {
-    viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight,
-    petWidth: size,
-    petHeight: size,
-    pageMargin: PET_PAGE_MARGIN,
-    headerHeight: PET_HEADER_HEIGHT,
-    sidebarWidth: isMobile.value ? 0 : PET_SIDEBAR_WIDTH,
-    current: position.value,
-    avoidRects: collectAvoidRects(),
-    reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    pageVisible: document.visibilityState === 'visible',
-    mobile: isMobile.value,
-    autoMoveEnabled: autoMoveEnabled.value,
-    expanded: panelOpen.value,
-    busy: personaStore.speechState !== 'idle' || hoverPaused,
-    recentlyActive: Date.now() - lastInteractionAt < 20_000,
+    x: Math.min(maxX, Math.max(minX, point.x)),
+    y: Math.min(maxY, Math.max(minY, point.y)),
   }
 }
 
-/* ── 位置持久化 ── */
+function defaultPosition(): PetPoint {
+  return clampPoint({
+    x: window.innerWidth - petSize.value - PET_PAGE_MARGIN,
+    y: window.innerHeight - petSize.value - PET_PAGE_MARGIN,
+  })
+}
+
 function savePosition(): void {
   try {
     localStorage.setItem(
@@ -227,60 +184,37 @@ function savePosition(): void {
 }
 
 function restore(): void {
-  let saved: { x: number; y: number; viewportWidth: number; viewportHeight: number } | null = null
+  let saved: { x: number; y: number } | null = null
   try {
     const raw = localStorage.getItem(PERSONA_PET_POSITION_KEY)
     saved = raw ? JSON.parse(raw) : null
   } catch {
     saved = null
   }
-  position.value = restorePetPosition(saved, buildContext())
+  if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+    position.value = clampPoint({ x: saved.x, y: saved.y })
+  } else {
+    position.value = defaultPosition()
+  }
 }
 
 function applyClamp(): void {
-  position.value = clampPetPosition(position.value, buildContext())
+  position.value = clampPoint(position.value)
   savePosition()
 }
 
 function resetPosition(): void {
-  position.value = defaultPetPosition(buildContext())
+  position.value = defaultPosition()
   savePosition()
 }
 
-function cancelMoveArtifacts(): void {
-  if (moveFrame !== null) {
-    window.cancelAnimationFrame(moveFrame)
-    moveFrame = null
-  }
-  if (moveSettleTimer !== null) {
-    window.clearTimeout(moveSettleTimer)
-    moveSettleTimer = null
-  }
-}
-
-/** 把逻辑坐标冻结在当前真正显示的位置，避免暂停 CSS transition 时瞬移到目标点。 */
-function freezeAutoMove(nextState: 'idle' | 'paused' = 'paused'): void {
-  const wasMoving = motionState.value === 'moving'
-  cancelMoveArtifacts()
-  if (wasMoving && petRef.value) {
-    const rendered = parseTranslateTransform(window.getComputedStyle(petRef.value).transform)
-    if (rendered) {
-      position.value = clampPetPosition(rendered, buildContext())
-    }
-  }
-  motionState.value = nextState
-}
-
-/* ── 拖动 ── */
+/* ── 拖动与点击 ── */
 let dragStart: { x: number; y: number; origin: PetPoint; pointerId: number } | null = null
 let moved = false
 let suppressClickUntil = 0
 
 function onPointerDown(event: PointerEvent): void {
   if (event.button !== 0) return
-  lastInteractionAt = Date.now()
-  cancelAutoTimer()
-  if (motionState.value === 'moving') freezeAutoMove('idle')
   dragStart = {
     x: event.clientX,
     y: event.clientY,
@@ -301,12 +235,11 @@ function onPointerMove(event: PointerEvent): void {
   const dy = event.clientY - dragStart.y
   if (!moved && Math.hypot(dx, dy) < PET_DRAG_THRESHOLD) return
   moved = true
-  motionState.value = 'dragging'
-  lastInteractionAt = Date.now()
-  position.value = clampPetPosition(
-    { x: dragStart.origin.x + dx, y: dragStart.origin.y + dy },
-    buildContext(),
-  )
+  dragging.value = true
+  position.value = clampPoint({
+    x: dragStart.origin.x + dx,
+    y: dragStart.origin.y + dy,
+  })
 }
 
 function onPointerUp(): void {
@@ -326,107 +259,22 @@ function onPointerUp(): void {
   if (moved) {
     // 拖动结束后 300ms 内忽略点击，防止松手误展开
     suppressClickUntil = Date.now() + 300
-    motionState.value = 'idle'
+    dragging.value = false
     savePosition()
-    scheduleNext(60_000)
     return
   }
 
-  motionState.value = 'idle'
+  dragging.value = false
   togglePanel()
 }
 
 function togglePanel(): void {
   if (Date.now() < suppressClickUntil) return
   panelOpen.value = !panelOpen.value
-  lastInteractionAt = Date.now()
-  if (panelOpen.value) cancelAutoTimer()
-  else scheduleNext(60_000)
 }
 
 function closePanel(): void {
   panelOpen.value = false
-  scheduleNext(60_000)
-}
-
-/* ── 自动巡游 ── */
-function cancelAutoTimer(): void {
-  if (autoTimer !== null) {
-    window.clearTimeout(autoTimer)
-    autoTimer = null
-  }
-}
-
-function scheduleNext(delayMs: number): void {
-  cancelAutoTimer()
-  if (disposed || !autoMoveEnabled.value) return
-  autoTimer = window.setTimeout(tryAutoMove, delayMs)
-}
-
-function tryAutoMove(): void {
-  autoTimer = null
-  if (disposed) return
-  const context = buildContext()
-  if (!canAutoMove(context)) {
-    motionState.value = 'paused'
-    // 禁止自动巡游的持久条件不反复定时；页面隐藏由 visibilitychange 恢复。
-    if (
-      context.autoMoveEnabled
-      && context.pageVisible
-      && !context.mobile
-      && !context.reducedMotion
-      && !context.expanded
-    ) {
-      scheduleNext(60_000)
-    }
-    return
-  }
-  const target = chooseAutoTarget(context)
-  if (!target) {
-    scheduleNext(60_000)
-    return
-  }
-  motionState.value = 'moving'
-  cancelMoveArtifacts()
-  // 先让 moving 类在同一帧生效，再在下一帧写目标坐标，确保 CSS transition 真正启动。
-  moveFrame = window.requestAnimationFrame(() => {
-    moveFrame = null
-    if (disposed || motionState.value !== 'moving') return
-    position.value = target
-    moveSettleTimer = window.setTimeout(handleMoveSettled, 1700)
-  })
-}
-
-function handleMoveSettled(): void {
-  moveSettleTimer = null
-  if (disposed) return
-  if (motionState.value !== 'moving') return
-  // 中断时以当前实际位置为准重新夹一次，不写回未到达的目标
-  position.value = clampPetPosition(position.value, buildContext())
-  motionState.value = 'idle'
-  savePosition()
-  scheduleNext(randomBetween(60_000, 120_000))
-}
-
-function randomBetween(min: number, max: number): number {
-  return Math.round(min + Math.random() * (max - min))
-}
-
-async function handleToggleAutoMove(value: boolean | string | number): Promise<void> {
-  const next = Boolean(value)
-  savingAutoMove.value = true
-  try {
-    await personaStore.saveSettings({ autoMoveEnabled: next })
-    if (next) scheduleNext(randomBetween(8_000, 15_000))
-    else {
-      cancelAutoTimer()
-      if (motionState.value === 'moving') freezeAutoMove('paused')
-    }
-  } catch {
-    // Store 已提示，开关值仍是服务端旧值，无需本地回滚
-  } finally {
-    savingAutoMove.value = false
-  }
 }
 
 /* ── 导航 ── */
@@ -451,7 +299,9 @@ function hidePet(): void {
   personaStore.setPetHidden(true)
 }
 
-/* ── 主动提醒气泡 ── */
+/* ── 主动提醒气泡：默认停留 15 秒 ── */
+let reminderTimer: number | null = null
+
 function clearReminderTimer(): void {
   if (reminderTimer !== null) {
     window.clearTimeout(reminderTimer)
@@ -480,8 +330,7 @@ watch(
   () => activeReminder.value?.id ?? null,
   (id) => {
     clearReminderTimer()
-    if (id === null || disposed) return
-    // 提醒在桌宠上保留 15 秒；不打断正在进行的朗读，只收起视觉气泡。
+    if (id === null) return
     reminderTimer = window.setTimeout(() => {
       reminderTimer = null
       personaStore.dismissReminder(id)
@@ -495,67 +344,17 @@ function handleResize(): void {
   applyClamp()
 }
 
-function handleVisibility(): void {
-  if (document.visibilityState !== 'visible') {
-    cancelAutoTimer()
-    if (motionState.value === 'moving') freezeAutoMove('paused')
-  } else if (!panelOpen.value && !overlayPaused && !hoverPaused && !disposed) {
-    scheduleNext(60_000)
-  }
-}
-
 function handleKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape' && panelOpen.value) closePanel()
 }
 
-function handleFocusIn(): void {
-  hoverPaused = true
-  cancelAutoTimer()
-  if (motionState.value === 'moving') freezeAutoMove('paused')
-}
-
-function handleFocusOut(): void {
-  hoverPaused = false
-  if (
-    document.visibilityState === 'visible'
-    && !panelOpen.value
-    && !overlayPaused
-    && !disposed
-  ) {
-    scheduleNext(60_000)
-  }
-}
-
 onMounted(() => {
-  disposed = false
   restore()
   void personaStore.loadOverview()
 
   window.addEventListener('resize', handleResize)
   window.addEventListener('orientationchange', handleResize)
-  document.addEventListener('visibilitychange', handleVisibility)
   document.addEventListener('keydown', handleKeydown)
-  document.addEventListener('focusin', handleFocusIn)
-  document.addEventListener('focusout', handleFocusOut)
-
-  // 弹窗/抽屉出现时暂停巡游（Element Plus 统一用 .el-overlay）
-  if (typeof MutationObserver !== 'undefined') {
-    overlayObserver = new MutationObserver(() => {
-      const overlay = document.querySelector<HTMLElement>('.el-overlay')
-      const visible = Boolean(overlay && window.getComputedStyle(overlay).display !== 'none')
-      if (visible) {
-        overlayPaused = true
-        cancelAutoTimer()
-        if (motionState.value === 'moving') freezeAutoMove('paused')
-        return
-      }
-      if (overlayPaused) {
-        overlayPaused = false
-        if (!panelOpen.value && !hoverPaused && !disposed) scheduleNext(60_000)
-      }
-    })
-    overlayObserver.observe(document.body, { childList: true, subtree: true })
-  }
 
   const initialReminderId = activeReminder.value?.id
   if (initialReminderId !== undefined) {
@@ -564,32 +363,22 @@ onMounted(() => {
       personaStore.dismissReminder(initialReminderId)
     }, 15_000)
   }
-
-  // 首次 8~15 秒后再动，避免一进页面就飘
-  scheduleNext(randomBetween(8_000, 15_000))
 })
 
 onBeforeUnmount(() => {
-  disposed = true
-  cancelAutoTimer()
-  cancelMoveArtifacts()
   clearReminderTimer()
   const reminder = activeReminder.value
   if (reminder) {
     stopSpeechIfToken(reminderSpeechToken(reminder))
     personaStore.dismissReminder(reminder.id)
   }
-  overlayObserver?.disconnect()
-  overlayObserver = null
   window.removeEventListener('resize', handleResize)
   window.removeEventListener('orientationchange', handleResize)
-  document.removeEventListener('visibilitychange', handleVisibility)
   document.removeEventListener('keydown', handleKeydown)
-  document.removeEventListener('focusin', handleFocusIn)
-  document.removeEventListener('focusout', handleFocusOut)
   window.removeEventListener('pointermove', onPointerMove)
   window.removeEventListener('pointerup', onPointerUp)
   window.removeEventListener('pointercancel', onPointerUp)
+  document.body.style.userSelect = ''
 })
 
 defineExpose({ resetPosition, closePanel })
@@ -604,12 +393,6 @@ defineExpose({ resetPosition, closePanel })
   width: var(--pet-size);
   height: var(--pet-size);
   transform: translate3d(var(--pet-x), var(--pet-y), 0);
-  will-change: transform;
-}
-
-/* 只有自动巡游才开过渡；拖动时时长归零，避免拖影 */
-.persona-pet--moving {
-  transition: transform 1200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .persona-pet--dragging {
@@ -619,7 +402,8 @@ defineExpose({ resetPosition, closePanel })
 
 .persona-pet__handle {
   position: relative;
-  display: block;
+  display: grid;
+  place-items: center;
   width: 100%;
   height: 100%;
   padding: 0;
@@ -797,33 +581,15 @@ defineExpose({ resetPosition, closePanel })
   gap: 8px;
 }
 
-.persona-pet__switch {
+.persona-pet__foot {
   display: flex;
-  align-items: center;
   justify-content: space-between;
   margin-top: 10px;
   padding-top: 8px;
   border-top: 1px dashed var(--el-border-color-light);
 }
 
-.persona-pet__switch-label {
-  font-size: 12px;
-  color: var(--el-text-color-regular);
-}
-
-.persona-pet__foot {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 4px;
-}
-
 .persona-pet--mobile .persona-pet__panel {
   width: 260px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .persona-pet--moving {
-    transition: none;
-  }
 }
 </style>

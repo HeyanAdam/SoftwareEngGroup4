@@ -8,7 +8,6 @@ import {
   clampSpeechRate,
   normalizeCheckinMood,
   normalizePersonaMode,
-  toDateKey,
 } from '../api/persona.api'
 
 describe('枚举归一', () => {
@@ -32,7 +31,7 @@ describe('枚举归一', () => {
 })
 
 describe('adaptSettings 字段归一', () => {
-  it('按 PersonaSettingsVO 的 camelCase 解析', () => {
+  it('按 PersonaSettingsVO 的 camelCase 解析，忽略已废弃的巡游与形象字段', () => {
     const settings = adaptSettings({
       mode: 'SCHOLAR',
       voiceEnabled: true,
@@ -41,17 +40,12 @@ describe('adaptSettings 字段归一', () => {
       autoMoveEnabled: true,
       speechRate: 1.25,
     })
-    expect(settings.mode).toBe('scholar')
-    expect(settings.voiceEnabled).toBe(true)
-    expect(settings.autoRead).toBe(false)
-    expect(settings.autoMoveEnabled).toBe(true)
-    expect(settings.speechRate).toBe(1.25)
-    expect(settings.avatarKey).toBe('avatar_01')
-  })
-
-  it('avatarStyle 未知取值回落到 avatar_01，不把脏值透给模型层', () => {
-    const settings = adaptSettings({ avatarStyle: 'SOMETHING_NEW' })
-    expect(settings.avatarKey).toBe('avatar_01')
+    expect(settings).toEqual({
+      mode: 'scholar',
+      voiceEnabled: true,
+      autoRead: false,
+      speechRate: 1.25,
+    })
   })
 
   it('语速越界自动夹到 0.70~1.30', () => {
@@ -61,12 +55,12 @@ describe('adaptSettings 字段归一', () => {
 
   it('空数据返回与服务端一致的默认值', () => {
     const settings = adaptSettings(null)
-    expect(settings.mode).toBe('gentle')
-    expect(settings.voiceEnabled).toBe(true)
-    expect(settings.autoRead).toBe(false)
-    expect(settings.autoMoveEnabled).toBe(true)
-    expect(settings.speechRate).toBe(0.95)
-    expect(settings.avatarKey).toBe('avatar_01')
+    expect(settings).toEqual({
+      mode: 'gentle',
+      voiceEnabled: true,
+      autoRead: false,
+      speechRate: 0.95,
+    })
   })
 })
 
@@ -97,7 +91,7 @@ describe('adaptOverview / adaptCheckinResult', () => {
   })
 })
 
-describe('请求体与日期', () => {
+describe('请求体与语速', () => {
   it('打卡请求体是 camelCase，mood 大写，空字段不下发', () => {
     expect(buildCheckinBody({ mood: 'good', studyMinutes: 75 })).toEqual({
       mood: 'GOOD',
@@ -110,9 +104,5 @@ describe('请求体与日期', () => {
     expect(clampSpeechRate(5)).toBe(1.3)
     expect(clampSpeechRate(0.1)).toBe(0.7)
     expect(clampSpeechRate(Number.NaN)).toBe(0.95)
-  })
-
-  it('日期键用本地时区，不会因 UTC 跨天错一天', () => {
-    expect(toDateKey(new Date(2026, 11, 9, 0, 30))).toBe('2026-12-09')
   })
 })

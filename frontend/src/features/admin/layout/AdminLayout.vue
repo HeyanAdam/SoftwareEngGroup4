@@ -4,11 +4,15 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAdminAuthStore } from '../../../app/stores/adminAuth'
 import { useAuthStore } from '../../../app/stores/auth'
+import DynamicMenuItems from '../../system/components/DynamicMenuItems.vue'
+import { fetchCurrentAdminMenus } from '../../system/api/menu.api'
+import type { MenuNode } from '../api/admin.types'
 
 const router = useRouter()
 const route = useRoute()
 const adminAuthStore = useAdminAuthStore()
 const authStore = useAuthStore()
+const menuTree = ref<MenuNode[]>([])
 
 const COLLAPSE_STORAGE_KEY = 'admin_sidebar_collapsed'
 const STUDENT_RETURN_PATH_KEY = 'student_return_path'
@@ -32,36 +36,36 @@ function handleResize(): void {
 onMounted(() => {
   collapsed.value = wasNarrow
   window.addEventListener('resize', handleResize)
+  void loadMenus()
 })
 onBeforeUnmount(() => {
   window.removeEventListener('resize', handleResize)
 })
 
-interface AdminMenuItem {
-  path: string
-  label: string
-  permission: string
+const visibleMenuItems = computed(() => flattenMenus(menuTree.value))
+
+function flattenMenus(items: MenuNode[]): MenuNode[] {
+  return items.flatMap((item) => item.menuType === 'GROUP'
+    ? flattenMenus(item.children)
+    : item.path ? [item] : [])
 }
 
-/** 侧栏菜单：显隐只按权限码，不看角色名 */
-const MENU_ITEMS: AdminMenuItem[] = [
-  { path: '/admin/dashboard', label: '数据大屏', permission: 'admin:user:list' },
-  { path: '/admin/knowledge', label: '知识库管理', permission: 'kb:view' },
-  { path: '/admin/users', label: '用户管理', permission: 'admin:user:list' },
-  { path: '/admin/roles', label: '角色权限', permission: 'admin:role:list' },
-  { path: '/admin/permissions', label: '权限字典', permission: 'admin:role:list' },
-  { path: '/admin/logs', label: '登录日志', permission: 'admin:user:list' },
-  { path: '/admin/notices', label: '通知发布', permission: 'notice:publish' },
-]
-
-const visibleMenuItems = computed(() =>
-  MENU_ITEMS.filter((item) => adminAuthStore.hasPermission(item.permission)),
-)
+async function loadMenus(): Promise<void> {
+  try {
+    menuTree.value = await fetchCurrentAdminMenus()
+  } catch {
+    // 请求层统一反馈错误；空树比伪造静态菜单更易发现部署/数据库问题。
+    menuTree.value = []
+  }
+}
 
 /** 面包屑：后台 / 当前菜单名，未匹配菜单时退回路由 path */
 const currentTitle = computed(() => {
-  const item = MENU_ITEMS.find((menu) => route.path.startsWith(menu.path))
-  return item?.label ?? (route.name ? String(route.name) : '')
+  const item = visibleMenuItems.value
+    .filter((menu) => menu.path)
+    .sort((left, right) => (right.path?.length ?? 0) - (left.path?.length ?? 0))
+    .find((menu) => menu.path === route.path || route.path.startsWith(`${menu.path}/`))
+  return item?.title ?? (route.name ? String(route.name) : '')
 })
 
 const displayName = computed(
@@ -155,16 +159,10 @@ async function handleLogout(): Promise<void> {
           :collapse="collapsed"
           :collapse-transition="false"
         >
-          <el-menu-item
-            v-for="item in visibleMenuItems"
-            :key="item.path"
-            :index="item.path"
-          >
-            <span class="admin-layout__menu-dot"></span>
-            <template #title>
-              <span class="admin-layout__menu-label">{{ item.label }}</span>
-            </template>
-          </el-menu-item>
+          <DynamicMenuItems
+            :items="menuTree"
+            variant="admin"
+          />
         </el-menu>
 
         <div v-if="!collapsed" class="admin-layout__aside-tip">

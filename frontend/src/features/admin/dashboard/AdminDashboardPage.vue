@@ -75,7 +75,13 @@
 
     <section class="dashboard-page__panels" v-loading="loading && !summary">
       <DashboardSystemPanel v-if="summary" :system="summary.system" />
-      <DashboardQueuePanel v-if="summary" :system="summary.system" />
+      <DashboardQueuePanel
+        v-if="summary"
+        :system="summary.system"
+        :replaying-key="replayingQueueKey"
+        :can-replay="canReplayMq"
+        @replay="handleReplay"
+      />
     </section>
 
     <p v-if="!summary && !loading && !errorMessage" class="dashboard-page__placeholder">
@@ -86,13 +92,16 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import DashboardKpiCard from './components/DashboardKpiCard.vue'
 import LazyGate from '../perf/LazyGate.vue'
 import { createLazyComponent } from '../perf/lazyComponent'
 import DashboardSystemPanel from './components/DashboardSystemPanel.vue'
 import DashboardQueuePanel from './components/DashboardQueuePanel.vue'
 import DashboardRefreshBar from './components/DashboardRefreshBar.vue'
-import { getDashboardSummary } from './api/dashboard.api'
+import { getDashboardSummary, replayDeadLetter } from './api/dashboard.api'
+import { useAdminAuthStore } from '../../../app/stores/adminAuth'
+import { PERMISSIONS } from '../../../shared/constants/permissions'
 import { formatBytes, formatDateTime } from './utils/format'
 import type { AdminDashboardSummary, DashboardDays, KpiItem } from './types'
 
@@ -121,6 +130,9 @@ const loading = ref(false)
 const lastSuccessAt = ref<Date | null>(null)
 const errorMessage = ref('')
 const screenMode = ref(false)
+const replayingQueueKey = ref('')
+const adminAuthStore = useAdminAuthStore()
+const canReplayMq = computed(() => adminAuthStore.hasPermission(PERMISSIONS.MQ_MANAGE))
 
 let refreshTimer: ReturnType<typeof setInterval> | undefined
 /** 单飞标记：上一次请求未结束时不重复发起，避免并发打爆接口 */
@@ -184,6 +196,33 @@ function handleVisibilityChange(): void {
 function handleDaysChange(next: DashboardDays): void {
   if (days.value === next) return
   days.value = next
+}
+
+async function handleReplay(queueKey: string): Promise<void> {
+  if (replayingQueueKey.value) return
+  try {
+    await ElMessageBox.confirm(
+      '将死信队列队首最多 100 条消息重新投递到对应主队列，确定继续？',
+      '重放死信消息',
+      {
+        type: 'warning',
+        confirmButtonText: '开始重放',
+        cancelButtonText: '取消',
+      },
+    )
+  } catch {
+    return
+  }
+  replayingQueueKey.value = queueKey
+  try {
+    const result = await replayDeadLetter(queueKey, 100)
+    ElMessage.success(`重放完成：成功 ${result.replayed} 条，失败 ${result.failed} 条`)
+    await refresh()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '死信重放失败')
+  } finally {
+    replayingQueueKey.value = ''
+  }
 }
 
 function toggleScreenMode(): void {

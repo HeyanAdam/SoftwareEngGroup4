@@ -24,6 +24,7 @@
         <lombok.version>1.18.38</lombok.version>
         <mybatis-plus.version>3.5.7</mybatis-plus.version>
         <sa-token.version>1.38.0</sa-token.version>
+        <shedlock.version>5.13.0</shedlock.version>
         <milvus.version>2.4.1</milvus.version>
         <minio.version>8.5.10</minio.version>
         <hutool.version>5.8.27</hutool.version>
@@ -95,6 +96,17 @@
         <dependency>
             <groupId>org.springframework.kafka</groupId>
             <artifactId>spring-kafka</artifactId>
+        </dependency>
+        <!-- 多实例定时任务互斥：业务模块按需给 @Scheduled 方法加 @SchedulerLock -->
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-spring</artifactId>
+            <version>${shedlock.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-provider-jdbc-template</artifactId>
+            <version>${shedlock.version}</version>
         </dependency>
 
         <dependency>
@@ -215,6 +227,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- 全文搜索：ES 低层 REST 客户端，版本与 deploy 中 ES/IK 严格一致 -->

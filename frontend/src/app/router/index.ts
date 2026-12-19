@@ -3,6 +3,9 @@ import { UNAUTHORIZED_EVENT, type UnauthorizedDetail } from '../../shared/api/re
 import { PERMISSIONS } from '../../shared/constants/permissions'
 import { useAuthStore } from '../stores/auth'
 import { useAdminAuthStore } from '../stores/adminAuth'
+import { fetchCurrentAdminMenus, fetchMyMenus } from '../../features/system/api/menu.api'
+import type { MenuNode } from '../../features/admin/api/admin.types'
+import { registerDynamicMenuRoutes } from './dynamicRoutes'
 import {
   decideAccess,
   hasAdminScope,
@@ -11,7 +14,6 @@ import {
   resolveLandingPath,
   SCHOOL_PERMISSION,
   STUDY_PLAN_PERMISSIONS,
-  TODAY_PERMISSION,
 } from './access'
 
 declare module 'vue-router' {
@@ -76,6 +78,7 @@ const routes: RouteRecordRaw[] = [
   // ---- 后台壳层：/admin 及其子路由 ----
   {
     path: '/admin',
+    name: 'AdminRoot',
     component: () => import('../../features/admin/layout/AdminLayout.vue'),
     meta: { requiresAuth: true, adminScope: true },
     children: [
@@ -83,54 +86,11 @@ const routes: RouteRecordRaw[] = [
         path: '',
         redirect: '/admin/dashboard',
       },
-      {
-        path: 'dashboard',
-        name: 'AdminDashboard',
-        component: () => import('../../features/admin/dashboard/AdminDashboardPage.vue'),
-        meta: { permission: 'admin:user:list' },
-      },
-      {
-        path: 'users',
-        name: 'AdminUsers',
-        component: () => import('../../features/admin/users/AdminUsersPage.vue'),
-        meta: { permission: 'admin:user:list' },
-      },
-      {
-        path: 'roles',
-        name: 'AdminRoles',
-        component: () => import('../../features/admin/roles/AdminRolesPage.vue'),
-        meta: { permission: 'admin:role:list' },
-      },
-      {
-        path: 'permissions',
-        name: 'AdminPermissions',
-        component: () => import('../../features/admin/permissions/AdminPermissionsPage.vue'),
-        meta: { permission: 'admin:role:list' },
-      },
-      {
-        path: 'logs',
-        name: 'AdminLogs',
-        component: () => import('../../features/admin/login-logs/AdminLogsPage.vue'),
-        meta: { permission: 'admin:user:list' },
-      },
-      {
-        // 知识库管理：按契约 §10，进入页面只需 kb:view
-        path: 'knowledge',
-        name: 'AdminKnowledge',
-        component: () => import('../../features/admin/knowledge/AdminKnowledgePage.vue'),
-        meta: { permission: 'kb:view' },
-      },
-      {
-        // 资讯提醒（成员丁）：发布政策/院校/考试通知
-        path: 'notices',
-        name: 'AdminNotices',
-        component: () => import('../../features/admin/notice/AdminNoticePage.vue'),
-        meta: { permission: PERMISSIONS.NOTICE_PUBLISH },
-      },
     ],
   },
   {
     path: '/',
+    name: 'UserRoot',
     // 兜底指到 /today；真正按权限挑落地页在 beforeEach 里做（那时权限快照已恢复）
     redirect: '/today',
     component: () => import('../layouts/MainLayout.vue'),
@@ -188,24 +148,6 @@ const routes: RouteRecordRaw[] = [
       },
       // ---- 新主线路由：已完成页面复用现有组件，未完成页面挂统一占位组件 ----
       {
-        path: 'today',
-        name: 'Today',
-        component: () => import('../../features/today/TodayPage.vue'),
-        meta: { title: '今日', permission: TODAY_PERMISSION },
-      },
-      {
-        path: 'learn/qa',
-        name: 'LearnQA',
-        component: () => import('../../features/chat/ChatPage.vue'),
-        meta: { title: '答疑' },
-      },
-      {
-        path: 'learn/docs',
-        name: 'LearnDocs',
-        component: () => import('../../features/search/SearchPage.vue'),
-        meta: { title: '资料' },
-      },
-      {
         path: 'learn/bank',
         name: 'LearnBank',
         // 题库是内容池，不是学生功能；旧书签统一回到学生“刷题”入口。
@@ -244,12 +186,6 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '做题', permission: PERMISSIONS.QUESTION_VIEW },
       },
       {
-        path: 'practice/mock',
-        name: 'PracticeMock',
-        component: () => import('../../features/mockexam/MockExamHomePage.vue'),
-        meta: { title: '模考', permission: MOCK_PERMISSION },
-      },
-      {
         path: 'practice/mock/:paperId',
         name: 'PracticeMockPaper',
         component: () => import('../../features/mockexam/MockExamTakingPage.vue'),
@@ -262,29 +198,10 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '模考报告', permission: MOCK_PERMISSION },
       },
       {
-        path: 'practice/interview',
-        name: 'PracticeInterview',
-        component: () => import('../../features/interview/InterviewHomePage.vue'),
-        meta: { title: '复试训练', permission: INTERVIEW_PERMISSION },
-      },
-      {
         path: 'practice/interview/:sessionId',
         name: 'PracticeInterviewSession',
         component: () => import('../../features/interview/InterviewSessionPage.vue'),
         meta: { title: '复试会话', permission: INTERVIEW_PERMISSION },
-      },
-      {
-        path: 'report',
-        name: 'Report',
-        component: () => import('../../features/report/ReportPage.vue'),
-        meta: { title: '报告' },
-      },
-      {
-        // 择校列表（报告下的二级入口）
-        path: 'report/schools',
-        name: 'ReportSchools',
-        component: () => import('../../features/school/SchoolListPage.vue'),
-        meta: { title: '择校对比', permission: SCHOOL_PERMISSION },
       },
       {
         // 院校维度详情（列表点进来）：school.id
@@ -299,19 +216,6 @@ const routes: RouteRecordRaw[] = [
         name: 'ReportSchoolDetail',
         component: () => import('../../features/school/SchoolDetailPage.vue'),
         meta: { title: '院校专业详情', permission: SCHOOL_PERMISSION },
-      },
-      {
-        // 资讯与提醒（报告下二级入口）：?tab=calendar 直达日历，?notice=12 直达详情
-        path: 'notices',
-        name: 'Notices',
-        component: () => import('../../features/noticecalendar/NoticePage.vue'),
-        meta: { title: '资讯提醒', permission: PERMISSIONS.NOTICE_VIEW },
-      },
-      {
-        path: 'me',
-        name: 'Me',
-        component: () => import('../../features/settings/StudySettingsPage.vue'),
-        meta: { title: '我' },
       },
     ],
   },
@@ -333,7 +237,8 @@ const router = createRouter({
  * - 后台只校验具体权限码，准入要求任意 admin:* 权限，不硬编码 SYSTEM_ADMIN。
  */
 router.beforeEach(async (to) => {
-  const isAdminScope = to.meta.adminScope === true
+  const isAdminPath = to.path === '/admin' || to.path.startsWith('/admin/')
+  const isAdminScope = to.meta.adminScope === true || isAdminPath
   const requiresAuth = to.meta.requiresAuth !== false
 
   if (!requiresAuth) {
@@ -362,9 +267,18 @@ router.beforeEach(async (to) => {
       if (!adminStore.userId) {
         await adminStore.loadCurrentUser()
       }
+      await ensureAdminMenus(adminStore.token)
     } catch {
       adminStore.clearAuth()
       return { name: 'AdminLogin', query: { redirect: to.fullPath } }
+    }
+
+    if (to.name === 'NotFound' && router.resolve(to.fullPath).name !== 'NotFound') {
+      return to.fullPath
+    }
+    if (to.path === '/admin' || to.redirectedFrom?.path === '/admin') {
+      const landing = firstMenuPath(adminMenus, true)
+      if (landing && landing !== to.path) return landing
     }
 
     const decision = decideAccess({
@@ -389,15 +303,20 @@ router.beforeEach(async (to) => {
     if (!userStore.userId) {
       await userStore.loadCurrentUser()
     }
+    await ensureUserMenus(userStore.token)
   } catch {
     userStore.clearAuth()
     return { name: 'Login', query: { redirect: to.fullPath } }
   }
 
+  if (to.name === 'NotFound' && router.resolve(to.fullPath).name !== 'NotFound') {
+    return to.fullPath
+  }
+
   // 根路径：按当前权限挑默认落地页（今日 → 答疑 → 403），不再统一送旧地址。
   // '/' 的静态 redirect 会先把目标改写成 /today，所以这里同时看 redirectedFrom。
   if (to.path === '/' || to.redirectedFrom?.path === '/') {
-    const landing = resolveLandingPath(userStore.permissions)
+    const landing = firstMenuPath(userMenus) ?? resolveLandingPath(userStore.permissions)
     if (landing !== to.path) {
       return landing
     }
@@ -443,3 +362,43 @@ window.addEventListener(UNAUTHORIZED_EVENT, (event) => {
 
 export default router
 export { routes }
+
+let userMenuToken = ''
+let adminMenuToken = ''
+let userMenus: MenuNode[] = []
+let adminMenus: MenuNode[] = []
+
+async function ensureUserMenus(token: string): Promise<MenuNode[]> {
+  if (userMenuToken === token) return userMenus
+  try {
+    userMenus = (await fetchMyMenus('USER')) ?? []
+    registerDynamicMenuRoutes(router, 'USER', token, userMenus)
+    userMenuToken = token
+  } catch {
+    // 菜单接口异常不能把有效登录态清掉；静态深链页面仍可继续工作。
+    userMenus = []
+  }
+  return userMenus
+}
+
+async function ensureAdminMenus(token: string): Promise<void> {
+  if (adminMenuToken === token) return
+  try {
+    adminMenus = (await fetchCurrentAdminMenus()) ?? []
+    registerDynamicMenuRoutes(router, 'ADMIN', token, adminMenus)
+    adminMenuToken = token
+  } catch {
+    // 保持后台登录态；菜单加载失败由页面布局展示空菜单。
+  }
+}
+
+function firstMenuPath(items: MenuNode[], allowAdmin = false): string | null {
+  for (const item of items) {
+    if (item.menuType !== 'GROUP' && item.path && (allowAdmin || !item.path.startsWith('/admin'))) {
+      return item.path
+    }
+    const child = firstMenuPath(item.children ?? [], allowAdmin)
+    if (child) return child
+  }
+  return null
+}

@@ -38,12 +38,12 @@ public class LearningEventService {
     /**
      * 写入事件及 Kafka Outbox。两者必须同一事务提交；唯一键冲突在方法内消化。
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public RecordResult record(LearningEventCommand cmd) {
         return record(cmd, LearningStreamContext.empty());
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public RecordResult record(LearningEventCommand cmd, LearningStreamContext context) {
         validate(cmd);
 

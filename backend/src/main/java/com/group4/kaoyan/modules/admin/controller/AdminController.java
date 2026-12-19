@@ -14,6 +14,11 @@ import com.group4.kaoyan.modules.auth.entity.SysPermission;
 import com.group4.kaoyan.modules.auth.entity.SysRole;
 import com.group4.kaoyan.modules.knowledge.service.KnowledgeService;
 import com.group4.kaoyan.modules.user.entity.SysUser;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,16 +45,29 @@ public class AdminController {
     private final LoginLogService loginLogService;
     private final AuditLogService auditLogService;
 
-    public record StatusReq(Integer status) {
+    public record StatusReq(@NotNull(message = "状态不能为空") Integer status) {
     }
 
-    public record IdsReq(List<Long> ids) {
+    public record IdsReq(@NotNull(message = "ID 列表不能为空") List<@NotNull Long> ids) {
     }
 
-    public record RoleCreateReq(String roleCode, String roleName, String description) {
+    public record RoleCreateReq(
+            @NotBlank(message = "角色标识不能为空")
+            @Pattern(regexp = "[A-Z][A-Z0-9_]{1,63}", message = "角色标识格式不正确")
+            String roleCode,
+            @NotBlank(message = "角色名称不能为空")
+            @Size(max = 64, message = "角色名称不能超过 64 位")
+            String roleName,
+            @Size(max = 500, message = "角色说明不能超过 500 字")
+            String description) {
     }
 
-    public record RoleUpdateReq(String roleName, String description) {
+    public record RoleUpdateReq(
+            @NotBlank(message = "角色名称不能为空")
+            @Size(max = 64, message = "角色名称不能超过 64 位")
+            String roleName,
+            @Size(max = 500, message = "角色说明不能超过 500 字")
+            String description) {
     }
 
     /**
@@ -80,7 +98,7 @@ public class AdminController {
     @SaCheckPermission("admin:user:update")
     @AuditLog(module = "admin", action = "UPDATE_STATUS", resourceType = "USER")
     @PutMapping("/users/{id}/status")
-    public R<Void> updateStatus(@PathVariable Long id, @RequestBody StatusReq req) {
+    public R<Void> updateStatus(@PathVariable Long id, @Valid @RequestBody StatusReq req) {
         adminService.updateStatus(id, req.status());
         return R.ok();
     }
@@ -88,7 +106,7 @@ public class AdminController {
     @SaCheckPermission("admin:user:update")
     @AuditLog(module = "admin", action = "ASSIGN_ROLES", resourceType = "USER")
     @PutMapping("/users/{id}/roles")
-    public R<Void> assignRoles(@PathVariable Long id, @RequestBody IdsReq req) {
+    public R<Void> assignRoles(@PathVariable Long id, @Valid @RequestBody IdsReq req) {
         adminService.assignRoles(StpUtil.getLoginIdAsLong(), id, req.ids());
         return R.ok();
     }
@@ -108,7 +126,7 @@ public class AdminController {
     @SaCheckPermission("admin:role:update")
     @AuditLog(module = "admin", action = "UPDATE_ROLE", resourceType = "ROLE")
     @PutMapping("/roles/{id}")
-    public R<SysRole> updateRole(@PathVariable Long id, @RequestBody RoleUpdateReq req) {
+    public R<SysRole> updateRole(@PathVariable Long id, @Valid @RequestBody RoleUpdateReq req) {
         return R.ok(adminService.updateRole(id, req.roleName(), req.description()));
     }
 
@@ -139,7 +157,7 @@ public class AdminController {
     @SaCheckPermission("admin:role:update")
     @AuditLog(module = "admin", action = "CREATE_ROLE", resourceType = "ROLE")
     @PostMapping("/roles")
-    public R<SysRole> createRole(@RequestBody RoleCreateReq req) {
+    public R<SysRole> createRole(@Valid @RequestBody RoleCreateReq req) {
         return R.ok(adminService.createRole(req.roleCode(), req.roleName(), req.description()));
     }
 
@@ -158,7 +176,7 @@ public class AdminController {
     @SaCheckPermission("admin:role:update")
     @AuditLog(module = "admin", action = "ASSIGN_PERMISSIONS", resourceType = "ROLE")
     @PutMapping("/roles/{id}/permissions")
-    public R<Void> assignPermissions(@PathVariable Long id, @RequestBody IdsReq req) {
+    public R<Void> assignPermissions(@PathVariable Long id, @Valid @RequestBody IdsReq req) {
         adminService.assignPermissions(id, req.ids());
         return R.ok();
     }

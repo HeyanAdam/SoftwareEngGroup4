@@ -120,7 +120,7 @@ public class AdminService {
         }
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void assignRoles(Long operatorId, Long userId, List<Long> roleIds) {
         if (userMapper.selectById(userId) == null) {
             throw new BizException("用户不存在");
@@ -154,7 +154,7 @@ public class AdminService {
         return roleMapper.selectList(Wrappers.<SysRole>lambdaQuery().orderByAsc(SysRole::getId));
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SysRole createRole(String roleCode, String roleName, String description) {
         if (roleMapper.selectCount(Wrappers.<SysRole>lambdaQuery().eq(SysRole::getRoleCode, roleCode)) > 0) {
             throw new BizException("角色标识已存在");
@@ -173,7 +173,7 @@ public class AdminService {
         return permissionMapper.selectList(Wrappers.<SysPermission>lambdaQuery().orderByAsc(SysPermission::getId));
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void assignPermissions(Long roleId, List<Long> permissionIds) {
         if (roleMapper.selectById(roleId) == null) {
             throw new BizException("角色不存在");
@@ -192,7 +192,7 @@ public class AdminService {
      * <p>role_code 不动：它是鉴权与迁移脚本引用的唯一标识，改了等于把已授权用户锁在门外体系之外；
      * status 也不在本次开放，因为当前鉴权链不读角色状态，停用角色不会真正生效，开放只会造成误解。</p>
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SysRole updateRole(Long roleId, String roleName, String description) {
         SysRole role = roleMapper.selectById(roleId);
         if (role == null) {
@@ -222,7 +222,7 @@ public class AdminService {
      * <p>删除顺序：先清角色授权（sys_role_permission），再删角色本体；
      * 用户绑定在调用前已校验为空，所以不必再动 sys_user_role。</p>
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteRole(Long roleId) {
         SysRole role = roleMapper.selectById(roleId);
         if (role == null) {
@@ -246,7 +246,7 @@ public class AdminService {
      * <p>与 {@link #assignRoles} 的区别：assignRoles 是"整体替换"，适合表单式编辑；
      * 本方法是"逐个增减"，适合后台列表里点一下加一个角色的交互，重复调用幂等。</p>
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void bindRole(Long userId, Long roleId) {
         if (userMapper.selectById(userId) == null) {
             throw new BizException("用户不存在");
@@ -263,7 +263,7 @@ public class AdminService {
      *
      * <p>兜底：如果这是系统里最后一个管理员，拒绝解绑，否则没人能再进后台。</p>
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void unbindRole(Long operatorId, Long userId, Long roleId) {
         SysRole role = roleMapper.selectById(roleId);
         if (role == null) {

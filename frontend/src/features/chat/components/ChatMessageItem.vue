@@ -76,9 +76,14 @@ import ChatReferenceList from './ChatReferenceList.vue'
 import { renderChatMarkdown } from '../lib/markdown'
 import 'katex/dist/katex.min.css'
 import { usePersonaStore } from '../../../app/stores/persona'
-import { emitMouthPulse } from '../../persona/lib/mouthBus'
-import { isReading, markReading, readingLocalId } from '../../persona/lib/readingState'
-import { isSpeechSynthesisSupported, speakText, stopSpeaking } from '../../persona/lib/speech'
+import {
+  isReading,
+  isSpeechSynthesisSupported,
+  markReading,
+  readingLocalId,
+  speakText,
+  stopSpeaking,
+} from '../../persona/lib/speech'
 import type { ChatViewMessage } from '../types'
 
 interface Props {
@@ -132,7 +137,6 @@ const statusTag = computed<
 
 /* ── 朗读 ──
  * 状态映射：speechSynthesis 播放中 → speaking，结束时回 idle。
- * 口型靠 onBoundary 打脉冲；Safari 没有该事件时由 runtime 走合成开合。
  */
 const personaStore = usePersonaStore()
 const ttsSupported = isSpeechSynthesisSupported()
@@ -161,7 +165,6 @@ function toggleRead(): void {
   speakText(props.message.content, {
     rate: personaStore.settings?.speechRate ?? 0.95,
     onStart: () => personaStore.setSpeechState('speaking'),
-    onBoundary: emitMouthPulse,
     onEnd: () => {
       if (readingLocalId.value === props.message.localId) markReading(null)
       personaStore.setSpeechState('idle')

@@ -107,3 +107,84 @@ export interface AdminAuditLogQuery {
   page_num?: number
   page_size?: number
 }
+
+/** 数据库驱动菜单节点。children 由当前用户的权限过滤后生成。 */
+export interface MenuNode {
+  id: number
+  parentId: number | null
+  menuKey: string
+  title: string
+  path: string | null
+  component: string | null
+  icon: string | null
+  menuType: 'MENU' | 'GROUP'
+  permissionCodes: string | null
+  scope: 'USER' | 'ADMIN'
+  sortNo: number
+  children: MenuNode[]
+}
+
+export interface SysMenuRecord extends Omit<MenuNode, 'children'> {
+  visible: number
+  status: number
+  deleted: number
+  createTime?: string
+  updateTime?: string
+}
+
+export interface MenuPayload {
+  parentId: number | null
+  menuKey: string
+  title: string
+  path: string | null
+  component: string | null
+  icon: string | null
+  menuType: 'MENU' | 'GROUP'
+  permissionCodes: string | null
+  scope: 'USER' | 'ADMIN'
+  sortNo: number
+  visible: number
+  status: number
+}
+
+export interface SysDictType {
+  id: number
+  dictType: string
+  dictName: string
+  status: number
+  remark: string | null
+  deleted: number
+  createTime?: string
+  updateTime?: string
+}
+
+export interface DictTypePayload {
+  dictType: string
+  dictName: string
+  status: number
+  remark: string | null
+}
+
+export interface SysDictItem {
+  id: number
+  dictType: string
+  dictLabel: string
+  dictValue: string
+  tagType: string | null
+  sortNo: number
+  status: number
+  remark: string | null
+  deleted: number
+  createTime?: string
+  updateTime?: string
+}
+
+export interface DictItemPayload {
+  dictType: string
+  dictLabel: string
+  dictValue: string
+  tagType: string | null
+  sortNo: number
+  status: number
+  remark: string | null
+}

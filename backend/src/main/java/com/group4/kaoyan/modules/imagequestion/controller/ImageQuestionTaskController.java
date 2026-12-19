@@ -1,5 +1,8 @@
 package com.group4.kaoyan.modules.imagequestion.controller;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.group4.kaoyan.common.R;
@@ -35,7 +38,11 @@ public class ImageQuestionTaskController {
 
     private final ImageQuestionTaskService taskService;
 
-    public record CreateReq(Long fileId, String extraQuestion) {
+    public record CreateReq(
+            @NotNull(message = "文件 ID 不能为空")
+            Long fileId,
+            @Size(max = 2000, message = "补充题目不能超过 2000 字")
+            String extraQuestion) {
     }
 
     public record CreatedResp(Long taskId, String status) {
@@ -45,7 +52,7 @@ public class ImageQuestionTaskController {
     @SaCheckPermission("file:upload")
     @AuditLog(module = "image-question", action = "CREATE_TASK", resourceType = "ASYNC_TASK")
     @PostMapping
-    public R<CreatedResp> create(@RequestBody CreateReq req) {
+    public R<CreatedResp> create(@Valid @RequestBody CreateReq req) {
         if (req == null) {
             throw new com.group4.kaoyan.common.BizException(400, "请求体不能为空");
         }

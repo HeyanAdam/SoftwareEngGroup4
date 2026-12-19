@@ -1,5 +1,6 @@
 package com.group4.kaoyan.modules.search.controller;
 
+import jakarta.validation.Valid;
 import cn.dev33.satoken.annotation.SaCheckRole;
 import cn.dev33.satoken.annotation.SaMode;
 import com.group4.kaoyan.common.R;
@@ -27,7 +28,7 @@ public class SearchAdminController {
     @AuditLog(module = "search", action = "REINDEX", resourceType = "SEARCH_INDEX")
     @PostMapping("/reindex")
     public CompletableFuture<R<ReindexResult>> reindex(
-            @RequestBody(required = false) ReindexRequest request) {
+            @Valid @RequestBody(required = false) ReindexRequest request) {
         ReindexRequest effective = request == null
                 ? new ReindexRequest("ALL", null, null, null) : request;
         return reindexService.reindexAsync(effective).thenApply(R::ok);

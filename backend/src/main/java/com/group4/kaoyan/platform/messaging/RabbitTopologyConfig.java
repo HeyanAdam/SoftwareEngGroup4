@@ -25,6 +25,9 @@ public class RabbitTopologyConfig {
     // 文档解析业务队列（新队列名，带死信参数；旧 doc_parse_queue 不再声明）
     public static final String DOC_PARSE_QUEUE = "kaoyan.doc.parse.queue";
     public static final String DOC_PARSE_ROUTING_KEY = "doc.parse.task";
+    public static final String DOC_PARSE_RETRY_QUEUE = "kaoyan.doc.parse.retry.queue";
+    public static final String DOC_PARSE_RETRY_ROUTING_KEY = "doc.parse.retry";
+    public static final int DOC_PARSE_RETRY_TTL_MILLIS = 30_000;
 
     // 聊天回答队列（A-2）：带死信；失败先进延迟重试队列，30 秒后回到业务交换机
     public static final String CHAT_ANSWER_QUEUE = "kaoyan.chat.answer.queue";
@@ -98,6 +101,16 @@ public class RabbitTopologyConfig {
         return new Queue(DLQ_QUEUE);
     }
 
+    /** 文档解析失败 → 停留 30 秒 → 回到 kaoyan.direct/doc.parse.task。 */
+    @Bean
+    public Queue docParseRetryQueue() {
+        return QueueBuilder.durable(DOC_PARSE_RETRY_QUEUE)
+                .withArgument("x-message-ttl", DOC_PARSE_RETRY_TTL_MILLIS)
+                .withArgument("x-dead-letter-exchange", EXCHANGE)
+                .withArgument("x-dead-letter-routing-key", DOC_PARSE_ROUTING_KEY)
+                .build();
+    }
+
     @Bean
     public Binding foundationTestBinding(Queue foundationTestQueue, DirectExchange kaoyanExchange) {
         return BindingBuilder
@@ -112,6 +125,12 @@ public class RabbitTopologyConfig {
                 .bind(docParseQueue)
                 .to(kaoyanExchange)
                 .with(DOC_PARSE_ROUTING_KEY);
+    }
+
+    @Bean
+    public Binding docParseRetryBinding(Queue docParseRetryQueue, DirectExchange kaoyanDlxExchange) {
+        return BindingBuilder.bind(docParseRetryQueue).to(kaoyanDlxExchange)
+                .with(DOC_PARSE_RETRY_ROUTING_KEY);
     }
 
     @Bean

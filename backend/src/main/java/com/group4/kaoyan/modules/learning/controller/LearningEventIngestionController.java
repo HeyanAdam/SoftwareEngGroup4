@@ -1,5 +1,6 @@
 package com.group4.kaoyan.modules.learning.controller;
 
+import jakarta.validation.Valid;
 import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.common.security.SecurityUtils;
 import com.group4.kaoyan.modules.learning.dto.LearningEventBatchRequest;
@@ -19,7 +20,7 @@ public class LearningEventIngestionController {
     private final LearningEventIngestionService ingestionService;
 
     @PostMapping("/batch")
-    public R<LearningEventBatchResult> batch(@RequestBody LearningEventBatchRequest request) {
+    public R<LearningEventBatchResult> batch(@Valid @RequestBody LearningEventBatchRequest request) {
         return R.ok(ingestionService.ingest(SecurityUtils.currentUserId(), request));
     }
 }

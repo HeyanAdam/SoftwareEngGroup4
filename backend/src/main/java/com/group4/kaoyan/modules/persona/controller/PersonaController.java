@@ -1,5 +1,6 @@
 package com.group4.kaoyan.modules.persona.controller;
 
+import jakarta.validation.Valid;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.common.security.PermissionConstants;
@@ -52,7 +53,8 @@ public class PersonaController {
     /** 保存数字人设置，未传字段沿用原值 */
     @SaCheckPermission(PermissionConstants.PERSONA_UPDATE)
     @PutMapping("/settings")
-    public R<PersonaSettingsVO> saveSettings(@RequestBody(required = false) PersonaSettingsDTO body) {
+    public R<PersonaSettingsVO> saveSettings(
+            @Valid @RequestBody(required = false) PersonaSettingsDTO body) {
         return R.ok(settingsService.saveSettings(SecurityUtils.currentUserId(), body));
     }
 
@@ -67,7 +69,7 @@ public class PersonaController {
     @SaCheckPermission(PermissionConstants.PERSONA_UPDATE)
     @PutMapping("/checkins/today")
     public R<CheckinResultVO> checkinToday(
-            @RequestBody(required = false) CheckinWriteRequest body) {
+            @Valid @RequestBody(required = false) CheckinWriteRequest body) {
         return R.ok(checkinService.checkinToday(SecurityUtils.currentUserId(), body));
     }
 

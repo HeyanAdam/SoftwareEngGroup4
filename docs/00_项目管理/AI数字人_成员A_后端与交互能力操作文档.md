@@ -1,5 +1,11 @@
 # AI 数字人模块：成员 A 操作文档
 
+> **简化说明（2026-12-19）**：后端接口、表结构、权限与三模式提示词均保持不变，本文的接口、SQL、权限与提示词内容仍然有效。前端简化后的差异仅三点：  
+> - `autoMoveEnabled`、`avatarStyle` 字段仍按原契约保存与返回，但前端不再展示、不再提交（忽略返回值）；  
+> - `GET /persona/checkins` 打卡日历查询接口保留可用，前端不再调用（打卡日历条已删除）；  
+> - 桌宠自动巡游已取消，`autoMoveEnabled` 仅作为兼容字段持久化。  
+> 下文 §4.3、§4.6、§4.7 已就地标注。
+
 > 文档版本：2026-12-08  
 > 负责人：成员 A（后端与交互能力）  
 > 建议分支：`feature/persona-backend`  
@@ -72,7 +78,7 @@ mvn test
 ### 3.2 成员 A 不负责
 
 - 数字人 SVG/CSS 动画。
-- `speechSynthesis` 和 `SpeechRecognition`。
+- 前端语音能力（`speechSynthesis` TTS 朗读；原 `SpeechRecognition` 语音输入已于 2026-12-19 移除）。
 - Pinia 前端 Store。
 - 页面布局和响应式样式。
 - 前端 Vitest。
@@ -140,7 +146,7 @@ PUT /api/v1/persona/settings
 
 - `mode` 只能是三个枚举值。
 - `speechRate` 范围 `0.7` 到 `1.3`。
-- `autoMoveEnabled` 必须是布尔值。它只控制桌宠是否允许自动巡游，不控制手动拖动和页面隐藏。
+- `autoMoveEnabled` 必须是布尔值。它只控制桌宠是否允许自动巡游，不控制手动拖动和页面隐藏。（2026-12-19：后端仍校验并保存；前端简化后不再提交或使用该字段。）
 - `avatarStyle` MVP 暂只允许 `DEFAULT`，保留字段用于后续扩展。
 - `voiceEnabled=false` 时仍允许保存 `autoRead`，前端不得自行篡改用户设置。
 
@@ -232,7 +238,9 @@ PUT /api/v1/persona/checkins/today
 }
 ```
 
-### 4.6 查询打卡日历
+### 4.6 查询打卡日历（后端保留；前端简化后不再调用）
+
+> 2026-12-19：接口与表结构不变，仍可正常调用；前端已删除近七天打卡日历条，不再请求本接口。
 
 ```http
 GET /api/v1/persona/checkins?from=2026-12-01&to=2026-12-31
@@ -262,7 +270,9 @@ GET /api/v1/persona/checkins?from=2026-12-01&to=2026-12-31
 }
 ```
 
-### 4.7 自动巡游的职责边界
+### 4.7 自动巡游的职责边界（前端已取消自动巡游，仅保留字段兼容）
+
+> 2026-12-19：前端已移除桌宠自动巡游与自动巡游开关，`autoMoveEnabled` 仅作为兼容字段按原规则保存与返回；下表与正文为原设计说明，保留作历史记录（桌宠坐标仍在浏览器 `localStorage` 保存）。
 
 自动巡游开关由服务端持久化，桌宠坐标和运动过程不进入后端。
 

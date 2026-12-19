@@ -288,7 +288,6 @@ frontend/src/features/search/
 ├── SearchPage.vue
 ├── search.api.ts
 ├── search.types.ts
-├── search.mock.ts
 ├── SearchLandingState.vue
 ├── SearchResultList.vue
 ├── SearchResultCard.vue
@@ -300,7 +299,7 @@ frontend/src/features/search/
     └── SearchAsyncState.vue
 ```
 
-类型必须遵守共同契约。A 还没完成真实接口时，先用 `search.mock.ts`。
+类型必须遵守共同契约。2026-12-19 更新：前端 mock（`search.mock.ts`）已移除，前端始终调用真实接口；下文若提及 mock，仅作历史记录。
 
 ### 4.3 第二步：增加路由和侧边栏入口
 

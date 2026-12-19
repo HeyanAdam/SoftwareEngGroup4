@@ -8,6 +8,7 @@ import com.group4.kaoyan.platform.ai.transcribe.LocalTranscribeClient;
 import com.group4.kaoyan.platform.messaging.entity.AsyncTask;
 import com.group4.kaoyan.platform.messaging.mapper.AsyncTaskMapper;
 import com.group4.kaoyan.platform.messaging.service.ConsumeLogService;
+import com.group4.kaoyan.platform.messaging.service.RabbitRetryPublisher;
 import com.rabbitmq.client.Channel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,7 @@ class InterviewAnalyzeConsumerTest {
     private InterviewAnalyzeHandler handler;
     private InterviewSessionService sessionService;
     private AsyncTaskMapper asyncTaskMapper;
+    private RabbitRetryPublisher retryPublisher;
     private Channel channel;
     private InterviewAnalyzeConsumer consumer;
 
@@ -49,8 +51,10 @@ class InterviewAnalyzeConsumerTest {
         handler = mock(InterviewAnalyzeHandler.class);
         sessionService = mock(InterviewSessionService.class);
         asyncTaskMapper = mock(AsyncTaskMapper.class);
+        retryPublisher = mock(RabbitRetryPublisher.class);
         channel = mock(Channel.class);
-        consumer = new InterviewAnalyzeConsumer(consumeLogService, handler, sessionService, asyncTaskMapper);
+        consumer = new InterviewAnalyzeConsumer(
+                consumeLogService, handler, sessionService, asyncTaskMapper, retryPublisher);
     }
 
     private static Message message() {
@@ -104,7 +108,7 @@ class InterviewAnalyzeConsumerTest {
     }
 
     @Test
-    void retryableFailureShouldScheduleRetryAndRequeue() throws Exception {
+    void retryableFailureShouldScheduleRetryPublishDelayedMessageAndAckOriginal() throws Exception {
         begin(ConsumeLogService.Decision.NEW, 0);
         doThrow(new LocalTranscribeClient.TranscribeException("转写服务不可用", true))
                 .when(handler).handle(TASK_ID);
@@ -113,7 +117,9 @@ class InterviewAnalyzeConsumerTest {
 
         verify(consumeLogService).fail(LOG_ID, "转写服务不可用");
         verify(asyncTaskMapper).scheduleRetry(eq(TASK_ID), eq("转写服务不可用"), any(LocalDateTime.class));
-        verify(channel).basicNack(DELIVERY_TAG, false, true);
+        verify(retryPublisher).publish(anyString(), eq("interview.analyze.retry"),
+                any(InterviewAnalyzeMessage.class), eq("msg-1"));
+        verify(channel).basicAck(DELIVERY_TAG, false);
         verify(sessionService, never()).markSessionFailed(any(), anyString());
         verify(consumeLogService, never()).deadLetter(any(), anyString());
     }
@@ -126,7 +132,8 @@ class InterviewAnalyzeConsumerTest {
         consumer.consume(payload(), message(), channel);
 
         verify(asyncTaskMapper).scheduleRetry(eq(TASK_ID), eq("boom"), any(LocalDateTime.class));
-        verify(channel).basicNack(DELIVERY_TAG, false, true);
+        verify(retryPublisher).publish(anyString(), eq("interview.analyze.retry"), any(), eq("msg-1"));
+        verify(channel).basicAck(DELIVERY_TAG, false);
         verify(sessionService, never()).markSessionFailed(any(), anyString());
     }
 

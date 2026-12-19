@@ -9,6 +9,7 @@ import com.group4.kaoyan.platform.messaging.RabbitTopologyConfig;
 import com.group4.kaoyan.platform.messaging.entity.AsyncTask;
 import com.group4.kaoyan.platform.messaging.mapper.AsyncTaskMapper;
 import com.group4.kaoyan.platform.messaging.service.ConsumeLogService;
+import com.group4.kaoyan.platform.messaging.service.RabbitRetryPublisher;
 import com.rabbitmq.client.Channel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -43,6 +44,7 @@ public class InterviewAnalyzeConsumer {
     private final InterviewAnalyzeHandler handler;
     private final InterviewSessionService sessionService;
     private final AsyncTaskMapper asyncTaskMapper;
+    private final RabbitRetryPublisher retryPublisher;
 
     @RabbitListener(queues = RabbitTopologyConfig.INTERVIEW_ANALYZE_QUEUE)
     public void consume(InterviewAnalyzeMessage task, Message message, Channel channel)
@@ -79,20 +81,23 @@ public class InterviewAnalyzeConsumer {
             consumeLogService.succeed(begin.logId());
             channel.basicAck(deliveryTag, false);
         } catch (InterviewAnalyzeException e) {
-            onFailure(begin, channel, deliveryTag, taskId, sessionId,
+            onFailure(begin, channel, deliveryTag, task, messageId,
                     e.getMessage(), e.isRetryable(), e);
         } catch (LocalTranscribeClient.TranscribeException e) {
-            onFailure(begin, channel, deliveryTag, taskId, sessionId,
+            onFailure(begin, channel, deliveryTag, task, messageId,
                     e.getMessage(), e.isRetryable(), e);
         } catch (Exception e) {
             String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            onFailure(begin, channel, deliveryTag, taskId, sessionId, reason, true, e);
+            onFailure(begin, channel, deliveryTag, task, messageId, reason, true, e);
         }
     }
 
     private void onFailure(ConsumeLogService.Begin begin, Channel channel, long deliveryTag,
-                           Long taskId, Long sessionId, String rawReason, boolean retryable,
+                           InterviewAnalyzeMessage task, String messageId,
+                           String rawReason, boolean retryable,
                            Exception error) throws IOException {
+        Long taskId = task.getTaskId();
+        Long sessionId = task.getSessionId();
         String reason = brief(rawReason);
         log.error("复试分析任务失败 taskId={} sessionId={} retryable={} type={}",
                 taskId, sessionId, retryable, error.getClass().getSimpleName(), error);
@@ -101,8 +106,17 @@ public class InterviewAnalyzeConsumer {
         boolean canRetry = retryable && retry < MAX_RETRY;
         if (canRetry) {
             asyncTaskMapper.scheduleRetry(taskId, reason, LocalDateTime.now().plusSeconds(30));
-            // requeue=true：消息回主队列，任务表已记 RETRY_WAIT 与退避时间
-            channel.basicNack(deliveryTag, false, true);
+            try {
+                retryPublisher.publish(
+                        RabbitTopologyConfig.DLX_EXCHANGE,
+                        RabbitTopologyConfig.INTERVIEW_ANALYZE_RETRY_ROUTING_KEY,
+                        task,
+                        messageId);
+                channel.basicAck(deliveryTag, false);
+            } catch (Exception publishError) {
+                log.warn("复试分析重试消息投递失败，保留原消息等待重投：{}", publishError.getMessage());
+                channel.basicNack(deliveryTag, false, true);
+            }
             return;
         }
         Map<String, Object> result = Map.of("retryable", false);

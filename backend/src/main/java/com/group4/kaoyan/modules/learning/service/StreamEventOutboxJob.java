@@ -4,13 +4,13 @@ import com.group4.kaoyan.modules.learning.entity.StreamEventOutbox;
 import com.group4.kaoyan.modules.learning.mapper.StreamEventOutboxMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -34,6 +34,7 @@ public class StreamEventOutboxJob {
 
     private static final org.slf4j.Logger RECOMMENDATION =
             LoggerFactory.getLogger("recommendation");
+    private static final int STUCK_MINUTES = 5;
 
     private final StreamEventOutboxMapper outboxMapper;
     private final KafkaTemplate<String, String> kafkaTemplate;
@@ -49,11 +50,16 @@ public class StreamEventOutboxJob {
     private int maxRetries;
 
     @Scheduled(fixedDelayString = "${kaoyan.realtime-recommendation.outbox.poll-delay-ms:500}")
-    @Transactional
+    @SchedulerLock(name = "kafka-stream-event-outbox", lockAtMostFor = "PT2M")
     public void publishBatch() {
         LocalDateTime now = LocalDateTime.now(studyClock);
+        outboxMapper.resetStuck(now.minusMinutes(STUCK_MINUTES), now);
         List<StreamEventOutbox> due = outboxMapper.selectDue(now, Math.max(1, batchSize));
         for (StreamEventOutbox row : due) {
+            if (outboxMapper.claim(row.getId(), now) == 0) {
+                // 另一个实例已抢走，或该行在查询后被处理
+                continue;
+            }
             try {
                 kafkaTemplate.send(row.getTopic(), row.getPartitionKey(), row.getPayloadJson())
                         .get(sendTimeoutSeconds, TimeUnit.SECONDS);

@@ -69,6 +69,10 @@ public class OutboxService {
             if (confirm == null || !confirm.isAck()) {
                 throw new IllegalStateException("broker 未确认：" + (confirm == null ? "超时" : confirm.getReason()));
             }
+            // broker confirm=true 只说明交换机收到了消息；mandatory + return 才说明它进入了队列。
+            if (correlation.getReturned() != null) {
+                throw new IllegalStateException("消息无可用队列：" + correlation.getReturned().getReplyText());
+            }
             outboxMapper.markPublished(outbox.getId());
             return true;
         } catch (Exception e) {

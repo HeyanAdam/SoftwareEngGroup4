@@ -55,7 +55,7 @@ public class MockPaperAssembleService {
     private final MockPaperQueryService queryService;
     private final Clock studyClock;
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PaperDetailVO assemble(Long userId, CreatePaperRequest req) {
         int count = validateRequest(req);
         String subject = req.subject().trim();

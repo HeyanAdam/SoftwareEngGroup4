@@ -18,15 +18,15 @@ Copy-Item .env.example .env
 pwsh tools\start-infra.ps1
 docker compose -f deploy\docker-compose.yml ps
 
-# 或者启动 compose 里的全部服务
-docker compose -f deploy\docker-compose.yml up -d
+# 容器化全栈（两个后端 + Nginx + 数据/中间件）
+docker compose -f deploy\docker-compose.yml up -d --build
 docker compose -f deploy\docker-compose.yml ps
 ```
 
 | 服务 | 地址 |
 | --- | --- |
 | Nginx | `http://localhost:8088` |
-| MySQL | `localhost:3306`（库 `kaoyan_ai`，用户/密码见 .env） |
+| MySQL | `127.0.0.1:13306`（库 `kaoyan_ai`，用户/密码见 .env） |
 | Redis | `localhost:6379` |
 | RabbitMQ | `localhost:5672`，管理页 `http://localhost:15672` |
 | MinIO | API `http://localhost:9000`，控制台 `http://localhost:9001` |
@@ -35,27 +35,6 @@ docker compose -f deploy\docker-compose.yml ps
 | Elasticsearch | `http://localhost:9200`（8.15.3 + IK，首次启动需构建镜像） |
 | Kafka | `localhost:9092`，Topic `kaoyan.learning-events.v1` / `kaoyan.profile-updated.v1` |
 | Flink Web UI | `http://localhost:8081` |
-
-## Nginx 负载均衡
-
-Nginx 的 `/api/` 使用 `least_conn` 在三台后端实例之间分发请求，`/ws/` 使用
-`ip_hash` 保持 WebSocket 长连接命中同一实例。默认节点为
-`8080`、`18080`、`18081`：
-
-```powershell
-# 构建一次 JAR，启动缺少的节点；已有且健康的 8080 会被自动复用
-pwsh tools\start-backend-cluster.ps1
-
-# 重建并启动 Nginx
-docker compose -f deploy\docker-compose.yml up -d --build nginx
-```
-
-节点 PID 和状态保存在 `logs\backend-cluster\cluster-nodes.json`，各节点日志分别写入
-`logs\backend-cluster\backend-<port>.*.log`。Nginx 访问日志会记录
-`upstream=`、`upstream_status=` 和 `upstream_time=`，可以直接确认请求实际命中的节点。
-
-如果只需要单后端本地开发，仍可使用 `tools\start-backend.ps1`；需要验证负载均衡时，
-请改用上面的集群启动脚本。
 
 ## 说明
 
@@ -104,29 +83,32 @@ docker compose -f deploy\docker-compose.yml up -d --build nginx
   新同学不复制 `.env` 也能先启动核心功能；需要真实模型或自定义端口时再创建 `.env`。
 - `.env` 已被 `.gitignore` 忽略，**不要提交**。
 
-## MinIO 说明（默认不启用）
+## MinIO 说明
 
-`docker-compose.yml` 里的 `minio` 段是**注释状态**，`docker compose up -d` 不会起它。
+`docker-compose.yml` 已启用业务 MinIO。容器内后端使用 `http://minio:9000`，
+浏览器下载继续通过 Nginx 的 `/kaoyan-files/` 代理，不需要访问宿主机端口。
+后端启动时会自动创建 bucket（`kaoyan-files`），无需手工建桶。
+MinIO 控制台和管理端口只绑定 `127.0.0.1`，默认不暴露给局域网。
 
-**为什么注释**：本机 Docker 的出网请求走了 `docker.internal:3128` 代理，访问 Docker Hub 和国内镜像站（`docker.m.daocloud.io`、`docker.1ms.run`、`hub.rat.dev`）统一返回
-`Error response from daemon: error from registry: denied`，镜像拉不下来。这是**网络/代理环境问题**，不是 compose 写错。
+## 应用容器与负载均衡
 
-**未启用时的影响**：后端启动会打印 `MinIO 初始化失败，文件功能暂不可用` 并自动降级，`/api/file/**` 相关接口不可用；
-其余模块（认证、RBAC、审计、知识库元数据、问答）不受影响，服务能正常启动。
-
-**怎么启用**（任选其一）：
-
-1. 修好 Docker 出网（Docker Desktop → Settings → Resources → Proxies，关掉/清空代理，或指向本机可用代理端口如 `http://host.docker.internal:7890`），然后：
-   ```powershell
-   docker pull minio/minio:latest
-   ```
-2. 或者从任意渠道拿到 `minio/minio` 镜像文件后 `docker load -i minio.tar`，确认
-   `docker images | findstr minio` 能看到该镜像，再执行下面第 3 步。
-3. 镜像到位后，取消 `docker-compose.yml` 中 `minio:` 整段注释，执行：
-   ```powershell
-   docker compose up -d minio
-   ```
-   后端重启时会自动创建 bucket（`kaoyan-files`，见 `MinioStorageService.ensureBucket`），无需手工建桶。
+- `backend-1`、`backend-2` 使用同一份 [backend.Dockerfile](backend.Dockerfile) 镜像构建，均不直接暴露宿主机端口。
+- Nginx 的 `kaoyan_api` upstream 使用 `least_conn` 在 `/api/` 上分发；`/ws/` 走单独的
+  `kaoyan_ws` upstream，用 `ip_hash` 保证同一浏览器的长连接不跨实例漂移。
+- 两个上游都是 `max_fails=3 fail_timeout=15s`：连续失败 3 次后在 15 秒内摘除，
+  恢复后自动重新加入；`/api/` 另外配置 `proxy_next_upstream` 做失败转移。
+- 访问日志使用 `upstream` 格式，带 `upstream=`、`upstream_status=`、`upstream_time=`，
+  `docker logs --tail 50 kaoyan-nginx` 即可确认请求实际落到哪个实例。
+- `compose-check` 工作流会先渲染 Compose 配置，再对 `nginx.conf` 执行 `nginx -t`
+  （校验时用 `--add-host` 解析 `backend-1`、`backend-2`、`minio` 三个服务名）。
+- 登录会话在 Redis，业务数据在 MySQL，文件在 MinIO，因此两个后端实例可共享状态。
+- 需要访问识别/转写服务时，容器通过 `host.docker.internal:8300` 访问宿主机上的 `vision-service`。
+- 离线镜像文件由小组交付物单独打包；本仓库只负责 Dockerfile、Compose 和 Nginx 配置。
+- RabbitMQ 默认预取 20 条，批处理队列可在 1..4 个消费者间扩容；聊天回答使用独立
+  `concurrency=1/maxConcurrency=1` 工厂，避免单实例自动扩消费者。Rabbit 以 messageId
+  幂等去重，业务键强顺序由 Kafka 的 userId 分区负责。
+- 多实例平台的 5 个定时任务由 ShedLock 表互斥；其他业务模块如需锁，在各自任务上追加
+  `@SchedulerLock` 即可复用当前公共配置。
 
 ## Milvus 说明
 

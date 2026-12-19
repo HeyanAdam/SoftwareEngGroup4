@@ -29,5 +29,8 @@ jobs:
         run: >-
           docker run --rm
           --add-host host.docker.internal:host-gateway
+          --add-host backend-1:127.0.0.1
+          --add-host backend-2:127.0.0.1
+          --add-host minio:127.0.0.1
           -v "$PWD/nginx.conf:/etc/nginx/nginx.conf:ro"
           nginx:1.27-alpine nginx -t

@@ -25,19 +25,6 @@
         <span class="mode__desc">{{ item.description }}</span>
       </button>
     </div>
-
-    <div class="mode__switch">
-      <div>
-        <p class="mode__switch-title">自动巡游</p>
-        <p class="mode__switch-desc">空闲时让桌宠在页面安全区域间缓慢移动</p>
-      </div>
-      <el-switch
-        :model-value="autoMoveEnabled"
-        :loading="saving"
-        :disabled="disabled"
-        @update:model-value="handleToggleAutoMove"
-      />
-    </div>
   </section>
 </template>
 
@@ -54,7 +41,6 @@ import type { PersonaMode } from '../types'
  */
 interface Props {
   current: PersonaMode
-  autoMoveEnabled: boolean
   saving?: boolean
   disabled?: boolean
 }
@@ -63,7 +49,6 @@ const props = withDefaults(defineProps<Props>(), { saving: false, disabled: fals
 
 const emit = defineEmits<{
   select: [mode: PersonaMode]
-  'toggle-auto-move': [enabled: boolean]
 }>()
 
 const pending = ref<PersonaMode | null>(null)
@@ -72,11 +57,6 @@ function handleSelect(mode: PersonaMode): void {
   if (props.saving || props.disabled || mode === props.current) return
   pending.value = mode
   emit('select', mode)
-}
-
-function handleToggleAutoMove(value: boolean | string | number): void {
-  if (props.saving || props.disabled) return
-  emit('toggle-auto-move', Boolean(value))
 }
 </script>
 
@@ -137,28 +117,6 @@ function handleToggleAutoMove(value: boolean | string | number): void {
 .mode__desc {
   font-size: 12px;
   color: var(--el-text-color-regular);
-}
-
-.mode__switch {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--el-border-color-light);
-}
-
-.mode__switch-title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.mode__switch-desc {
-  margin: 2px 0 0;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
 }
 
 .is-loading {

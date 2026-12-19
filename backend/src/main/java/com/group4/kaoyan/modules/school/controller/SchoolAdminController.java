@@ -1,5 +1,6 @@
 package com.group4.kaoyan.modules.school.controller;
 
+import jakarta.validation.Valid;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.common.security.PermissionConstants;
@@ -34,13 +35,13 @@ public class SchoolAdminController {
 
     @SaCheckPermission(PermissionConstants.SCHOOL_MANAGE)
     @PostMapping("/schools")
-    public R<Map<String, Long>> create(@RequestBody SchoolSaveRequest request) {
+    public R<Map<String, Long>> create(@Valid @RequestBody SchoolSaveRequest request) {
         return R.ok(Map.of("schoolId", schoolAdminService.createSchool(request)));
     }
 
     @SaCheckPermission(PermissionConstants.SCHOOL_MANAGE)
     @PutMapping("/schools/{schoolId}")
-    public R<Void> update(@PathVariable Long schoolId, @RequestBody SchoolSaveRequest request) {
+    public R<Void> update(@PathVariable Long schoolId, @Valid @RequestBody SchoolSaveRequest request) {
         schoolAdminService.updateSchool(schoolId, request);
         return R.ok();
     }
@@ -48,14 +49,14 @@ public class SchoolAdminController {
     @SaCheckPermission(PermissionConstants.SCHOOL_MANAGE)
     @PostMapping("/schools/{schoolId}/majors")
     public R<Map<String, Long>> createMajor(@PathVariable Long schoolId,
-                                            @RequestBody SchoolMajorSaveRequest request) {
+                                            @Valid @RequestBody SchoolMajorSaveRequest request) {
         return R.ok(Map.of("schoolMajorId", schoolAdminService.createMajor(schoolId, request)));
     }
 
     @SaCheckPermission(PermissionConstants.SCHOOL_MANAGE)
     @PutMapping("/school-majors/{schoolMajorId}")
     public R<Void> updateMajor(@PathVariable Long schoolMajorId,
-                               @RequestBody SchoolMajorSaveRequest request) {
+                               @Valid @RequestBody SchoolMajorSaveRequest request) {
         schoolAdminService.updateMajor(schoolMajorId, request);
         return R.ok();
     }
@@ -63,7 +64,7 @@ public class SchoolAdminController {
     @SaCheckPermission(PermissionConstants.SCHOOL_MANAGE)
     @PutMapping("/school-majors/{schoolMajorId}/stats/{year}")
     public R<Void> upsertStat(@PathVariable Long schoolMajorId, @PathVariable Integer year,
-                              @RequestBody AdmissionStatSaveRequest request) {
+                              @Valid @RequestBody AdmissionStatSaveRequest request) {
         schoolAdminService.upsertStat(schoolMajorId, year, request);
         return R.ok();
     }

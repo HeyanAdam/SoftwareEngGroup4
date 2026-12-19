@@ -6,6 +6,7 @@ import com.group4.kaoyan.modules.imagequestion.service.ImageQuestionTaskService;
 import com.group4.kaoyan.platform.ai.vision.QuestionVisionClient;
 import com.group4.kaoyan.platform.messaging.RabbitTopologyConfig;
 import com.group4.kaoyan.platform.messaging.service.ConsumeLogService;
+import com.group4.kaoyan.platform.messaging.service.RabbitRetryPublisher;
 import com.rabbitmq.client.Channel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,6 +36,7 @@ public class ImageQuestionTaskConsumer {
     private final ConsumeLogService consumeLogService;
     private final ImageQuestionTaskHandler handler;
     private final ImageQuestionTaskService taskService;
+    private final RabbitRetryPublisher retryPublisher;
 
     @RabbitListener(queues = RabbitTopologyConfig.IMAGE_QUESTION_QUEUE)
     public void consume(ImageQuestionTaskMessage task, Message message, Channel channel) throws IOException {
@@ -69,16 +71,18 @@ public class ImageQuestionTaskConsumer {
             consumeLogService.succeed(begin.logId());
             channel.basicAck(deliveryTag, false);
         } catch (QuestionVisionClient.VisionException e) {
-            onFailure(begin, channel, deliveryTag, taskId, e.getMessage(), e.isRetryable(), e);
+            onFailure(begin, channel, deliveryTag, task, messageId, e.getMessage(), e.isRetryable(), e);
         } catch (Exception e) {
             String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            onFailure(begin, channel, deliveryTag, taskId, reason, true, e);
+            onFailure(begin, channel, deliveryTag, task, messageId, reason, true, e);
         }
     }
 
     private void onFailure(ConsumeLogService.Begin begin, Channel channel, long deliveryTag,
-                           Long taskId, String rawReason, boolean retryable, Exception error)
+                           ImageQuestionTaskMessage task, String messageId,
+                           String rawReason, boolean retryable, Exception error)
             throws IOException {
+        Long taskId = task.getTaskId();
         String reason = brief(rawReason);
         log.error("图片题任务失败 taskId={} retryable={}：{}", taskId, retryable, reason, error);
         consumeLogService.fail(begin.logId(), reason);
@@ -86,8 +90,17 @@ public class ImageQuestionTaskConsumer {
         boolean canRetry = retryable && retry < MAX_RETRY;
         if (canRetry) {
             taskService.markRetry(taskId, reason);
-            // requeue=true：消息回主队列，任务表已记 RETRY_WAIT 与退避时间
-            channel.basicNack(deliveryTag, false, true);
+            try {
+                retryPublisher.publish(
+                        RabbitTopologyConfig.DLX_EXCHANGE,
+                        RabbitTopologyConfig.IMAGE_QUESTION_RETRY_ROUTING_KEY,
+                        task,
+                        messageId);
+                channel.basicAck(deliveryTag, false);
+            } catch (Exception publishError) {
+                log.warn("图片题重试消息投递失败，保留原消息等待重投：{}", publishError.getMessage());
+                channel.basicNack(deliveryTag, false, true);
+            }
             return;
         }
         taskService.markFailed(taskId, reason, false);

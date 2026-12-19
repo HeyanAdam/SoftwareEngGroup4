@@ -4,6 +4,7 @@ import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.common.ErrorCode;
 import com.group4.kaoyan.modules.admin.dashboard.dto.AdminDashboardSummaryVO;
 import com.group4.kaoyan.modules.admin.dashboard.dto.DashboardCardsVO;
+import com.group4.kaoyan.modules.admin.dashboard.dto.DashboardQueueVO;
 import com.group4.kaoyan.modules.admin.dashboard.dto.DashboardSystemVO;
 import com.group4.kaoyan.modules.admin.dashboard.dto.DashboardTrendVO;
 import com.group4.kaoyan.modules.admin.dashboard.service.DashboardStatisticsService;
@@ -68,6 +69,7 @@ public class DashboardSummaryService implements DashboardSummaryProvider {
     private final SystemHealthMetricsService systemHealthMetricsService;
     private final RabbitQueueMetricsService rabbitQueueMetricsService;
     private final OutboxMetricsService outboxMetricsService;
+    private final HikariMetricsService hikariMetricsService;
 
     /**
      * 获取大屏聚合数据。
@@ -138,6 +140,7 @@ public class DashboardSummaryService implements DashboardSummaryProvider {
         SystemHealthMetricsService.SystemHealth health = systemHealthMetricsService.probe();
         RabbitQueueMetricsService.QueueMetrics queues = rabbitQueueMetricsService.probe();
         OutboxMetricsService.OutboxMetrics outbox = outboxMetricsService.probe();
+        HikariMetricsService.HikariMetrics hikari = hikariMetricsService.probe();
 
         DashboardSystemVO system = new DashboardSystemVO();
         system.setMysql(health.mysql());
@@ -148,9 +151,25 @@ public class DashboardSummaryService implements DashboardSummaryProvider {
         system.setDocParseReady(queues.docParseReady());
         system.setDocParseConsumers(queues.docParseConsumers());
         system.setDocParseDlq(queues.docParseDlq());
+        system.setQueues(queues.queues().stream()
+                .map(item -> new DashboardQueueVO(
+                        item.key(),
+                        item.label(),
+                        item.mainQueue(),
+                        item.dlqQueue(),
+                        item.ready(),
+                        item.consumers(),
+                        item.deadLetters()))
+                .toList());
 
         system.setOutboxPending(outbox.pending());
         system.setOutboxFailed(outbox.failed());
+        system.setHikariAvailable(hikari.available());
+        system.setHikariActive((long) hikari.active());
+        system.setHikariIdle((long) hikari.idle());
+        system.setHikariTotal((long) hikari.total());
+        system.setHikariMax((long) hikari.max());
+        system.setHikariWaiting((long) hikari.waiting());
         return system;
     }
 

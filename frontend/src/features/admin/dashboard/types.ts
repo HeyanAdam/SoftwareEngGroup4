@@ -55,6 +55,24 @@ export interface DashboardSystem {
   docParseDlq: number
   outboxPending: number
   outboxFailed: number
+  queues?: DashboardQueue[]
+  hikariAvailable?: boolean
+  hikariActive?: number
+  hikariIdle?: number
+  hikariTotal?: number
+  hikariMax?: number
+  hikariWaiting?: number
+}
+
+/** 单条逻辑队列：主队列 ready / consumers + 对应 DLQ ready。 */
+export interface DashboardQueue {
+  key: string
+  label: string
+  mainQueue: string
+  dlqQueue: string
+  ready: number
+  consumers: number
+  deadLetters: number
 }
 
 /** 大屏聚合响应根对象 */

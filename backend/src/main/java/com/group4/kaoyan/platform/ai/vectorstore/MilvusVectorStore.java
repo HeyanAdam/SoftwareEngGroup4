@@ -338,12 +338,12 @@ public class MilvusVectorStore implements VectorStore, InitializingBean, Disposa
 
     @Override
     public void deleteByDocId(long docId) {
-        deleteByExpr("doc_id == " + docId);
+        deleteByExpr("doc_id == " + docId, true);
     }
 
     @Override
     public void deleteByKbId(long kbId) {
-        deleteByExpr("kb_id == " + kbId);
+        deleteByExpr("kb_id == " + kbId, true);
     }
 
     @Override
@@ -352,11 +352,14 @@ public class MilvusVectorStore implements VectorStore, InitializingBean, Disposa
             return;
         }
         String ids = chunkIds.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(", "));
-        deleteByExpr("chunk_id in [" + ids + "]");
+        deleteByExpr("chunk_id in [" + ids + "]", false);
     }
 
-    private void deleteByExpr(String expr) {
+    private void deleteByExpr(String expr, boolean failWhenUnavailable) {
         if (client == null) {
+            if (failWhenUnavailable) {
+                throw new IllegalStateException("Milvus 客户端未就绪，无法确认向量已删除");
+            }
             return;
         }
         try {

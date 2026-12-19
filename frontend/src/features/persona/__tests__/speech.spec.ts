@@ -1,14 +1,45 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  createRecognizer,
-  isSpeechRecognitionSupported,
+  isPersonaReminder,
+  isReading,
   isSpeechSynthesisSupported,
+  markReading,
+  reminderSpeechText,
+  shouldAutoReadAnswer,
+  shouldAutoSpeakReminder,
+  shouldSpeakReminder,
   speakText,
   SPEECH_TEXT_LIMIT,
   stopSpeaking,
   stripForSpeech,
+  type AutoSpeakEnv,
 } from '../lib/speech'
+import type { PersonaSettings } from '../types'
+import type { UserNotification } from '../../notification/types'
+
+function notification(overrides: Partial<UserNotification> = {}): UserNotification {
+  return {
+    id: 1,
+    type: 'TASK_DUE',
+    title: '任务将截止',
+    content: '快去完成',
+    ...overrides,
+  } as unknown as UserNotification
+}
+
+const SETTINGS: PersonaSettings = {
+  mode: 'gentle',
+  voiceEnabled: true,
+  autoRead: true,
+  speechRate: 0.95,
+}
+
+const ENV: AutoSpeakEnv = {
+  supported: true,
+  pageVisible: true,
+  speechState: 'idle',
+}
 
 describe('stripForSpeech 朗读文本清理', () => {
   it('去掉代码块与行内代码标记', () => {
@@ -40,15 +71,6 @@ describe('语音能力检测（jsdom 无 speechSynthesis）', () => {
     expect(isSpeechSynthesisSupported()).toBe(false)
   })
 
-  it('不支持识别时返回 false，且 start 安全返回 false', () => {
-    expect(isSpeechRecognitionSupported()).toBe(false)
-    const recognizer = createRecognizer({})
-    expect(recognizer.supported).toBe(false)
-    expect(recognizer.start()).toBe(false)
-    expect(() => recognizer.stop()).not.toThrow()
-    expect(recognizer.isRunning()).toBe(false)
-  })
-
   it('不支持时 speakText 不抛错，走 onError', () => {
     const onError = vi.fn()
     expect(() => speakText('你好', { rate: 1, onError })).not.toThrow()
@@ -74,7 +96,6 @@ describe('speakText 有 speechSynthesis 时', () => {
       onstart: (() => void) | null = null
       onend: (() => void) | null = null
       onerror: (() => void) | null = null
-      onboundary: (() => void) | null = null
       constructor(text: string) {
         this.text = text
       }
@@ -108,5 +129,58 @@ describe('speakText 有 speechSynthesis 时', () => {
   it('stopSpeaking 在没有 API 时不抛错', () => {
     vi.stubGlobal('speechSynthesis', undefined)
     expect(() => stopSpeaking()).not.toThrow()
+  })
+})
+
+describe('提醒配置表', () => {
+  it('只有配置表里的通知类型驱动桌宠', () => {
+    expect(isPersonaReminder(notification({ type: 'TASK_DUE' }))).toBe(true)
+    expect(isPersonaReminder(notification({ type: 'DAILY_PLAN' }))).toBe(true)
+    expect(isPersonaReminder(notification({ type: 'WEEKLY_REPORT' }))).toBe(false)
+    expect(isPersonaReminder(null)).toBe(false)
+  })
+
+  it('每日计划只弹气泡，不自动朗读', () => {
+    expect(shouldSpeakReminder(notification({ type: 'TASK_DUE' }))).toBe(true)
+    expect(shouldSpeakReminder(notification({ type: 'TASK_OVERDUE' }))).toBe(true)
+    expect(shouldSpeakReminder(notification({ type: 'DAILY_PLAN' }))).toBe(false)
+  })
+
+  it('提醒文案拼接标题与正文，重复时不重复念', () => {
+    expect(reminderSpeechText(notification({ title: '任务将截止', content: '还有 1 小时' }))).toBe(
+      '任务将截止。还有 1 小时',
+    )
+    expect(reminderSpeechText(notification({ title: '任务将截止', content: '任务将截止' }))).toBe(
+      '任务将截止',
+    )
+  })
+})
+
+describe('自动朗读条件', () => {
+  it('语音开 + 自动朗读开 + 支持 + 页面可见 + 空闲时才允许', () => {
+    expect(shouldAutoReadAnswer(SETTINGS, ENV)).toBe(true)
+    expect(shouldAutoReadAnswer({ ...SETTINGS, autoRead: false }, ENV)).toBe(false)
+    expect(shouldAutoReadAnswer({ ...SETTINGS, voiceEnabled: false }, ENV)).toBe(false)
+    expect(shouldAutoReadAnswer(SETTINGS, { ...ENV, supported: false })).toBe(false)
+    expect(shouldAutoReadAnswer(SETTINGS, { ...ENV, pageVisible: false })).toBe(false)
+    expect(shouldAutoReadAnswer(SETTINGS, { ...ENV, speechState: 'speaking' })).toBe(false)
+  })
+
+  it('提醒自动朗读同时受配置表与设置约束', () => {
+    expect(shouldAutoSpeakReminder(notification({ type: 'TASK_DUE' }), SETTINGS, ENV)).toBe(true)
+    expect(shouldAutoSpeakReminder(notification({ type: 'DAILY_PLAN' }), SETTINGS, ENV)).toBe(false)
+    expect(
+      shouldAutoSpeakReminder(notification({ type: 'TASK_DUE' }), { ...SETTINGS, autoRead: false }, ENV),
+    ).toBe(false)
+  })
+})
+
+describe('全局朗读状态', () => {
+  it('同一时间只标记一条消息为正在朗读', () => {
+    markReading('m1')
+    expect(isReading('m1')).toBe(true)
+    expect(isReading('m2')).toBe(false)
+    markReading(null)
+    expect(isReading('m1')).toBe(false)
   })
 })
