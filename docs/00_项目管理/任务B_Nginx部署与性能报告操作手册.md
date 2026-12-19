@@ -324,23 +324,20 @@ COPY --from=build /app/dist /usr/share/nginx/html
       - "host.docker.internal:host-gateway"
 ```
 
-如果当前部署方式中后端仍在宿主机运行，Nginx 的 upstream 使用：
+当前正式部署使用两个无状态后端容器，Nginx 配置为：
 
 ```nginx
 upstream kaoyan_api {
-    server host.docker.internal:8080;
+    least_conn;
+    server backend-1:8080 max_fails=3 fail_timeout=15s;
+    server backend-2:8080 max_fails=3 fail_timeout=15s;
+    keepalive 32;
 }
 ```
 
-如果重构为后端容器，则改成后端 Compose 服务名，例如：
-
-```nginx
-upstream kaoyan_api {
-    server backend:8080;
-}
-```
-
-不要同时保留两个错误 upstream。
+MySQL、Redis、RabbitMQ、MinIO 等共享状态留在 Compose 内网；`nginx` 通过
+`depends_on` 等待两个后端健康后再启动。宿主机 8080 后端仅保留为本地开发方式，
+答辩容器部署不再使用它。
 
 ### 6.5 启动与检查
 
