@@ -200,6 +200,8 @@ kaoyan:
     config-key: ${KAOYAN_CONFIG_KEY:}
     db-key: ${KAOYAN_DB_KEY:}
     blind-index-key: ${KAOYAN_BLIND_INDEX_KEY:}
+    # JWT(HS256) 签名密钥：生产必须通过 KAOYAN_JWT_SECRET 注入固定值，默认值仅限本地演示
+    jwt-secret: ${KAOYAN_JWT_SECRET:kaoyan-dev-secret-change-me}
     # ========== 接口参数 RSA 解密（安全策略第 4 条）==========
     # Base64 的 PKCS#8 私钥 / X.509 公钥。生产必须用环境变量注入固定密钥：
     # 留空时启动会生成临时密钥对，只适合本地演示，重启后旧密文就解不开了。

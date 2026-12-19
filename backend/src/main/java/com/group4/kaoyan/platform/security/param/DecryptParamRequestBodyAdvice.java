@@ -41,7 +41,7 @@ public class DecryptParamRequestBodyAdvice implements RequestBodyAdvice {
     @Override
     public boolean supports(MethodParameter methodParameter, Type targetType,
                             Class<? extends HttpMessageConverter<?>> converterType) {
-        // 对所有 @RequestBody 生效，真正是否处理由字段上的注解决定
+        // 对所有请求体参数生效，真正是否处理由字段上的注解决定
         return true;
     }
 

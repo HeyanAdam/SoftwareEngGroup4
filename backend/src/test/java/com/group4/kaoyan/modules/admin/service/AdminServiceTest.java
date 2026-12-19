@@ -1,6 +1,8 @@
 package com.group4.kaoyan.modules.admin.service;
 
 import com.group4.kaoyan.common.BizException;
+import com.group4.kaoyan.common.cache.CacheEvictSupport;
+import com.group4.kaoyan.common.cache.PermissionDictionaryCache;
 import com.group4.kaoyan.common.security.AccountStatusGuard;
 import com.group4.kaoyan.common.security.RbacSnapshotCache;
 import com.group4.kaoyan.common.security.RoleConstants;
@@ -31,8 +33,11 @@ class AdminServiceTest {
     private final PermissionMapper permissionMapper = mock(PermissionMapper.class);
     private final RbacSnapshotCache cache = mock(RbacSnapshotCache.class);
     private final AccountStatusGuard accountStatusGuard = mock(AccountStatusGuard.class);
+    private final PermissionDictionaryCache permissionDictionaryCache = mock(PermissionDictionaryCache.class);
+    private final CacheEvictSupport cacheEvictSupport = mock(CacheEvictSupport.class);
     private final AdminService service =
-            new AdminService(userMapper, roleMapper, permissionMapper, cache, accountStatusGuard);
+            new AdminService(userMapper, roleMapper, permissionMapper, cache, accountStatusGuard,
+                    permissionDictionaryCache, cacheEvictSupport);
 
     private SysRole role(long id, String code) {
         SysRole r = new SysRole();

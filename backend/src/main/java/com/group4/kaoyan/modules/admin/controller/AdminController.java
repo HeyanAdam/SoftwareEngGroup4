@@ -70,6 +70,33 @@ public class AdminController {
             String description) {
     }
 
+    public record PermissionCreateReq(
+            @NotBlank(message = "权限标识不能为空")
+            @Pattern(regexp = "[a-z][a-z0-9:-]*", message = "权限标识格式不正确")
+            String permCode,
+            @NotBlank(message = "权限名称不能为空")
+            @Size(max = 64, message = "权限名称不能超过 64 位")
+            String permName,
+            @NotBlank(message = "权限类型不能为空")
+            String permType,
+            Long parentId,
+            @Size(max = 255, message = "路径不能超过 255 位")
+            String path,
+            Integer sort) {
+    }
+
+    public record PermissionUpdateReq(
+            @NotBlank(message = "权限名称不能为空")
+            @Size(max = 64, message = "权限名称不能超过 64 位")
+            String permName,
+            @NotBlank(message = "权限类型不能为空")
+            String permType,
+            Long parentId,
+            @Size(max = 255, message = "路径不能超过 255 位")
+            String path,
+            Integer sort) {
+    }
+
     /**
      * 用户分页列表：参数名与《接口设计文档 V1.1》1.7 节一致（page_num / page_size / status）。
      * keyword 是项目扩展的模糊搜索，不影响文档约定。
@@ -165,6 +192,33 @@ public class AdminController {
     @GetMapping("/permissions")
     public R<List<SysPermission>> permissions() {
         return R.ok(adminService.listPermissions());
+    }
+
+    /** 新增权限点（R3 权限点增删改）。 */
+    @SaCheckPermission("admin:role:update")
+    @AuditLog(module = "admin", action = "CREATE_PERMISSION", resourceType = "PERMISSION")
+    @PostMapping("/permissions")
+    public R<SysPermission> createPermission(@Valid @RequestBody PermissionCreateReq req) {
+        return R.ok(adminService.createPermission(req.permCode(), req.permName(), req.permType(),
+                req.parentId(), req.path(), req.sort()));
+    }
+
+    /** 编辑权限点：permCode 不可改。 */
+    @SaCheckPermission("admin:role:update")
+    @AuditLog(module = "admin", action = "UPDATE_PERMISSION", resourceType = "PERMISSION")
+    @PutMapping("/permissions/{id}")
+    public R<SysPermission> updatePermission(@PathVariable Long id, @Valid @RequestBody PermissionUpdateReq req) {
+        return R.ok(adminService.updatePermission(id, req.permName(), req.permType(),
+                req.parentId(), req.path(), req.sort()));
+    }
+
+    /** 删除权限点：先解除角色授权关系，再删本体。 */
+    @SaCheckPermission("admin:role:update")
+    @AuditLog(module = "admin", action = "DELETE_PERMISSION", resourceType = "PERMISSION")
+    @DeleteMapping("/permissions/{id}")
+    public R<Void> deletePermission(@PathVariable Long id) {
+        adminService.deletePermission(id);
+        return R.ok();
     }
 
     @SaCheckPermission("admin:role:list")

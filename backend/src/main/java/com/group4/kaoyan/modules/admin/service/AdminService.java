@@ -7,6 +7,8 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.common.ErrorCode;
 import com.group4.kaoyan.common.R.PageData;
+import com.group4.kaoyan.common.cache.CacheEvictSupport;
+import com.group4.kaoyan.common.cache.PermissionDictionaryCache;
 import com.group4.kaoyan.common.security.AccountStatusGuard;
 import com.group4.kaoyan.common.security.RbacSnapshotCache;
 import com.group4.kaoyan.common.security.RoleConstants;
@@ -24,6 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -40,6 +44,10 @@ public class AdminService {
     private final RbacSnapshotCache snapshotCache;
     /** 账号状态兜底缓存：禁用/启用后立即生效，不必等 TTL */
     private final AccountStatusGuard accountStatusGuard;
+    /** 权限字典静态热点缓存（M1） */
+    private final PermissionDictionaryCache permissionDictionaryCache;
+    /** 缓存失效支撑：事务后失效 + 延迟双删（M4） */
+    private final CacheEvictSupport cacheEvictSupport;
 
     /**
      * 用户分页列表（参数与文档 1.7 节一致：page_num / page_size / status）。
@@ -170,7 +178,97 @@ public class AdminService {
     }
 
     public List<SysPermission> listPermissions() {
-        return permissionMapper.selectList(Wrappers.<SysPermission>lambdaQuery().orderByAsc(SysPermission::getId));
+        return permissionDictionaryCache.getOrLoad(() ->
+                permissionMapper.selectList(Wrappers.<SysPermission>lambdaQuery().orderByAsc(SysPermission::getId)));
+    }
+
+    /** 允许的权限类型：MENU 菜单 / BUTTON 按钮 / API 接口。 */
+    private static final Set<String> PERMISSION_TYPES = Set.of("MENU", "BUTTON", "API");
+
+    /**
+     * 新增权限点（R3 权限点增删改）。
+     *
+     * <p>permCode 全局唯一且不可重复；permType 限定 MENU/BUTTON/API。
+     * 写入成功后按「事务后失效 + 延迟双删」清掉权限字典缓存。</p>
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public SysPermission createPermission(String permCode, String permName, String permType,
+                                         Long parentId, String path, Integer sort) {
+        String code = normalizePermCode(permCode);
+        if (permissionMapper.selectCount(Wrappers.<SysPermission>lambdaQuery().eq(SysPermission::getPermCode, code)) > 0) {
+            throw new BizException("权限标识已存在");
+        }
+        validatePermType(permType);
+        SysPermission permission = new SysPermission();
+        permission.setPermCode(code);
+        permission.setPermName(permName.trim());
+        permission.setPermType(permType);
+        permission.setParentId(parentId == null ? 0L : parentId);
+        permission.setPath(path);
+        permission.setSort(sort == null ? 0 : sort);
+        permissionMapper.insert(permission);
+        evictPermissionCache();
+        return permission;
+    }
+
+    /**
+     * 编辑权限点：只改名称、类型、上级、路径与排序；permCode 是鉴权引用标识，创建后不可改。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public SysPermission updatePermission(Long id, String permName, String permType,
+                                          Long parentId, String path, Integer sort) {
+        SysPermission existing = permissionMapper.selectById(id);
+        if (existing == null) {
+            throw new BizException("权限点不存在");
+        }
+        validatePermType(permType);
+        SysPermission update = new SysPermission();
+        update.setId(id);
+        update.setPermName(permName.trim());
+        update.setPermType(permType);
+        update.setParentId(parentId == null ? 0L : parentId);
+        update.setPath(path);
+        update.setSort(sort == null ? 0 : sort);
+        permissionMapper.updateById(update);
+        evictPermissionCache();
+        return permissionMapper.selectById(id);
+    }
+
+    /**
+     * 删除权限点：先解除与全部角色的授权关系，再删本体；
+     * 快照缓存全量失效，避免已登录用户在 TTL 内继续持有已删权限。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void deletePermission(Long id) {
+        if (permissionMapper.selectById(id) == null) {
+            throw new BizException("权限点不存在");
+        }
+        permissionMapper.unbindByPermissionId(id);
+        permissionMapper.deleteById(id);
+        snapshotCache.evictAll();
+        evictPermissionCache();
+    }
+
+    private void evictPermissionCache() {
+        cacheEvictSupport.evictWithDoubleDelete(
+                permissionDictionaryCache::evict, CacheEvictSupport.DEFAULT_DOUBLE_DELAY_MILLIS);
+    }
+
+    private void validatePermType(String permType) {
+        if (permType == null || !PERMISSION_TYPES.contains(permType)) {
+            throw new BizException("权限类型必须为 MENU / BUTTON / API");
+        }
+    }
+
+    private String normalizePermCode(String permCode) {
+        if (permCode == null || permCode.isBlank()) {
+            throw new BizException("权限标识不能为空");
+        }
+        String code = permCode.trim().toLowerCase(Locale.ROOT);
+        if (!code.matches("[a-z][a-z0-9:-]*")) {
+            throw new BizException("权限标识格式不正确：小写字母开头，仅含字母、数字、冒号、短横线");
+        }
+        return code;
     }
 
     @Transactional(rollbackFor = Exception.class)

@@ -1,6 +1,7 @@
 package com.group4.kaoyan.modules.today.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.group4.kaoyan.common.cache.CacheTtlPolicy;
 import com.group4.kaoyan.modules.today.dto.TodayOverviewVO;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
@@ -87,7 +88,7 @@ public class TodayCacheService {
         Future<?> future = cacheExecutor.submit(() -> {
             try {
                 redisTemplate.opsForValue()
-                        .set(key, objectMapper.writeValueAsString(overview), TTL);
+                        .set(key, objectMapper.writeValueAsString(overview), CacheTtlPolicy.jittered(TTL));
             } catch (Exception e) {
                 throw new IllegalStateException(e.getMessage(), e);
             }
