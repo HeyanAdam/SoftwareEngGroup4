@@ -1,5 +1,14 @@
 # AI 数字人模块：成员 B 操作文档
 
+> **简化说明（2026-12-19）**：前端已按答辩要求收敛实现，若本文与当前代码不一致，以本节为准；文档中涉及已移除项的章节保留为历史设计记录：  
+> - **形象**：纯内联 SVG + CSS 状态动画（`DigitalAvatar.vue`），**不引入 Live2D / pixi.js / 模型资源 / 逐字口型同步**；  
+> - **语音**：浏览器 `speechSynthesis` TTS 朗读（`lib/speech.ts` 单文件）；**语音识别输入（SpeechRecognition、麦克风按钮）已移除**，交互改为文字输入 + TTS 朗读；  
+> - **桌宠**：固定角落 + 手动拖拽 + 位置记忆（localStorage）+ 暂时隐藏 + 快捷面板 + 提醒气泡；**自动巡游与边界避让已移除**；  
+> - **打卡**：打卡卡片 + 打卡弹窗；**近七天打卡日历条（CheckinCalendarStrip）已移除**（后端 `GET /persona/checkins` 保留但前端不调用）；  
+> - **数据**：无前端 mock（`persona.mock.ts`、`isPersonaMockEnabled` 已删除），始终调用真实接口；后端 `autoMoveEnabled`、`avatarStyle` 字段仍会返回，前端忽略；  
+> - **状态**：仅 `idle` / `thinking` / `speaking`（无 `listening`）。  
+> 已移除项所在章节标题或开头均标注“已移除（2026-12-19）”。
+
 > 文档版本：2026-12-08  
 > 负责人：成员 B（前端数字人与交互）  
 > 建议分支：`feature/persona-frontend`  
@@ -13,11 +22,11 @@
 1. 可见的 2D 数字人形象和状态动画。
 2. 学霸、温柔、严管三种模式的切换和视觉反馈。
 3. 浏览器文字转语音朗读。
-4. 浏览器语音识别输入。
+4. ~~浏览器语音识别输入~~（2026-12-19 简化已移除，保留文字输入 + TTS 朗读）。
 5. 每日打卡和连续打卡展示。
 6. 今日任务、逾期任务和数字人问候。
 7. 在学生端所有主要页面显示一个全局悬浮数字人，类似桌宠。
-8. 桌宠支持手动自由拖动和有边界的自动巡游。
+8. ~~桌宠支持有边界的自动巡游~~（2026-12-19 简化已移除）；桌宠保留固定角落、手动自由拖动与位置记忆。
 9. 聊天页中的数字人朗读、思考和说话状态联动。
 10. 无语音能力、接口失败、无权限等降级状态。
 
@@ -58,20 +67,18 @@ npm run build
 ### 2.3 浏览器能力边界
 
 - 文字转语音使用 `window.speechSynthesis`，现代桌面浏览器普遍支持。
-- 语音识别使用 `SpeechRecognition` 或 `webkitSpeechRecognition`，主要支持 Chrome/Edge。
-- 不支持语音识别时必须隐藏麦克风按钮，不能显示一个永远失败的按钮。
-- 不支持语音合成时仍保留全部文字功能和数字人动画。
-- 用户拒绝麦克风权限时显示一次说明，不循环请求权限。
+- 桌面端常见浏览器均可使用；不支持语音合成时隐藏朗读按钮，但仍保留全部文字功能和数字人动画。
+- ~~语音识别（`SpeechRecognition` / `webkitSpeechRecognition`）与麦克风权限处理~~：2026-12-19 简化已移除，交互改为文字输入 + TTS 朗读。
 
 ## 3. 五天开发顺序
 
 | 日期 | 成员 B 工作 | 当天验收 |
 | --- | --- | --- |
-| 第 1 天 | 建立 `features/persona`、类型、API、Mock、Pinia Store；添加路由和菜单 | 未接后端也能打开 `/persona` 展示 Mock 数据 |
+| 第 1 天 | 建立 `features/persona`、类型、API、Pinia Store；添加路由和菜单 | 页面可打开 `/persona`，接口字段与后端对齐（原 Mock 已移除） |
 | 第 2 天 | 完成 `DigitalAvatar`、模式选择器、页面骨架、全局挂载、手动拖动 | 三种模式视觉明显不同；切换页面时桌宠不重建；拖动不越界 |
 | 第 3 天 | 完成打卡卡、今日概览、连续天数和接口接入 | 打卡成功后刷新仍然生效 |
-| 第 4 天 | 完成 TTS、语音输入、聊天页数字人联动 | 能朗读 AI 回答，语音输入能填入问题 |
-| 第 5 天 | 完成自动巡游、暂停规则、错误态、单测和联调 | 自动巡游不遮挡输入和弹窗，前后端测试通过 |
+| 第 4 天 | 完成 TTS 朗读（`lib/speech.ts`）、聊天页数字人联动 | 能朗读 AI 回答，数字人进入 speaking 状态 |
+| 第 5 天 | 完成提醒气泡、错误态、单测和联调（自动巡游、语音输入、Mock 已取消） | 桌宠不遮挡输入和弹窗，前后端测试通过 |
 
 ## 4. 冻结的接口和类型
 
@@ -91,16 +98,15 @@ export const PERSONA_PATHS = {
 ### 4.2 前端类型
 
 ```ts
-export type PersonaMode = 'SCHOLAR' | 'GENTLE' | 'STRICT'
-export type CheckinMood = 'GREAT' | 'GOOD' | 'NORMAL' | 'LOW'
+export type PersonaMode = 'scholar' | 'gentle' | 'strict'
+export type CheckinMood = 'great' | 'good' | 'normal' | 'low'
+export type PersonaSpeechState = 'idle' | 'thinking' | 'speaking'
 
 export interface PersonaSettings {
   mode: PersonaMode
   voiceEnabled: boolean
   autoRead: boolean
-  autoMoveEnabled: boolean
-  speechRate: number
-  avatarStyle: 'DEFAULT'
+  speechRate: number // 0.70 ~ 1.30
 }
 
 export interface PersonaOverview {
@@ -129,9 +135,16 @@ export interface CheckinResult {
   currentStreakDays: number
   encouragement: string
 }
+
+export const PERSONA_PET_POSITION_KEY = 'kaoyan.persona.pet.position.v1'
+export const PERSONA_PET_HIDDEN_KEY = 'kaoyan.persona.pet.hidden.v1'
 ```
 
-字段名必须与后端完全一致，不要把 `voice_enabled`、`voiceEnabled` 混用。
+说明（2026-12-19 与 `types.ts` 对齐）：
+
+- 前端内部枚举统一小写，`persona.api.ts` 的 `normalizePersonaMode` / `normalizeCheckinMood` 兼容后端大写，提交/保存时再转大写。
+- 后端 `PersonaSettingsVO` 仍返回 `autoMoveEnabled`、`avatarStyle`，简化后的前端**忽略这两个字段**，不再提交。
+- 其余字段名与后端 camelCase 完全一致，不要把 `voice_enabled`、`voiceEnabled` 混用。
 
 ## 5. 前端目录结构
 
@@ -147,21 +160,17 @@ frontend/src/features/persona/
 │   ├── PersonaBubble.vue
 │   ├── PersonaModeSelector.vue
 │   ├── PersonaOverviewCards.vue
+│   ├── CheckinCard.vue
 │   ├── CheckinDialog.vue
-│   ├── CheckinCalendarStrip.vue
 │   └── PersonaPet.vue
-├── mock/
-│   └── persona.mock.ts
 ├── lib/
 │   ├── speech.ts
-│   ├── petMotion.ts
 │   └── persona.copy.ts
 ├── types.ts
 └── __tests__/
     ├── persona.api.spec.ts
-    ├── petMotion.spec.ts
     ├── speech.spec.ts
-    └── PersonaPage.spec.ts
+    └── persona.copy.spec.ts
 ```
 
 新增 Store：
@@ -262,8 +271,7 @@ loading: boolean
 savingSettings: boolean
 checkingIn: boolean
 errorMessage: string
-speechState: 'idle' | 'listening' | 'thinking' | 'speaking'
-petMotionState: 'idle' | 'moving' | 'dragging' | 'paused'
+speechState: 'idle' | 'thinking' | 'speaking'
 pendingChatPrompt: string
 ```
 
@@ -285,8 +293,8 @@ openChatWithPrompt(prompt)
 3. 打卡成功后重新加载 overview 或使用服务端返回值更新连续天数。
 4. 退出登录时清空 `overview` 和 `pendingChatPrompt`。
 5. Store 不直接调用 `speechSynthesis`，语音由组件或 `speech.ts` 管理。
-6. Store 保存服务端的 `autoMoveEnabled`，但不保存每一帧坐标。
-7. 当前坐标和位置恢复由 `petMotion.ts` 管理，手动位置写入 `localStorage`。
+6. Store 不保存 `autoMoveEnabled`（前端已忽略该字段），也不保存每一帧坐标。
+7. 桌宠坐标与隐藏状态由 `PersonaPet.vue` 管理，分别写入 `localStorage` 的 `kaoyan.persona.pet.position.v1`、`kaoyan.persona.pet.hidden.v1`（原 `petMotion.ts` 已移除）。
 
 ## 8. API 层
 
@@ -311,25 +319,15 @@ savePersonaSettings(payload: Partial<PersonaSettings>): Promise<PersonaSettings>
 checkinToday(payload: CheckinPayload): Promise<CheckinResult>
 ```
 
-开发第 1 天，成员 A 后端未完成时，在接口层加入：
-
-```ts
-isPersonaMockEnabled()
-```
-
-建议开关：
-
-```ts
-localStorage.getItem('kaoyan.persona.mock') === 'on'
-```
-
-生产构建不得自动使用 Mock。开发环境接口成功后关闭 Mock，最终联调必须走真实后端。
+2026-12-19 更新：前端 mock 层已删除（`isPersonaMockEnabled`、`localStorage['kaoyan.persona.mock']` 与 `mock/persona.mock.ts` 均不存在），`persona.api.ts` 只保留上述四个真实接口函数，并附带 `normalizePersonaMode`、`normalizeCheckinMood`、`clampSpeechRate` 与 `adaptSettings` / `adaptOverview` / `adaptCheckinResult` 等归一化函数；页面始终调用真实后端，无 Mock 开关。
 
 ## 9. DigitalAvatar 组件
 
 ### 9.1 技术选择
 
 使用内联 SVG 加 CSS 动画，不引入 3D 或人物模型依赖。
+
+> 2026-12-19 简化后确认：`DigitalAvatar.vue` 是唯一形象实现；原 Live2D / pixi.js 依赖、`public/live2d` 模型资源、逐字口型同步（`mouthBus` / `onboundary`）均已移除，状态动画仅由 CSS class 驱动（`idle` 眨眼、`thinking` 光环旋转、`speaking` 嘴型开合）。
 
 理由：
 
@@ -397,7 +395,9 @@ interface Props {
 4. 失败时恢复原模式并提示，不允许 UI 假装成功。
 5. 切换模式后，下一次 AI 答疑自动使用新风格，无需重新登录。
 
-### 10.1 自动巡游开关
+### 10.1 自动巡游开关（已移除，2026-12-19）
+
+> 简化后模式选择器下方不再提供“自动巡游”开关，`PersonaModeSelector.vue` 只保留三模式卡片；本节以下为历史设计记录。
 
 在模式选择器下方增加一个独立开关：
 
@@ -555,7 +555,9 @@ export function stopSpeaking(): void
 
 建议记录最后已朗读的 `serverId` 或 `localId`，防重复。
 
-## 15. 语音输入
+## 15. 语音输入（已移除，2026-12-19）
+
+> 简化后已删除 `SpeechRecognition` 输入与 `ChatComposer.vue` 的麦克风按钮，`PersonaSpeechState` 不再包含 `listening`；用户统一通过文字输入提问，AI 回答由 TTS 朗读。本节以下为历史设计记录。
 
 ### 15.1 兼容类型
 
@@ -705,7 +707,9 @@ kaoyan.persona.pet.position.v1
 
 双击桌宠或点击快捷面板中的“复位”按钮，将其移回右下角。
 
-### 16.3 自动拖动（自动巡游）
+### 16.3 自动拖动（自动巡游）（已移除，2026-12-19）
+
+> 简化后 `PersonaPet.vue` 去掉了自动巡游与边界避让：桌宠固定在角落初始位置，支持手动拖拽、位置记忆（`kaoyan.persona.pet.position.v1`）、窗口变化时夹回安全区、快捷面板“复位”按钮与“暂时隐藏”（`kaoyan.persona.pet.hidden.v1`）。本节以下为历史设计记录。
 
 自动拖动在本功能中定义为“自动巡游”：桌宠在没有用户操作时，自动移动到另一个安全位置的轻量动画。它不等于无限制随机乱跑。
 
@@ -928,7 +932,7 @@ paused
 
 ### 16.5 与聊天页的关系
 
-聊天页不再额外添加一个顶部数字人，复用全局 `PersonaPet`，避免同一页面出现两个桌宠。聊天输入框识别语音时，桌宠进入 `listening`；AI 生成时进入 `thinking`；TTS 播放时进入 `speaking`。
+聊天页不再额外添加一个顶部数字人，复用全局 `PersonaPet`，避免同一页面出现两个桌宠。AI 生成时进入 `thinking`；TTS 播放时进入 `speaking`（原“语音识别时进入 `listening`”已随语音输入移除）。
 
 ### 16.6 朗读按钮
 
@@ -945,7 +949,6 @@ paused
 
 ```text
 chat.sending = true             → thinking
-语音识别正在运行                 → listening
 speechSynthesis 正在播放          → speaking
 其他                              → idle
 ```
@@ -953,10 +956,14 @@ speechSynthesis 正在播放          → speaking
 如果多个状态同时成立，优先级：
 
 ```text
-speaking > listening > thinking > idle
+speaking > thinking > idle
 ```
 
-## 17. Mock 数据
+（`listening` 状态已随语音输入于 2026-12-19 移除。）
+
+## 17. Mock 数据（已移除，2026-12-19）
+
+> 前端已删除 `mock/persona.mock.ts` 与所有 mock 分支，始终调用成员 A 的真实接口；以下为历史设计记录。
 
 成员 A 接口未完成时，准备：
 
@@ -988,45 +995,31 @@ Mock 只用于并行开发和状态演示，最终验收必须关闭 Mock，使�
 | 设置保存失败 | 恢复旧模式，提示失败 |
 | 打卡失败 | 弹窗不关闭，保留用户输入 |
 | 语音合成不支持 | 隐藏朗读按钮，显示文字提示 |
-| 语音识别不支持 | 隐藏麦克风按钮 |
-| 麦克风权限拒绝 | 一次性提示，不循环弹窗 |
 | 任务为空 | 显示去学习计划入口 |
 | 网络断开 | 数字人仍可切换到本地 idle，数据区域显示离线 |
 | 桌宠遮挡控件 | 自动缩小或允许用户隐藏 |
 | 完整页打开 | 隐藏全局桌宠，防止重复展示 |
-| 自动目标点全被遮挡 | 本次原地停留，不强行移动 |
 | 窗口缩小或缩放 | 立即把桌宠夹回安全区域 |
-| 自动巡游中打开弹窗 | 终止当前动画并保持当前位置 |
-| 自动巡游开关保存失败 | 回滚开关并停止或恢复原状态 |
+
+> 2026-12-19：原表中「语音识别不支持」「麦克风权限拒绝」「自动目标点全被遮挡」「自动巡游中打开弹窗」「自动巡游开关保存失败」5 行已随对应功能移除。
 
 ## 19. 前端测试
 
-至少覆盖：
+至少覆盖（2026-12-19 与当前实现同步，共 3 个测试文件）：
 
-1. 三种模式按钮会调用正确 API。
-2. 设置失败时模式回滚。
-3. 未打卡和已打卡 UI 正确。
-4. 打卡失败时弹窗保留。
-5. `isSpeechSynthesisSupported` 不支持时安全返回 false。
-6. `speakText` 会先取消上一段语音。
-7. Markdown 内容朗读前被清理。
-8. 停止生成会停止 TTS。
-9. 语音识别不支持时麦克风按钮不存在。
-10. 语音输入结果填入输入框但不自动发送。
-11. 快捷问题能跳到 `/chat` 并填入草稿。
-12. 页面卸载后不会继续调用已销毁组件的状态。
-13. 桌宠在路由切换后不会重复创建。
-14. `/persona` 页面不显示全局桌宠。
-15. 隐藏桌宠后刷新仍保持隐藏，菜单入口仍可打开完整页。
-16. 手动拖动始终限制在可视区域内。
-17. 拖动超过 5px 不会误触展开面板。
-18. 窗口缩放后桌宠被夹回安全区域。
-19. `autoMoveEnabled=false` 时不创建自动移动定时器。
-20. 输入框聚焦、弹窗打开、页面隐藏时自动移动停止。
-21. `prefers-reduced-motion` 和移动端不执行自动移动。
-22. 自动候选点不会进入被排除的交互区域。
-23. 自动移动被中断后不写回未到达的目标坐标。
-24. 自动移动开关关闭再刷新，服务端状态保持关闭。
+1. 三种模式文案与主色互不相同、未知模式回退温柔模式（`persona.copy.spec.ts`）。
+2. 四种打卡心情选项齐全，数字人三种状态都有中文标签（`persona.copy.spec.ts`）。
+3. 枚举归一：后端大写与文档写法都能接受并统一成小写，非法值回退默认不抛错（`persona.api.spec.ts`）。
+4. `adaptSettings` 按 `PersonaSettingsVO` 解析并忽略已废弃的 `autoMoveEnabled`/`avatarStyle`，语速越界夹到 0.70~1.30（`persona.api.spec.ts`）。
+5. `adaptOverview` / `adaptCheckinResult` 缺失字段兜底；打卡请求体为 camelCase、mood 大写、空字段不下发（`persona.api.spec.ts`）。
+6. `stripForSpeech` 清理代码块、公式、链接、标题、引用与强调标记（`speech.spec.ts`）。
+7. `isSpeechSynthesisSupported` 不支持时返回 false，`speakText` 不抛错并走 `onError`（`speech.spec.ts`）。
+8. `speakText` 朗读前先取消上一段、超长文本截断、空白内容不朗读、`stopSpeaking` 无 API 时不抛错（`speech.spec.ts`）。
+9. 提醒配置表：只有配置表里的通知类型驱动桌宠，每日计划只弹气泡不自动朗读，重复提醒不重复念（`speech.spec.ts`）。
+10. 自动朗读条件：语音开 + 自动朗读开 + 浏览器支持 + 页面可见 + 空闲时才允许（`speech.spec.ts`）。
+11. 全局朗读状态：同一时间只标记一条消息为正在朗读（`speech.spec.ts`）。
+
+> 原 24 条清单中的语音识别、自动巡游、口型联动相关条目及 `petMotion.spec.ts` 已随 2026-12-19 简化删除（`PersonaPage.spec.ts` 也不在当前测试目录中）。
 
 执行：
 
@@ -1053,7 +1046,7 @@ npm run build
 - 大号数字人不遮挡主要按钮。
 - 模式三选一完整可点击。
 - 打卡表单宽度不溢出。
-- 麦克风和发送按钮不重叠。
+- 输入框与发送按钮不重叠（语音识别已移除，不再有麦克风按钮）。
 
 动画必须可有可无：关闭动画后所有内容仍然可理解。
 
@@ -1061,35 +1054,33 @@ npm run build
 
 1. 先接 `GET /persona/settings`，确认枚举和字段。
 2. 再接 `PUT /persona/settings`，验证持久化。
-3. 接 `GET /persona/overview`，替换 Mock 问候和统计。
+3. 接 `GET /persona/overview`，使用真实问候和统计。
 4. 接打卡接口。
 5. 在聊天中切换模式，验证后端回答风格真的变化。
-6. 最后接自动朗读和语音输入。
+6. 最后接自动朗读（语音输入已于 2026-12-19 移除）。
 
 不要等所有页面做完才第一次请求后端。每接完一个接口就做一次刷新和重新登录验证。
 
 ## 22. 完成标准
 
-成员 B 完成必须同时满足：
+成员 B 完成必须同时满足（2026-12-19 简化后口径）：
 
 - `/persona` 路由、菜单和权限正确。
 - 三种模式视觉、文案和接口都不同。
 - 设置、打卡刷新后仍生效。
 - 今日任务和连续打卡使用真实接口数据。
-- 数字人能显示 idle、listening、thinking、speaking 状态。
-- 支持浏览器可朗读 AI 回答，并可停止。
-- 支持浏览器可用的语音输入，不支持时安全降级。
+- 数字人能显示 idle、thinking、speaking 状态（无 listening）。
+- 支持浏览器朗读 AI 回答，并可停止；不支持语音合成时隐藏朗读按钮并降级为文字。
 - 自动朗读不会重复，也不会朗读历史消息。
 - 学生端主要页面显示同一个全局悬浮桌宠，路由切换时不重建。
 - 完整 `/persona` 页面自动隐藏桌宠，避免重复展示。
-- 聊天页与桌宠联动思考、倾听和说话状态。
-- 桌宠支持手动拖动、位置记忆、越界纠正和双击复位。
-- 桌宠支持可关闭的自动巡游，移动位置始终位于安全区域。
-- 输入框聚焦、弹窗、语音/AI 活动、页面隐藏和减弱动画模式下自动巡游停止。
-- 移动端不自动巡游，手动拖动不会遮住主要操作。
+- 聊天页与桌宠联动思考、说话状态。
+- 桌宠支持手动拖动、位置记忆、越界纠正、快捷面板“复位”与“暂时隐藏”（无自动巡游）。
+- 形象为内联 SVG + CSS 状态动画，不依赖 Live2D / pixi.js / 外部模型资源。
+- 交互为文字输入 + TTS 朗读，无语音识别与麦克风权限逻辑。
 - 错误态、空态、无权限和移动端完整。
 - `npm test` 与 `npm run build` 通过。
-- 最终关闭 Mock，使用成员 A 的真实后端完成演示。
+- 前端无 Mock 层，始终使用成员 A 的真实后端完成演示。
 
 ## 23. 演示脚本
 
@@ -1098,18 +1089,14 @@ npm run build
 1. 登录学生账号，从菜单进入“AI 伴学”。
 2. 查看当前温柔模式问候。
 3. 切换到学霸模式，确认视觉、问候和语速变化。
-4. 点击“朗读问候”，数字人进入说话状态。
+4. 点击“朗读问候”，数字人进入说话状态（嘴型开合动画）。
 5. 完成今日打卡，填写状态和 75 分钟学习时间。
 6. 刷新页面，确认模式和打卡仍然存在。
 7. 进入 AI 答疑，问“我数学一直学不会，很焦虑”。
-8. 确认回答是学霸风格的训练建议。
+8. 确认回答是学霸风格的训练建议；回答完成后数字人按设置自动朗读，点击“朗读/停止朗读”可手动控制。
 9. 返回学习计划页，确认右下角仍有同一个桌宠，且显示今日任务和逾期红点。
 10. 手动把桌宠拖到页面中部，刷新后确认位置恢复。
-11. 在开发演示模式点击“立即巡游一次”，确认桌宠在安全区域间平滑移动。
-12. 在 AI 伴学页关闭自动巡游，返回其他页面并刷新，确认桌宠不再自动移动。
-13. 在聊天输入框聚焦时等待，确认桌宠不会自动移动；输入框失焦并等待后才恢复。
-14. 在聊天页完成回答后点击朗读，确认桌宠进入 speaking 状态且拒绝自动移动。
-15. 使用麦克风输入一条问题，确认文字进入输入框但不自动发送。
-16. 进入完整 AI 伴学页，确认右下角悬浮桌宠自动隐藏。
+11. 点击桌宠快捷面板的“暂时隐藏”，刷新后确认仍保持隐藏；菜单入口仍可打开完整页。
+12. 进入完整 AI 伴学页，确认右下角悬浮桌宠自动隐藏。
 
 该脚本全部通过后，AI 数字人模块才算完成。

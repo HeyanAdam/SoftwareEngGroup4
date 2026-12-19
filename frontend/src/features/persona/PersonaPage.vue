@@ -32,7 +32,7 @@
     <div class="persona-page__body" v-loading="persona.loading && !persona.overview">
       <!-- 左栏：数字人 + 问候 + 快捷提问 -->
       <section class="persona-page__stage">
-        <DigitalAvatar :mode="persona.mode" :state="persona.speechState" :avatar-key="avatarKey" size="lg" />
+        <DigitalAvatar :mode="persona.mode" :state="persona.speechState" size="lg" />
 
         <PersonaBubble
           :greeting="greeting"
@@ -59,11 +59,9 @@
       <section class="persona-page__side">
         <PersonaModeSelector
           :current="persona.mode"
-          :auto-move-enabled="autoMoveEnabled"
           :saving="persona.savingSettings"
           :disabled="!persona.overview"
           @select="handleSelectMode"
-          @toggle-auto-move="handleToggleAutoMove"
         />
 
         <PersonaOverviewCards
@@ -74,12 +72,7 @@
           @retry="persona.loadOverview(true)"
         />
 
-        <CheckinCard
-          v-if="persona.overview"
-          :data="persona.overview"
-          :days="persona.checkins"
-          @open="dialogVisible = true"
-        />
+        <CheckinCard v-if="persona.overview" :data="persona.overview" @open="dialogVisible = true" />
       </section>
     </div>
 
@@ -106,7 +99,6 @@ import PersonaOverviewCards from './components/PersonaOverviewCards.vue'
 import CheckinCard from './components/CheckinCard.vue'
 import CheckinDialog from './components/CheckinDialog.vue'
 import { getModeMeta, LOW_MOOD_CHAT_PROMPT, QUICK_PROMPTS } from './lib/persona.copy'
-import { emitMouthPulse } from './lib/mouthBus'
 import { isSpeechSynthesisSupported, speakText, stopSpeaking } from './lib/speech'
 import { usePersonaStore } from '../../app/stores/persona'
 import type { CheckinPayload, PersonaMode } from './types'
@@ -121,8 +113,6 @@ const ttsSupported = isSpeechSynthesisSupported()
 
 const meta = computed(() => getModeMeta(persona.mode))
 const greeting = computed(() => persona.greeting)
-const avatarKey = computed(() => persona.settings?.avatarKey ?? 'avatar_01')
-const autoMoveEnabled = computed(() => persona.settings?.autoMoveEnabled ?? true)
 const voiceEnabled = computed(() => persona.settings?.voiceEnabled ?? true)
 const autoReadEnabled = computed(() => persona.settings?.autoRead ?? false)
 /** 概览整体失败时才显示错误卡，数字人和模式区继续可用 */
@@ -157,14 +147,6 @@ async function handleSelectMode(next: PersonaMode): Promise<void> {
   ElMessage.success(`已切换到${getModeMeta(next).name}`)
 }
 
-async function handleToggleAutoMove(enabled: boolean): Promise<void> {
-  try {
-    await persona.saveSettings({ autoMoveEnabled: enabled })
-  } catch {
-    ElMessage.error(persona.errorMessage || '自动巡游设置保存失败')
-  }
-}
-
 async function handleToggleVoice(value: boolean | string | number): Promise<void> {
   const enabled = Boolean(value)
   try {
@@ -189,7 +171,6 @@ function handleReadGreeting(): void {
   speakText(text, {
     rate: persona.settings?.speechRate ?? 0.95,
     onStart: () => persona.setSpeechState('speaking'),
-    onBoundary: emitMouthPulse,
     onEnd: () => persona.setSpeechState('idle'),
     onError: (message) => {
       persona.setSpeechState('idle')

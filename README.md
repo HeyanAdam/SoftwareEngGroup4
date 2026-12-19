@@ -38,7 +38,7 @@ clone 后直接用 IDEA 打开仓库根目录（Maven 项目会自动导入 back
 
 搜索索引不需要手工初始化：后端启动后会自动检查 `kaoyan_material_read` / `kaoyan_question_read` 别名，缺失时在后台等待 Elasticsearch 就绪并自动全量重建。若当前机器的 MySQL 里还没有已发布资料，搜索服务本身可用但资料结果为空，可按 [knowledge/math1/README.md](knowledge/math1/README.md) 导入并发布内容。
 
-> 搜索页开发环境下默认走真实接口；如果浏览器曾执行过 `localStorage.setItem('sa_search_mock','on')`，会改走前端 Mock 样例数据。排查“为什么只有我能搜”时，先执行 `localStorage.removeItem('sa_search_mock')` 再刷新。
+> 搜索页开发环境下直接走真实接口（原 `sa_search_mock` 前端 Mock 已移除）。
 
 ## 一键启动（Windows）
 

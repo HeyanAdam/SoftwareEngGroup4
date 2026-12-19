@@ -13,20 +13,16 @@
       </el-button>
     </header>
 
-    <CheckinCalendarStrip :days="days" />
-
     <p v-if="tips" class="checkin__tips">{{ tips }}</p>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import CheckinCalendarStrip from './CheckinCalendarStrip.vue'
-import type { CheckinDay, PersonaOverview } from '../types'
+import type { PersonaOverview } from '../types'
 
 interface Props {
   data: PersonaOverview
-  days: CheckinDay[]
 }
 
 const props = defineProps<Props>()

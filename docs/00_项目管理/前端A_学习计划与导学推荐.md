@@ -140,13 +140,13 @@ retry()
 4. `frontend/src/shared/utils/permission.ts`
 5. `frontend/src/shared/constants/permissions.ts`
 6. `frontend/src/features/file/file.api.ts`
-7. `frontend/src/features/file/file.mock.ts`
+7. `frontend/src/features/file/file.error.ts`（原 `file.mock.ts` 已于 2026-12-19 删除）
 
 你需要理解：
 
 - `get/post/patch` 已经自动解包统一响应。
 - 不要新建 axios 实例。
-- Mock 开关应放在 API 层。
+- 接口错误在 API 层统一归一（参考 `file.error.ts`）；项目已移除 Mock 层。
 - 组件不直接写 Mock 分支。
 - 当前用户身份由后端 Token 决定，前端不传 `userId`。
 
