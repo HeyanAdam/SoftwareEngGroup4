@@ -52,7 +52,12 @@
       />
 
       <div class="chat-page__workspace">
-        <div ref="scrollRef" v-loading="chat.loadingMessages" class="chat-page__messages">
+        <div
+          ref="scrollRef"
+          v-loading="chat.loadingMessages"
+          class="chat-page__messages"
+          @scroll.passive="updateAtBottom"
+        >
           <AppEmptyState
             v-if="!chat.messages.length && !chat.loadingMessages"
             title="开始提问"
@@ -66,13 +71,24 @@
             :retry-disabled="chat.sending"
             @retry="handleRetry"
           />
+          <div ref="bottomAnchor" class="chat-page__bottom" aria-hidden="true"></div>
         </div>
+
+        <!-- 用户向上翻历史时不打断阅读，给一个回到底部的入口 -->
+        <button
+          v-if="!atBottom"
+          type="button"
+          class="chat-page__to-latest"
+          title="回到最新消息"
+          @click="scrollToBottom(true)"
+        >
+          回到最新 ↓
+        </button>
 
         <ChatComposer
           ref="composerRef"
           v-model="draft"
           :sending="chat.sending"
-          :disabled="chat.status === 'closed'"
           :kb-id="chat.selectedKbId"
           @send="handleSend"
           @stop="chat.stop"
@@ -155,6 +171,8 @@ const pickerRef = ref<InstanceType<typeof QuestionImagePicker> | null>(null)
 /** 输入框实例：文档解析时切按钮 loading */
 const composerRef = ref<InstanceType<typeof ChatComposer> | null>(null)
 const scrollRef = ref<HTMLDivElement | null>(null)
+/** 底部锚点：消息区自身不可滚（高度被外层撑开）时，用它把整页带到底 */
+const bottomAnchor = ref<HTMLDivElement | null>(null)
 const pageRoot = ref<HTMLElement | null>(null)
 
 // [精读] 所属任务：AI 数字人（聊天页接入点 1：草稿带入）。
@@ -203,6 +221,8 @@ const coachDrawerVisible = ref(false)
 /** 抽屉宽度：桌面 400px，手机 92%（指南第 15 章） */
 const coachDrawerSize = ref('400px')
 let resizeObserver: ResizeObserver | null = null
+/** 端口状态监听解绑函数（组件卸载时释放，避免重复挂接） */
+let disposePortStatus: (() => void) | null = null
 
 function syncViewport(): void {
   pageWidth.value = pageRoot.value?.clientWidth || window.innerWidth
@@ -221,15 +241,32 @@ onMounted(async () => {
     setChatPort(createRealtimeChatClient())
   }
   await chat.init()
+  /**
+   * 端口被 dispose（典型是 dev 热更新换掉 MainLayout）后会停在 closed，
+   * 而且 Store 里的监听已被清空，表现就是输入框永远禁用、发不出消息。
+   * 这里补一层自愈：一旦看到 closed 就重新 connect，把监听挂回去。
+   */
+  const port = getChatPort()
+  if (port.kind === 'realtime') {
+    disposePortStatus = port.onStatusChange?.((status) => {
+      if (status === 'closed') {
+        port.connect?.((message) => chat.handleServerMessage(message))
+      }
+    }) ?? null
+  }
   // Chat Store 已经 connect 过同一个 port；再挂一个监听只收推荐/计划推送
   attachCoachRealtime(getChatPort())
   await loadRealtimeCoach()
+  // 首次进入可能已有会话/消息（Store 跨路由保留），挂载后补一次强制到底
+  void scrollToBottom(true)
 })
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
   resizeObserver = null
   window.removeEventListener('resize', syncViewport)
+  disposePortStatus?.()
+  disposePortStatus = null
 })
 
 /** 连接状态 → 顶部标签 */
@@ -273,10 +310,41 @@ function retryTargetFor(message: ChatViewMessage): string {
   return ''
 }
 
-async function scrollToBottom(): Promise<void> {
+/** 判定“是否贴着底部”：留 80px 容差，避免流式增量把跟随打断 */
+const NEAR_BOTTOM_PX = 80
+const atBottom = ref(true)
+
+function updateAtBottom(): void {
+  const container = scrollRef.value
+  if (!container) return
+  atBottom.value = container.scrollHeight - container.scrollTop - container.clientHeight <= NEAR_BOTTOM_PX
+}
+
+/**
+ * 滚到最新一条。
+ * - 默认只在“本来就贴着底部”时跟随，用户向上翻历史时不强行拉回；
+ * - force=true 用于发送、切会话、首次进入，必须落到最底部；
+ * - 连续两帧再定位，等 Markdown 渲染完高度稳定。
+ */
+async function scrollToBottom(force = false): Promise<void> {
+  if (!force && !atBottom.value) return
   await nextTick()
   const container = scrollRef.value
-  if (container) container.scrollTop = container.scrollHeight
+  if (!container) return
+  const pin = (): void => {
+    if (container.scrollHeight > container.clientHeight + 1) {
+      container.scrollTop = container.scrollHeight
+    } else {
+      // 消息区没有内部滚动条（高度被外层撑开）时，把页面滚到底部锚点
+      bottomAnchor.value?.scrollIntoView({ block: 'end' })
+    }
+    atBottom.value = true
+  }
+  pin()
+  requestAnimationFrame(() => {
+    pin()
+    requestAnimationFrame(pin)
+  })
 }
 
 watch(
@@ -284,13 +352,37 @@ watch(
   () => {
     void scrollToBottom()
   },
+  { flush: 'post' },
+)
+
+/** 消息条数变化（发送、加载历史）也要跟随，长度监听在空消息时不会触发 */
+watch(
+  () => chat.messages.length,
+  () => {
+    void scrollToBottom()
+  },
+  { flush: 'post' },
 )
 
 watch(
   () => chat.activeConversationId,
   () => {
-    void scrollToBottom()
+    atBottom.value = true
+    void scrollToBottom(true)
   },
+  { flush: 'post' },
+)
+
+/** 历史加载结束（含首屏）强制落到底部，避免打开会话时停在最上面 */
+watch(
+  () => chat.loadingMessages,
+  (loading, wasLoading) => {
+    if (wasLoading && !loading) {
+      atBottom.value = true
+      void scrollToBottom(true)
+    }
+  },
+  { flush: 'post' },
 )
 
 /** 切换会话只重新读取用户级推荐池，画像推荐不会随会话丢失 */
@@ -325,7 +417,10 @@ function handleSend(): void {
   const text = draft.value
   if (!text.trim() || chat.sending) return
   draft.value = ''
+  // 发送一律回到底部：哪怕用户刚才在翻历史，也能立刻看到自己这句和回答
+  atBottom.value = true
   void chat.send(text)
+  void scrollToBottom(true)
 }
 
 /** 拍照搜题：识别结果确认后带 imageTaskId 走同一条流式答疑入口 */
@@ -339,12 +434,14 @@ function handleImageQuestionSend(payload: {
   if (chat.sending) return
   pickerVisible.value = false
   draft.value = ''
+  atBottom.value = true
   void chat.send(payload.question, {
     imageTaskId: payload.imageTaskId,
     fileId: payload.fileId,
     previewUrl: payload.previewUrl,
     askedQuestion: payload.askedQuestion,
   })
+  void scrollToBottom(true)
 }
 
 /** 输入框里选了本地图片：展开识别面板并把文件喂进去，不用再点一次 */
@@ -435,6 +532,7 @@ async function handleSelectDoc(file: File): Promise<void> {
 }
 
 .chat-page__workspace {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -444,6 +542,36 @@ async function handleSelectDoc(file: File): Promise<void> {
   border-radius: 22px;
   background: #ffffff;
   box-shadow: var(--app-shadow-card);
+}
+
+/* 回到底部：悬浮在输入框上方，不遮挡消息正文 */
+.chat-page__to-latest {
+  position: absolute;
+  right: 24px;
+  bottom: 104px;
+  z-index: 3;
+  padding: 6px 14px;
+  border: 1px solid color-mix(in srgb, var(--app-color-primary) 30%, #fff);
+  border-radius: 999px;
+  color: var(--app-color-primary-strong);
+  font-size: 12px;
+  line-height: 18px;
+  background: rgb(255 255 255 / 96%);
+  box-shadow: 0 6px 18px rgb(37 57 44 / 12%);
+  cursor: pointer;
+  transition:
+    border-color var(--app-motion-fast) var(--app-ease-standard),
+    background-color var(--app-motion-fast) var(--app-ease-standard);
+}
+
+.chat-page__to-latest:hover {
+  border-color: var(--app-color-primary);
+  background: #f4faf0;
+}
+
+/* 底部锚点：只占 1px，供 scrollIntoView 定位 */
+.chat-page__bottom {
+  height: 1px;
 }
 
 .chat-page__messages {
