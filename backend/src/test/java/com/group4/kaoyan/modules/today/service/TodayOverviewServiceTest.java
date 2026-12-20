@@ -258,7 +258,7 @@ class TodayOverviewServiceTest {
 
     private PersonaOverviewVO persona() {
         PersonaSettingsVO settings = new PersonaSettingsVO(
-                "SCHOLAR", true, true, false, new BigDecimal("1.00"), "DEFAULT");
+                "SCHOLAR", true, true, new BigDecimal("1.00"));
         return new PersonaOverviewVO(settings, "早上好，先完成一项最小任务。", false, 0, 0, 4, 1, 1, 60);
     }
 

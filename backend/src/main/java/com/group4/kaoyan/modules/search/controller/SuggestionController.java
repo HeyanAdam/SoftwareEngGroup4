@@ -1,3 +1,5 @@
+// [精读] 所属任务：全文检索（搜索联想接口）。
+// [精读] 文件定位：GET /api/v1/search/suggestions?q=&subjectCode=，返回知识点/资料/纠错联想（最多 8 条由配置决定）；需要 search:read 权限。
 package com.group4.kaoyan.modules.search.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;

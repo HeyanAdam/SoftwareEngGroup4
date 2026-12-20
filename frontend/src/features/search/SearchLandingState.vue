@@ -55,6 +55,9 @@
 </template>
 
 <script setup lang="ts">
+// [精读] 所属任务：全文检索（搜索前落地页组件）。
+// [精读] 展示内容：最近搜索（来自 localStorage 的 sa_search_recent，可清空）、热门搜索（前端常量）、按科目浏览（是否可点由 /search/subjects 返回的已发布资料数决定）。
+// [精读] 易混：热门搜索只是前端静态引导词，不是真实榜单；后端不提供热门/最近联想，不会从这里下发。
 import { computed } from 'vue'
 import type { SearchSubjectCode, SearchSubjectOption } from './search.types'
 

@@ -1,13 +1,14 @@
 package com.group4.kaoyan.modules.search;
 
+import com.group4.kaoyan.modules.knowledge.entity.KbDocument;
 import com.group4.kaoyan.modules.knowledge.mapper.DocumentMapper;
 import com.group4.kaoyan.modules.search.dto.SearchSubjectsResponse;
 import com.group4.kaoyan.modules.search.service.SearchSubjectService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,8 +22,7 @@ class SearchSubjectServiceTest {
     @DisplayName("408 没有已发布资料时计数为 0，导入后自动大于 0")
     void subjectsComeFromPublishedDocuments() {
         DocumentMapper documentMapper = mock(DocumentMapper.class);
-        when(documentMapper.selectMaps(any()))
-                .thenReturn(List.of(Map.of("subject", "数学一", "doc_count", 5L)));
+        when(documentMapper.selectList(any())).thenReturn(docsOf("数学一", 5));
         SearchSubjectService service = new SearchSubjectService(documentMapper);
 
         SearchSubjectsResponse response = service.subjects();
@@ -38,18 +38,33 @@ class SearchSubjectServiceTest {
     }
 
     @Test
-    @DisplayName("科目值既可能是中文名也可能是编码，统一归一到契约编码")
+    @DisplayName("科目值既可能是中文名也可能是编码，408 子科目与专业课统一归到 CS408")
     void subjectValuesNormalized() {
         DocumentMapper documentMapper = mock(DocumentMapper.class);
-        when(documentMapper.selectMaps(any())).thenReturn(List.of(
-                Map.of("subject", "MATH1", "doc_count", 2L),
-                Map.of("subject", "数学一", "doc_count", 3L),
-                Map.of("subject", "408", "doc_count", 4L)));
+        List<KbDocument> documents = new ArrayList<>();
+        documents.addAll(docsOf("MATH1", 2));
+        documents.addAll(docsOf("数学一", 3));
+        documents.addAll(docsOf("408", 4));
+        documents.addAll(docsOf("数据结构", 2));
+        documents.addAll(docsOf("专业课", 1));
+        when(documentMapper.selectList(any())).thenReturn(documents);
         SearchSubjectService service = new SearchSubjectService(documentMapper);
 
         SearchSubjectsResponse response = service.subjects();
 
+        assertEquals(2, response.subjects().size());
         assertEquals(5L, response.subjects().get(0).documentCount());
-        assertEquals(4L, response.subjects().get(1).documentCount());
+        assertEquals(SearchConstants.SUBJECT_CS408, response.subjects().get(1).code());
+        assertEquals(7L, response.subjects().get(1).documentCount());
+    }
+
+    private static List<KbDocument> docsOf(String subject, int count) {
+        List<KbDocument> documents = new ArrayList<>(count);
+        for (int index = 0; index < count; index++) {
+            KbDocument document = new KbDocument();
+            document.setSubject(subject);
+            documents.add(document);
+        }
+        return documents;
     }
 }

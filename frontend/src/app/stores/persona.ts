@@ -1,6 +1,12 @@
 /**
  * AI 伴学数字人 Store
  *
+ * 【精读】所属任务：AI 数字人（前端全局状态）。
+ * 【精读】文件定位：overview 是唯一数据源，settings/mode/greeting/hasOverdue 都是它的 computed 派生；所有 persona 组件只读这里，不各自发请求。
+ * 【精读】核心链路：loadOverview(force=false) 带 loaded 短路 + loading 互斥（页面挂载只拉一次，打卡/显式刷新才 force）；saveSettings 成功后用服务端返回值覆盖 overview.settings；checkin 成功后再 loadOverview(true) 重拉连签。
+ * 【精读】易混：pendingChatPrompt 只是“从数字人跳到聊天时带过去的问题”，ChatPage 用 consumePendingPrompt 取走并清空，不自动发送；speechState 是给动画用的三态，Store 自己不调 speechSynthesis。
+ * 【精读】边界：petHidden 持久化在 localStorage(kaoyan.persona.pet.hidden.v1)，桌宠坐标不进 Store；acceptReminder 用 acceptedReminderIds 保证同一条通知只弹一次，activeReminder 只是当前展示项。
+ *
  * 几条硬规则（组件不再各自判断）：
  * 1. loadOverview 是页面进入时的唯一总数据请求，不额外再拉 settings；
  * 2. 设置保存成功后一律用接口返回值覆盖，不做「本地先改再等失败回滚」的假成功；
@@ -54,8 +60,8 @@ export const usePersonaStore = defineStore('persona', () => {
   const mode = computed<PersonaMode>(() => overview.value?.settings.mode ?? 'gentle')
   const greeting = computed(() => overview.value?.greeting ?? '')
   const hasOverdue = computed(() => (overview.value?.overdueTaskCount ?? 0) > 0)
-  const isEmptyTasks = computed(() => (overview.value?.todayTaskCount ?? 0) === 0)
 
+  // [精读] 唯一总请求：loading 期间重入直接返回（避免并发），loaded 之后再调用不 force 也直接返回；force=true 只用于打卡后刷新和手动重试。
   async function loadOverview(force = false): Promise<void> {
     if (loading.value) return
     if (loaded.value && !force) return
@@ -71,6 +77,7 @@ export const usePersonaStore = defineStore('persona', () => {
     }
   }
 
+  // [精读] 不做乐观更新：把 patch 交给后端，回来用返回值合并 settings；失败会 throw，由组件决定是否回滚表单，同时把错误写进 errorMessage。
   /** 只更新设置：成功以服务端返回为准，失败抛出由组件提示并回滚 UI */
   async function saveSettings(patch: Partial<PersonaSettings>): Promise<PersonaSettings | null> {
     if (savingSettings.value) return null
@@ -100,6 +107,7 @@ export const usePersonaStore = defineStore('persona', () => {
     }
   }
 
+  // [精读] 打卡 = 写入 + 重拉：先 PUT 今天（服务端 upsert），再 force 刷新 overview，前端不自己给连签 +1。
   async function checkin(payload: CheckinPayload): Promise<CheckinResult | null> {
     if (checkingIn.value) return null
     checkingIn.value = true
@@ -138,6 +146,7 @@ export const usePersonaStore = defineStore('persona', () => {
     else localStorage.removeItem(PERSONA_PET_HIDDEN_KEY)
   }
 
+  // [精读] 桌宠提醒入口：类型不在 PERSONA_REMINDER_CONFIG（isPersonaReminder 已过滤）或同 id 已接收过都返回 null；同一次登录会话内只接收一次，reset 才清空。
   /** 只接受适合桌宠展示的实时通知；同一条通知只接收一次。 */
   function acceptReminder(notification: UserNotification | null | undefined): UserNotification | null {
     if (!isPersonaReminder(notification) || acceptedReminderIds.has(notification.id)) return null
@@ -151,6 +160,7 @@ export const usePersonaStore = defineStore('persona', () => {
     activeReminder.value = null
   }
 
+  // [精读] 退出登录调用：清空 overview/pendingChatPrompt/activeReminder 与去重集合，并复位 loaded，下次进入页面会重新拉取。
   function reset(): void {
     overview.value = null
     loading.value = false
@@ -179,7 +189,6 @@ export const usePersonaStore = defineStore('persona', () => {
     mode,
     greeting,
     hasOverdue,
-    isEmptyTasks,
     loadOverview,
     saveSettings,
     setMode,

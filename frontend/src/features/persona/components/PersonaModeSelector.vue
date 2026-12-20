@@ -29,6 +29,10 @@
 </template>
 
 <script setup lang="ts">
+// [精读] 所属任务：AI 数字人（模式选择器）。
+// [精读] 文件定位：遍历 PERSONA_MODES 渲染三张卡（不用下拉），受控组件——current 来自 Store，点击只 emit('select', mode)，本组件不调接口。
+// [精读] 答辩要点：点击后整个 radio 组 disabled、仅 pending 那张卡转 loading；成功失败由 PersonaPage/Store 用服务端结果刷新或提示，本组件不乐观改 current。
+// [精读] 易混：pending 只是本地“正在提交哪一张”的视觉标记，不是当前生效模式；saving 由父组件传 persona.savingSettings。
 import { ref } from 'vue'
 import { Loading } from '@element-plus/icons-vue'
 import { PERSONA_MODES } from '../lib/persona.copy'

@@ -51,6 +51,9 @@ import java.util.stream.Collectors;
  * <p>发布门禁：文档必须是 READY、所属知识库已发布、至少绑定一个 PRIMARY 知识点、
  * 且存在切片；未绑定知识点的文档不能发布（契约 14）。</p>
  */
+// [精读] 所属任务：全文检索（外部接入点：内容管理写侧同步）。
+// [精读] 文件定位：文档元数据修改、发布、撤回、切片修改、删除等写操作在业务事务内调用 SearchIndexSyncProducer.materialUpsert / materialDelete，只写 sys_message_outbox，不直接写 ES；由 Outbox → RabbitMQ → SearchIndexSyncConsumer 幂等落到索引（以当前发布状态为准）。
+// [精读] 易混：撤回/删除走 materialDelete；未发布或已撤回的文档即使调 materialUpsert，消费者按当前状态也会把旧切片删掉。
 @Slf4j
 @Service
 @RequiredArgsConstructor

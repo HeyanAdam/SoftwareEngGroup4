@@ -1,3 +1,5 @@
+// [精读] 所属任务：文件分片与断点续传（file_upload_part 表 Mapper）。
+// [精读] 关键 SQL：upsertPart 依赖唯一键 (session_id, part_number) 幂等写入；selectUploadedNumbers 查已落库分片序号，是计算 missingParts 与合并前查漏的唯一数据来源。
 package com.group4.kaoyan.modules.file.mapper;
 
 import org.apache.ibatis.annotations.Mapper;

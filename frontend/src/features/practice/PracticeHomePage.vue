@@ -1,5 +1,5 @@
 <template>
-  <div class="practice-home" data-persona-avoid>
+  <div class="practice-home">
     <AppPageHeader title="刷题练习" description="选择一个题库，系统会从你尚未完成的题目继续">
       <template #actions>
         <el-button size="small" :loading="loading" @click="loadBanks">刷新进度</el-button>

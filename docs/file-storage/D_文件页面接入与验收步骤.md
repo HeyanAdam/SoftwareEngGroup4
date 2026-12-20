@@ -1,5 +1,7 @@
 # 人员 D：文件页面接入与验收操作指南
 
+> **历史记录（2026-12-19）**：本文是文件存储阶段的设计/操作记录，正文保留历史内容；**当前实现以代码与 [`三任务当前实现索引`](../00_项目管理/三任务当前实现索引.md) 为准**。已过时项：`file.http.ts`、`file.mock.ts`、`UploadTaskCenter.vue`、`FilePage.vue`、`UploadEntry.vue`、`FileTable.vue` 已删除；文件接口统一走 `shared/api/request.ts`，错误归一化在 `file.error.ts`；不再提供独立文件页面（`/learn/files` 重定向 `/learn/docs`），分片上传唯一业务入口是 `features/interview/lib/upload.ts`（复试录制）。
+
 > 读者：文件功能集成负责人 D、产品和验收人员
 > 目标：完成文件管理页面、业务入口、端到端联调和最终验收
 > 工作方式：D 维护集成分支，统一接收 A、B、C 的 Pull Request

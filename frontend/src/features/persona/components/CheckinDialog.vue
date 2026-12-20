@@ -61,6 +61,10 @@
 </template>
 
 <script setup lang="ts">
+// [精读] 所属任务：AI 数字人（打卡弹窗）。
+// [精读] 文件定位：表单只管收集 mood / studyMinutes / note 并 emit('submit', CheckinPayload)；submitting、error 全由父组件传入，组件不自己调接口、不自己关弹窗。
+// [精读] 答辩要点：每次打开（watch modelValue 变 true）重置三个字段并把学习分钟预填为 defaultMinutes（父组件传 overview.estimatedStudyMinutes）；提交时 studyMinutes>0 才带，note trim 后非空才带；error 有值时弹窗保持打开、输入保留。
+// [精读] 易混：mood==='low' 时只显示 LOW_MOOD_TIP 与“我想和 AI 聊聊”按钮（emit('chat') 由页面带 LOW_MOOD_CHAT_PROMPT 跳 /chat），前端不做任何心理危机判定；Mood 小写，发请求前由 persona.api buildCheckinBody 转大写。
 import { ref, watch } from 'vue'
 import { CHECKIN_NOTE_LIMIT, LOW_MOOD_TIP, MOOD_OPTIONS } from '../lib/persona.copy'
 import type { CheckinMood, CheckinPayload } from '../types'
@@ -106,14 +110,13 @@ watch(
   },
 )
 
+// [精读] 只组装必填 mood，可选字段为空就不传（让后端按缺省逻辑处理 studyMinutes，而不是传 0 覆盖）。
 function handleSubmit(): void {
   const payload: CheckinPayload = { mood: mood.value }
   if (studyMinutes.value > 0) payload.studyMinutes = studyMinutes.value
   if (note.value.trim()) payload.note = note.value.trim()
   emit('submit', payload)
 }
-
-defineExpose({ mood, note })
 </script>
 
 <style scoped>

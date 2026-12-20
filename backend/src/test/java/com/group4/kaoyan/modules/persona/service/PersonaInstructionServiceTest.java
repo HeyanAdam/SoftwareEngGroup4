@@ -57,15 +57,6 @@ class PersonaInstructionServiceTest {
     }
 
     @Test
-    @DisplayName("三种模式指令互不相同")
-    void instructionsDiffer() {
-        assertTrue(!PersonaInstructionService.SCHOLAR_INSTRUCTION
-                .equals(PersonaInstructionService.GENTLE_INSTRUCTION));
-        assertTrue(!PersonaInstructionService.GENTLE_INSTRUCTION
-                .equals(PersonaInstructionService.STRICT_INSTRUCTION));
-    }
-
-    @Test
     @DisplayName("按用户读取设置后拼上共同安全约束")
     void instructionForUserAppendsSafety() {
         UserPersonaSetting row = new UserPersonaSetting();

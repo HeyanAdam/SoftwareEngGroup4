@@ -18,6 +18,9 @@
 </template>
 
 <script setup lang="ts">
+// [精读] 所属任务：AI 数字人（打卡状态卡片）。
+// [精读] 文件定位：展示 data.todayCheckedIn / weekCheckinCount / currentStreakDays，按钮只 emit('open')，真正提交在 CheckinDialog + Store.checkin。
+// [精读] 易混：tips 里的“连续天数 +1”只是提示文案（还没发生），真实连签以服务端返回为准（打卡后 loadOverview 重拉）；若今天已打卡，连签天数已含今天，所以直接返回空串。
 import { computed } from 'vue'
 import type { PersonaOverview } from '../types'
 

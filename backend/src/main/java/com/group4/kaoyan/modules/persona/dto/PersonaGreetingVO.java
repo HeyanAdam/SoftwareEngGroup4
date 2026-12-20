@@ -1,3 +1,4 @@
+// [精读] 所属任务：AI 数字人（DTO：问候语内部产物）。personaGreetingService.greeting 返回它，PersonaOverviewService 只把 greeting 字段拼进 PersonaOverviewVO；period 仅保留便于单测断言时段。
 package com.group4.kaoyan.modules.persona.dto;
 
 /**

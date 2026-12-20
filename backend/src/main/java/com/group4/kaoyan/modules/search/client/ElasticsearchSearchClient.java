@@ -1,3 +1,6 @@
+// [精读] 所属任务：全文检索（ES 低层客户端封装）。
+// [精读] 文件定位：用 Spring RestClient 直发 HTTP 调 ES（不引官方 Java Client）；封装 ping/createIndex/deleteIndex/refresh/search/count/bulk/deleteByTerm/aliases 操作；所有异常统一转 SearchUnavailableException，上层只感知“可用/不可用”。
+// [精读] 答辩要点：索引读写都通过别名而非物理索引名；bulk 错误处理需看 request(...) 内部实现。
 package com.group4.kaoyan.modules.search.client;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -51,10 +54,6 @@ public class ElasticsearchSearchClient {
         } catch (Exception e) {
             return false;
         }
-    }
-
-    public boolean indexExists(String index) {
-        return request("HEAD", "/" + index, null, true) != null;
     }
 
     public void createIndex(String index, String mappingJson) {
@@ -140,6 +139,25 @@ public class ElasticsearchSearchClient {
         }
         node.fieldNames().forEachRemaining(indices::add);
         return indices;
+    }
+
+    /**
+     * 读取别名指向索引的 mapping 字段名集合（properties 的第一层 key）。
+     * 用于启动自举时判断现有索引是否还是当前代码对应的 mapping；别名不存在返回空集。
+     */
+    public Set<String> aliasMappingFields(String alias) {
+        JsonNode node = request("GET", "/" + alias + "/_mapping", null, true);
+        Set<String> fields = new LinkedHashSet<>();
+        if (node == null) {
+            return fields;
+        }
+        for (JsonNode index : node) {
+            JsonNode properties = index.path("mappings").path("properties");
+            if (properties.isObject()) {
+                properties.fieldNames().forEachRemaining(fields::add);
+            }
+        }
+        return fields;
     }
 
     /** 一次 _aliases 请求原子切换读写别名；旧索引保留，便于回滚和排查。 */

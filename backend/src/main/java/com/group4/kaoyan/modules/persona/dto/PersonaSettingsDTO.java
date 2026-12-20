@@ -1,9 +1,10 @@
+// [精读] 所属任务：AI 数字人（DTO：PUT /persona/settings 入参）。
+// [精读] 易混：全部字段可空，null 语义是“沿用当前值”；mode 注解只认大写 SCHOLAR|GENTLE|STRICT（服务端还会再 trim+upper 并校验一次）；speechRate 0.70~1.30 由注解与服务层双保险；旧的 autoMoveEnabled/avatarStyle 已在下线清理中彻底删除。
 package com.group4.kaoyan.modules.persona.dto;
 
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 
@@ -18,10 +19,7 @@ public record PersonaSettingsDTO(
         String mode,
         Boolean voiceEnabled,
         Boolean autoRead,
-        Boolean autoMoveEnabled,
         @DecimalMin(value = "0.70", message = "语速不能低于 0.70")
         @DecimalMax(value = "1.30", message = "语速不能高于 1.30")
-        BigDecimal speechRate,
-        @Size(max = 64, message = "形象样式不能超过 64 位")
-        String avatarStyle) {
+        BigDecimal speechRate) {
 }

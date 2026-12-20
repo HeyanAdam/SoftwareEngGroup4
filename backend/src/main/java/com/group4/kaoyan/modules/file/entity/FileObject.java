@@ -1,3 +1,5 @@
+// [精读] 所属任务：文件分片与断点续传（文件元数据实体，表 file_object）。
+// [精读] 字段要点：ownerUserId 归属人（所有查询都带它做越权校验）；scene 文件场景；objectKey 是 MinIO 里的正式对象键；sha256 是秒传键；status 只有 READY 才能下载/复用；deleted=1 为逻辑删除（delete 方法还会删 MinIO 对象）。
 package com.group4.kaoyan.modules.file.entity;
 
 import com.group4.kaoyan.common.mybatis.TimedEntity;

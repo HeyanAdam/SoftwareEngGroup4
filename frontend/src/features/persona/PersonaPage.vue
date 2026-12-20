@@ -88,6 +88,11 @@
 </template>
 
 <script setup lang="ts">
+// [精读] 所属任务：AI 数字人（/persona 页面外壳）。
+// [精读] 文件定位：只做编排，不存业务状态：onMounted 调 persona.loadOverview() 拉唯一总数据，子组件全部读 Store；页面本身只管弹窗开关、提示语和跳聊天。
+// [精读] 核心链路：handleSelectMode → persona.setMode（失败提示并保持原模式）；handleToggleVoice/AutoRead → saveSettings（voice 关闭时 stopCurrentSpeech）；handleReadGreeting 手动朗读问候语（startSpeech + 固定 token `persona:greeting`，与聊天/提醒共用同一状态机）；handleCheckin → persona.checkin（成功提示服务端 encouragement，失败保留弹窗与输入）。
+// [精读] 易混：route.query.checkin==='1' 是桌宠「去打卡」带过来的，onMounted 和 watch 各处理一次（页面已挂载时再点也生效）；overviewError 仅在 overview 为空时透出，局部失败不挡形象和模式区。
+// [精读] 边界：onBeforeUnmount 必须 stopCurrentSpeech()，否则离开页面后朗读器还在念；ttsSupported 只是隐藏朗读按钮的依据，真正兜底在 speech.ts。
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -99,7 +104,7 @@ import PersonaOverviewCards from './components/PersonaOverviewCards.vue'
 import CheckinCard from './components/CheckinCard.vue'
 import CheckinDialog from './components/CheckinDialog.vue'
 import { getModeMeta, LOW_MOOD_CHAT_PROMPT, QUICK_PROMPTS } from './lib/persona.copy'
-import { isSpeechSynthesisSupported, speakText, stopSpeaking } from './lib/speech'
+import { isSpeechSynthesisSupported, startSpeech, stopCurrentSpeech } from './lib/speech'
 import { usePersonaStore } from '../../app/stores/persona'
 import type { CheckinPayload, PersonaMode } from './types'
 
@@ -110,16 +115,19 @@ const persona = usePersonaStore()
 const dialogVisible = ref(false)
 const checkinError = ref('')
 const ttsSupported = isSpeechSynthesisSupported()
+/** 问候语朗读的固定 token：不占聊天消息的 localId，但同样受全局单读约束 */
+const GREETING_SPEECH_TOKEN = 'persona:greeting'
 
 const meta = computed(() => getModeMeta(persona.mode))
 const greeting = computed(() => persona.greeting)
 const voiceEnabled = computed(() => persona.settings?.voiceEnabled ?? true)
-const autoReadEnabled = computed(() => persona.settings?.autoRead ?? false)
+const autoReadEnabled = computed(() => persona.settings?.autoRead ?? true)
 /** 概览整体失败时才显示错误卡，数字人和模式区继续可用 */
 const overviewError = computed(() =>
   persona.overview ? '' : persona.errorMessage,
 )
 
+// [精读] 进入页面：先拉 overview（Store 内 loaded/loading 会防重复），再看 query 决定是否直接开打卡弹窗。
 onMounted(() => {
   void persona.loadOverview()
   // 桌宠「去打卡」带 query 进来，直接开弹窗
@@ -134,8 +142,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
-  stopSpeaking()
-  persona.setSpeechState('idle')
+  stopCurrentSpeech()
 })
 
 async function handleSelectMode(next: PersonaMode): Promise<void> {
@@ -151,7 +158,7 @@ async function handleToggleVoice(value: boolean | string | number): Promise<void
   const enabled = Boolean(value)
   try {
     await persona.saveSettings({ voiceEnabled: enabled })
-    if (!enabled) stopSpeaking()
+    if (!enabled) stopCurrentSpeech()
   } catch {
     ElMessage.error(persona.errorMessage || '语音设置保存失败')
   }
@@ -166,19 +173,15 @@ async function handleToggleAutoRead(value: boolean | string | number): Promise<v
   }
 }
 
+// [精读] 手动朗读问候语：走 speech.ts 唯一入口 startSpeech（固定 token，不判五条件、不入 attempted 去重），会先停掉正在朗读的聊天/提醒，rate 由 startSpeech 读设置。
 function handleReadGreeting(): void {
   const text = greeting.value || meta.value.fallbackGreeting
-  speakText(text, {
-    rate: persona.settings?.speechRate ?? 0.95,
-    onStart: () => persona.setSpeechState('speaking'),
-    onEnd: () => persona.setSpeechState('idle'),
-    onError: (message) => {
-      persona.setSpeechState('idle')
-      ElMessage.warning(message)
-    },
+  startSpeech(GREETING_SPEECH_TOKEN, text, {
+    onError: (message) => ElMessage.warning(message),
   })
 }
 
+// [精读] 提交打卡：成功即关弹窗并弹服务端返回的鼓励语（不是前端拼的）；失败只写 checkinError，弹窗保持打开供用户修改重试。
 async function handleCheckin(payload: CheckinPayload): Promise<void> {
   checkinError.value = ''
   try {

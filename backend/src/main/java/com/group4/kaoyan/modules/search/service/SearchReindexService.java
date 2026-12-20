@@ -1,3 +1,5 @@
+// [精读] 所属任务：全文检索（异步重建入口）。
+// [精读] 作用：@Async("searchReindexExecutor") 提交 SearchIndexService.reindex，返回 CompletableFuture 给 SearchAdminController 转成异步 HTTP 响应；真正重建逻辑在 SearchIndexService。
 package com.group4.kaoyan.modules.search.service;
 
 import com.group4.kaoyan.modules.search.dto.ReindexRequest;

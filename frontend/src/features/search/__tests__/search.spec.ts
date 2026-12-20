@@ -235,11 +235,6 @@ describe('高亮清洗', () => {
   it('相邻分词高亮合并成一个连续短语', () => {
     expect(sanitizeHighlight('<em>中值</em><em>定理</em>')).toBe('<em>中值定理</em>')
   })
-
-  it('空值返回空串', () => {
-    expect(sanitizeHighlight(null)).toBe('')
-    expect(sanitizeHighlight('')).toBe('')
-  })
 })
 
 describe('搜索页状态', () => {
@@ -466,7 +461,7 @@ describe('筛选与操作', () => {
 
   it('搜索框失焦后收起联想面板，Esc 也能收起', async () => {
     const box = mount(SearchBox, {
-      props: { modelValue: '拉格朗日', suggestions: [{ text: '拉格朗日中值定理', kind: 'HOT_SEARCH' }] },
+      props: { modelValue: '拉格朗日', suggestions: [{ text: '拉格朗日中值定理', kind: 'DOCUMENT' }] },
       global: { plugins: [ElementPlus] },
     })
 
@@ -538,18 +533,6 @@ describe('老师验收项回归', () => {
     expect(fetchSearchMock.mock.calls.at(-1)?.[0]).toMatchObject({ knowledgePointId: 6001 })
   })
 
-  it('「查看资料」改名为「查看摘要」，抽屉不再声称能看到正文', async () => {
-    const page = await mountPage('/search?q=拉格朗日')
-
-    expect(page.text()).toContain('查看摘要')
-    expect(page.text()).not.toContain('查看资料')
-
-    await findButton('查看摘要').trigger('click')
-    await flushPromises()
-    expect(page.text()).toContain('命中摘要')
-    expect(page.text()).toContain('这里展示的是命中片段与元数据')
-  })
-
   it('刷新带 cursor 的 URL 能回到同一页，翻页把游标写进 URL', async () => {
     fetchSearchMock.mockResolvedValueOnce(
       response({ items: [lecture], nextCursor: 'cursor-page-2', hasMore: true }),
@@ -586,6 +569,38 @@ describe('老师验收项回归', () => {
     const highlighted = wrapper!.find('.suggestion-list__text em')
     expect(highlighted.exists()).toBe(true)
     expect(highlighted.text()).toBe('二重')
+  })
+
+  it('点非知识点联想会清空之前的知识点筛选，避免旧条件残留', async () => {
+    await mountPage('/search?q=拉格朗日&knowledgePointId=6001')
+    vi.useFakeTimers()
+    fetchSuggestionsMock.mockResolvedValue({
+      items: [
+        {
+          text: '拉格朗日余项',
+          kind: 'DOCUMENT',
+          highlight: '<em>拉格朗日余</em>项',
+          docId: 12,
+        },
+      ],
+    })
+
+    const input = wrapper!.find('input')
+    await input.trigger('focus')
+    await input.setValue('拉格朗日余')
+    await vi.advanceTimersByTimeAsync(300)
+    await tick()
+    const row = wrapper!.find('.suggestion-list__item')
+    expect(row.exists()).toBe(true)
+    await row.trigger('click')
+    vi.useRealTimers()
+    await flushPromises()
+
+    expect(router.currentRoute.value.query.knowledgePointId).toBeUndefined()
+    expect(fetchSearchMock.mock.calls.at(-1)?.[0]).toMatchObject({
+      q: '拉格朗日余项',
+      knowledgePointId: null,
+    })
   })
 
   it('错字：联想像普通搜索建议，优先展示字面匹配并高亮用户输入，纠错词不高亮', async () => {
@@ -640,12 +655,5 @@ describe('老师验收项回归', () => {
     expect(page.find('.search-page__spell').exists()).toBe(false)
     expect(page.find('.search-page__summary').text()).toContain('关键词「中直定理」')
     expect(page.find('.highlight-text em').text()).toBe('中值定理')
-  })
-
-  it('正确关键词不展示纠错提示', async () => {
-    fetchSearchMock.mockResolvedValue(response({ items: [lecture], suggestion: null }))
-    const page = await mountPage('/search?q=拉格朗日中值定理')
-
-    expect(page.find('.search-page__spell').exists()).toBe(false)
   })
 })

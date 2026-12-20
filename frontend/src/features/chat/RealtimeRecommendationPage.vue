@@ -1,5 +1,5 @@
 <template>
-  <div class="recommendation-page" data-persona-avoid>
+  <div class="recommendation-page">
     <AppPageHeader
       title="学习推荐"
       description="结合实时学习画像、近期提问、错题和知识点掌握度，给出当前最值得完成的一步。"

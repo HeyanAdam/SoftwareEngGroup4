@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -68,15 +69,19 @@ class SuggestionServiceTest {
 
         ArgumentCaptor<String> indices = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<Map<String, Object>> body = ArgumentCaptor.forClass(Map.class);
-        verify(client).search(indices.capture(), body.capture());
-        assertEquals("kaoyan_material_read,kaoyan_question_read", indices.getValue());
-        Map<?, ?> items = (Map<?, ?>) body.getValue().get("suggest");
+        // ALL 模式会先发一条 subjectCode 聚合查询（补齐索引里实际存在的科目码），再发 completion 查询
+        verify(client, atLeastOnce()).search(indices.capture(), body.capture());
+        int completionCall = completionCallIndex(body.getAllValues());
+        assertEquals("kaoyan_material_read,kaoyan_question_read",
+                indices.getAllValues().get(completionCall));
+        Map<String, Object> completionBody = body.getAllValues().get(completionCall);
+        Map<?, ?> items = (Map<?, ?>) completionBody.get("suggest");
         Map<?, ?> entry = (Map<?, ?>) items.get("items");
         assertEquals("二重", entry.get("prefix"));
         assertEquals("suggest", ((Map<?, ?>) entry.get("completion")).get("field"));
         assertEquals(List.of("MATH1", "CS408"),
                 ((Map<?, ?>) ((Map<?, ?>) entry.get("completion")).get("contexts")).get("subject"));
-        assertFalse(body.getValue().toString().contains("LIKE"));
+        assertFalse(completionBody.toString().contains("LIKE"));
     }
 
     @Test
@@ -93,6 +98,33 @@ class SuggestionServiceTest {
 
         assertEquals("<em>二重</em>积分的计算", response.items().get(0).highlight());
         assertEquals("二重积分的计算", response.items().get(0).text());
+    }
+
+    @Test
+    @DisplayName("科目参数大小写/空白先归一再用于 contexts 与纠错词表")
+    void subjectNormalizedBeforeQuery() throws Exception {
+        when(client.search(anyString(), anyMap()))
+                .thenReturn(objectMapper.readTree("{\"suggest\":{\"items\":[]}}"));
+
+        service.suggest(1L, "栈", "math1");
+        service.suggest(1L, "栈", "  ");
+
+        ArgumentCaptor<Map<String, Object>> body = ArgumentCaptor.forClass(Map.class);
+        verify(client, atLeastOnce()).search(anyString(), body.capture());
+        List<Map<String, Object>> completionBodies = body.getAllValues().stream()
+                .filter(candidate -> candidate.containsKey("suggest"))
+                .toList();
+        assertEquals(2, completionBodies.size());
+        Map<?, ?> first = (Map<?, ?>) ((Map<?, ?>) completionBodies.get(0)
+                .get("suggest")).get("items");
+        assertEquals(List.of("MATH1"),
+                ((Map<?, ?>) ((Map<?, ?>) first.get("completion")).get("contexts")).get("subject"));
+        Map<?, ?> second = (Map<?, ?>) ((Map<?, ?>) completionBodies.get(1)
+                .get("suggest")).get("items");
+        assertEquals(List.of("MATH1", "CS408"),
+                ((Map<?, ?>) ((Map<?, ?>) second.get("completion")).get("contexts")).get("subject"));
+        verify(correctionService).correct("栈", "MATH1");
+        verify(correctionService).correct("栈", "ALL");
     }
 
     @Test
@@ -218,5 +250,14 @@ class SuggestionServiceTest {
 
         assertEquals(2, response.items().size());
         assertEquals("极限一", response.items().get(0).text());
+    }
+
+    private static int completionCallIndex(List<Map<String, Object>> bodies) {
+        for (int index = 0; index < bodies.size(); index++) {
+            if (bodies.get(index).containsKey("suggest")) {
+                return index;
+            }
+        }
+        throw new AssertionError("没有发出 completion 查询：" + bodies);
     }
 }

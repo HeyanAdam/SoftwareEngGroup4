@@ -4,6 +4,9 @@
 
 接口前缀 `/api/v1/files`，请求走统一请求层 `shared/api/request.ts`（Token 存 `sa_token`，401 统一清登录态并派发 `auth:unauthorized`）。
 
+> **当前接入现状（2026-12-19）**：文件模块不再提供独立的文件管理页面与上传 UI 组件——原 `FilePage.vue`、`upload/UploadEntry.vue`、`components/FileTable.vue` 已删除，学生端菜单里的 `/learn/files` 重定向到 `/learn/docs`（见 `app/router/index.ts`）。
+> 前端真正接入分片上传的业务入口是 `features/interview/lib/upload.ts`：复试录制文件 ≤50MB 走 `uploadSmall` 直传，超过 50MB 才实例化 `UploadEngine` 走分片，完成后取 `FileObject.id` 提交到 `POST /interview/sessions/{id}/media`。
+
 ## 1. 文件清单
 
 | 文件 | 职责 |
@@ -13,18 +16,21 @@
 | `types.ts` | 文件与上传任务类型（字段对齐后端 `FileObject` / `FileUploadSession`） |
 | `hash.worker.ts` | Worker 内增量 SHA-256；分片哈希优先 `crypto.subtle`，非安全上下文回落纯 JS |
 | `uploader.ts` | 上传状态机：小文件 / 批量 / 分片 / 重试 / 暂停续传 / 本地会话记录 |
-| `upload/UploadEntry.vue` | 选择文件、刷新后按本地记录继续上传 |
-| `components/FileTable.vue` | 文件列表，上传中的任务作为临时行展示进度与暂停/继续/取消 |
 
-## 2. D 的接入方式
+## 2. 业务接入方式
 
-`FilePage.vue` 持有一个 `UploadEngine`，`UploadEntry.vue` 只负责选择原文件，上传中的任务作为临时行并入 `FileTable.vue`。
-任务行直接在文件名下方显示进度、暂停/继续和取消按钮。
+`features/interview/lib/upload.ts` 的 `uploadRecording` 把录制 Blob 包装成 `File` 后：
+
+- `file.size <= 50MB`：调 `uploadSmall(file, 'interview', onProgress)` 直传；
+- 超过 50MB：新建 `UploadEngine`，`addFiles([file], 'interview')` + `start()`，通过 `onCompleted` 拿 `FileObject`；
+- 页面只需要传入进度回调并接收最终的 `FileObject.id`。
+
+引擎本身对外 API：
 
 - `engine.addFiles(files, scene)` / `engine.start()` 入队并开始上传；
-- `engine.tasks` 是响应式任务列表，页面可直接渲染；
-- 页面通过 `engine` 调用 `pauseTask / resumeTask / cancelTask / retryTask`；
-- 刷新后 `UploadEntry` 读取本地未完成记录，用户重新选择原文件后由 `resumeWithFiles` 按指纹匹配并复用会话。
+- `engine.tasks` 是响应式任务列表，调用方可直接渲染；
+- 通过 `engine` 调用 `pauseTask / resumeTask / cancelTask / retryTask`；
+- 本地记录由引擎读写；若要做“刷新后续传”，用户需重新选择原文件，由 `resumeWithFiles` 按指纹匹配并复用会话。
 
 ## 3. 行为约定
 

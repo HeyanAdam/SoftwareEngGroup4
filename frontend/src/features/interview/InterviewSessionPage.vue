@@ -131,11 +131,10 @@ import AppStatusTag from '../../shared/components/AppStatusTag.vue'
 import { ApiError, createIdempotencyKey } from '../../shared/api/request'
 import { PERMISSIONS } from '../../shared/constants/permissions'
 import { usePermission } from '../../shared/utils/permission'
-import { usePersonaStore } from '../../app/stores/persona'
 import {
   isSpeechSynthesisSupported,
-  speakText,
-  stopSpeaking,
+  startSpeech,
+  stopSpeechIfToken,
 } from '../persona/lib/speech'
 import { FileApiError } from '../file/file.error'
 import {
@@ -160,7 +159,6 @@ const POLL_MAX_ATTEMPTS = 100
 const route = useRoute()
 const router = useRouter()
 const { hasPermission } = usePermission()
-const personaStore = usePersonaStore()
 
 const canCreate = computed(() => hasPermission(PERMISSIONS.INTERVIEW_CREATE))
 
@@ -315,21 +313,28 @@ function stopPolling(): void {
 }
 
 // ============ 数字人念题（可选加分项，复用 persona/lib/speech） ============
+// [精读] 所属任务：AI 数字人（外部接入点：复试念题）。
+// [精读] 链路：走 speech.ts 唯一入口 startSpeech（固定 token `interview:question`），与聊天/提醒/问候共用同一状态机；本地 speaking 只控制按钮文案，TTS 失败静默不影响答题主流程。
+// [精读] 边界：浏览器不支持时按钮不渲染（speechSupported）；离开路由/unmount 必须 stopSpeechIfToken(本 token)，只停自己念的题，不会误停其他朗读。
 
+const INTERVIEW_SPEECH_TOKEN = 'interview:question'
 const speechSupported = isSpeechSynthesisSupported()
 const speaking = ref(false)
 
+function stopQuestionSpeech(): void {
+  stopSpeechIfToken(INTERVIEW_SPEECH_TOKEN)
+  speaking.value = false
+}
+
 function toggleSpeak(): void {
   if (speaking.value) {
-    stopSpeaking()
-    speaking.value = false
+    stopQuestionSpeech()
     return
   }
   const content = session.value?.question.content ?? ''
   if (!content) return
-  // 遵守用户语音设置（persona settings.speechRate）；TTS 失败静默，不影响主流程
-  speakText(content, {
-    rate: personaStore.settings?.speechRate ?? 0.95,
+  // 语速由 startSpeech 读 personaStore.settings.speechRate；TTS 失败静默，不影响主流程
+  startSpeech(INTERVIEW_SPEECH_TOKEN, content, {
     onStart: () => {
       speaking.value = true
     },
@@ -355,19 +360,19 @@ onMounted(() => {
 // 路由离开 / 组件卸载：停止轮询与朗读（录制器清理在 AnswerRecorder 内部同样双保险）
 onBeforeRouteLeave(() => {
   stopPolling()
-  stopSpeaking()
+  stopQuestionSpeech()
   recorderRef.value?.cleanup()
   return true
 })
 
 onBeforeUnmount(() => {
   stopPolling()
-  stopSpeaking()
+  stopQuestionSpeech()
 })
 
 onUnmounted(() => {
   stopPolling()
-  stopSpeaking()
+  stopQuestionSpeech()
   recorderRef.value?.cleanup()
 })
 </script>

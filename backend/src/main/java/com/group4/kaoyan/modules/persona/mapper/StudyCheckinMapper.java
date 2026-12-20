@@ -1,3 +1,5 @@
+// [精读] 所属任务：AI 数字人（Mapper：study_checkin，SQL 在 resources/mapper/persona/StudyCheckinMapper.xml；唯一索引 (user_id, checkin_date) 保证一天一行，并发重复插入会抛 DuplicateKeyException 由 Service 兜底）。
+// [精读] 易混：selectDatesBetween 只返回日期列（给连续天数计算，不回表取整行）；selectBetween 返回整行（给日历接口）；updateById 同日更新不改 create_time。
 package com.group4.kaoyan.modules.persona.mapper;
 
 import com.group4.kaoyan.modules.persona.entity.StudyCheckin;

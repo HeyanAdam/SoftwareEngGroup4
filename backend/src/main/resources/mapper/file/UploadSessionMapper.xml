@@ -3,6 +3,12 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.group4.kaoyan.modules.file.mapper.UploadSessionMapper">
 
+    <!-- [精读] 所属任务：文件分片与断点续传（file_upload_session 表 SQL）。
+         [精读] 状态流转都带条件，避免并发把状态改乱：updateProgress 只允许 INIT/UPLOADING；
+         tryStartMerging 用带状态条件的 UPDATE 原子抢占合并权（允许 FAILED 重试合并，只有一个请求能进入 MERGING）；
+         markCompleted 只从 INIT/UPLOADING/MERGING 落到 COMPLETED，并写入正式 object_key；
+         cancel 与 selectExpired 只处理 INIT/UPLOADING/FAILED（MERGING 正在合并，不允许取消或清理）；selectByIdForUser 限定 user_id 防越权。 -->
+
     <resultMap id="BaseResultMap" type="com.group4.kaoyan.modules.file.entity.FileUploadSession">
         <id column="id" property="id"/>
         <result column="user_id" property="userId"/>
@@ -39,12 +45,6 @@
              #{createTime}, #{updateTime})
     </insert>
 
-    <select id="selectById" resultMap="BaseResultMap">
-        SELECT <include refid="Base_Column_List"/>
-        FROM file_upload_session
-        WHERE id = #{id}
-    </select>
-
     <select id="selectByIdForUser" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/>
         FROM file_upload_session
@@ -65,7 +65,7 @@
         SET status = 'MERGING',
             update_time = NOW()
         WHERE id = #{id}
-          AND status IN ('INIT', 'UPLOADING')
+          AND status IN ('INIT', 'UPLOADING', 'FAILED')
     </update>
 
     <update id="markCompleted">
@@ -87,7 +87,7 @@
     <select id="selectExpired" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/>
         FROM file_upload_session
-        WHERE status IN ('INIT', 'UPLOADING')
+        WHERE status IN ('INIT', 'UPLOADING', 'FAILED')
           AND expires_at IS NOT NULL
           AND expires_at &lt; NOW()
         ORDER BY id
@@ -99,6 +99,6 @@
         SET status = 'CANCELLED',
             update_time = NOW()
         WHERE id = #{id}
-          AND status IN ('INIT', 'UPLOADING', 'MERGING', 'FAILED')
+          AND status IN ('INIT', 'UPLOADING', 'FAILED')
     </update>
 </mapper>

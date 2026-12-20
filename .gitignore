@@ -4,6 +4,7 @@
 target/
 node_modules/
 dist/
+dist-bak-*/
 out/
 *.class
 
@@ -105,3 +106,10 @@ knowledge/408/raw/
 #  代理入口的自签证书（私钥不入库）
 # ==========================================================================
 deploy/certs/
+
+# IDEA 导出的空白/默认命名运行配置：留在本地即可，不入库（已入库的共享配置见上方白名单）
+.idea/runConfigurations/.xml
+.idea/runConfigurations/__.xml
+.idea/runConfigurations/__2.xml
+.idea/runConfigurations/__3.xml
+.idea/runConfigurations/__Maven_.xml

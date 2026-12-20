@@ -1,5 +1,6 @@
 /**
- * 文件功能（预留）：后续放分片上传、断点续传、下载鉴权、文件预览等。
- * 当前原始文件存储能力在 platform/storage，上传入口在 modules/knowledge。
+ * 文件模块：文件对象、分片上传会话与分片记录的接口与服务。
+ * 【精读】所属任务：文件分片与断点续传。入口 FileController → FileService；对象存储实现在 platform/storage（MinIO），
+ * 魔数与压缩包安全校验在 platform/security/upload；前端上传引擎在 frontend/src/features/file。
  */
 package com.group4.kaoyan.modules.file;

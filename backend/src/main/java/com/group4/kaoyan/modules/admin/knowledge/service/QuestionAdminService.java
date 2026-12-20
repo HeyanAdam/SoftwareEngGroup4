@@ -40,6 +40,8 @@ import java.util.Set;
  * <p>推荐条件：{@code review_status = APPROVED}、{@code publish_status = PUBLISHED}、
  * 且至少挂一个 PRIMARY 知识点，缺一不可。</p>
  */
+// [精读] 所属任务：全文检索（外部接入点：题库管理写侧同步）。
+// [精读] 文件定位：题目编辑、审核通过、发布、删除及批量导入后调用 SearchIndexSyncProducer.questionUpsert / questionDelete 写 sys_message_outbox，经 RabbitMQ 由 SearchIndexSyncConsumer 写 ES；只有 APPROVED + PUBLISHED + 有 PRIMARY 知识点的题目才真正进入索引。
 @Slf4j
 @Service
 @RequiredArgsConstructor

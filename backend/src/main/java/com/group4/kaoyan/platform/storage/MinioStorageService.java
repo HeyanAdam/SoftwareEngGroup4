@@ -27,6 +27,10 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
+// [精读] 所属任务：文件分片与断点续传（对象存储实现层）。
+// [精读] 文件定位：StorageService 的 MinIO 实现；FileService 只依赖 StorageService 接口，替换成 OSS/本地盘不影响业务代码。
+// [精读] 分片存储方式：uploadPart 仍是 putObject，每个分片是 tmp 前缀下的独立对象 pN；complete 时 composeObject 按序号合并成一个正式对象（不是 MinIO 原生 multipart upload API）。
+// [精读] 易混点：afterPropertiesSet 建桶失败只 warn 不致应用启动失败（MinIO 未就绪时文件功能降级）；presignedGet 用 publicEndpoint 或 X-Forwarded-Host 推导对外地址，避免浏览器拿到 localhost 链接；delete 失败抛 IllegalStateException 而不是 BizException，方便清理任务识别失败并重试。
 /**
  * MinIO 实现。配置统一走 {@link MinioProperties}（application.yml 的 minio.* 节点），
  * 桶名 default kaoyan-files。
@@ -68,6 +72,7 @@ public class MinioStorageService implements StorageService, InitializingBean {
         put(objectKey, in, size, contentType);
     }
 
+    // [精读] 直传和分片最终都调用这里：MinIO 没有“追加写分片”的概念，putObject 一次写入一个完整对象；分片就是 key 带 /p{n} 的独立对象。
     private void put(String objectKey, InputStream in, long size, String contentType) {
         try {
             minioClient.putObject(PutObjectArgs.builder()
@@ -96,6 +101,7 @@ public class MinioStorageService implements StorageService, InitializingBean {
         return (semicolon < 0 ? contentType : contentType.substring(0, semicolon)).trim();
     }
 
+    // [精读] 合并：sourceKeys 必须按分片序号 1..N 的顺序传入（FileService 按 partNumber 查库），MinIO 按列表顺序拼接；合成后分片对象不会自动删除。
     @Override
     public void compose(String targetKey, List<String> sourceKeys, String contentType) {
         try {
@@ -145,6 +151,7 @@ public class MinioStorageService implements StorageService, InitializingBean {
      * 优先用配置的公开地址；没配就看反向代理带过来的 X-Forwarded-Host（nginx 会带），
      * 本机换 IP 也不用改配置；两者都没有（直连后端、本地开发）就沿用服务端 endpoint。
      */
+    // [精读] 预签名用独立的 presignClient：优先 publicEndpoint，其次反向代理的 X-Forwarded-Host/Proto，都没有才用服务端 endpoint；否则局域网用户下载链接会指向 localhost。
     private MinioClient presignClient() {
         String base = properties.getPublicEndpoint();
         if (base == null || base.isBlank()) {

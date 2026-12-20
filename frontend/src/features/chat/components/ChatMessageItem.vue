@@ -79,10 +79,8 @@ import { usePersonaStore } from '../../../app/stores/persona'
 import {
   isReading,
   isSpeechSynthesisSupported,
-  markReading,
-  readingLocalId,
-  speakText,
-  stopSpeaking,
+  startSpeech,
+  stopCurrentSpeech,
 } from '../../persona/lib/speech'
 import type { ChatViewMessage } from '../types'
 
@@ -137,6 +135,11 @@ const statusTag = computed<
 
 /* ── 朗读 ──
  * 状态映射：speechSynthesis 播放中 → speaking，结束时回 idle。
+ *
+ * [精读] 所属任务：AI 数字人（聊天消息手动朗读）。
+ * [精读] 链路：toggleRead 只调 speech.ts 的 startSpeech / stopCurrentSpeech；token 用 message.localId，全局单读与 speaking/idle 状态都由 startSpeech 内部按 token 守卫，组件不再自己写 onEnd/onError 状态。
+ * [精读] 易混：canRead 只判断“助手 + completed + 有内容 + 浏览器支持 + 设置 voiceEnabled”，不要求 autoRead；手动读不走协调器的 attempted 去重，同一消息可反复点读/停。
+ * [精读] 边界：onBeforeUnmount 若正在读自己必须 stopCurrentSpeech()，否则声音会继续播已卸载的消息。
  */
 const personaStore = usePersonaStore()
 const ttsSupported = isSpeechSynthesisSupported()
@@ -154,35 +157,16 @@ const canRead = computed(
 
 function toggleRead(): void {
   if (reading.value) {
-    stopSpeaking()
-    markReading(null)
-    personaStore.setSpeechState('idle')
+    stopCurrentSpeech()
     return
   }
-  // 换一条朗读前先把上一条停掉，避免重叠
-  stopSpeaking()
-  markReading(props.message.localId)
-  speakText(props.message.content, {
-    rate: personaStore.settings?.speechRate ?? 0.95,
-    onStart: () => personaStore.setSpeechState('speaking'),
-    onEnd: () => {
-      if (readingLocalId.value === props.message.localId) markReading(null)
-      personaStore.setSpeechState('idle')
-    },
-    onError: () => {
-      markReading(null)
-      personaStore.setSpeechState('idle')
-    },
-  })
+  // 换一条朗读前由 startSpeech 统一取消上一段，避免重叠
+  startSpeech(props.message.localId, props.message.content)
 }
 
 onBeforeUnmount(() => {
   // 组件销毁时若是自己在读，必须停掉，否则声音会继续播已卸载的消息
-  if (reading.value) {
-    stopSpeaking()
-    markReading(null)
-    personaStore.setSpeechState('idle')
-  }
+  if (reading.value) stopCurrentSpeech()
 })
 </script>
 

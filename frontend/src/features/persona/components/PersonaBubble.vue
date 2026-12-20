@@ -17,6 +17,9 @@
 </template>
 
 <script setup lang="ts">
+// [精读] 所属任务：AI 数字人（问候语气泡）。
+// [精读] 文件定位：纯展示组件，显示 greeting（为空时回落当前模式的 fallbackGreeting）、状态中文标签、“朗读问候”按钮；按钮只 emit('read')，由 PersonaPage 调 speakText。
+// [精读] 易混/边界：canSpeak 默认 false，只有父组件确认浏览器支持 speechSynthesis 才渲染按钮；这里不判断设置里的 voiceEnabled。
 import { computed } from 'vue'
 import { getModeMeta, SPEECH_STATE_LABEL } from '../lib/persona.copy'
 import type { PersonaMode, PersonaSpeechState } from '../types'

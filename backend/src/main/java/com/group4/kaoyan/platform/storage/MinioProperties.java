@@ -1,3 +1,5 @@
+// [精读] 所属任务：文件分片与断点续传（对象存储配置项）。
+// [精读] 字段含义：endpoint 是后端访问 MinIO 的地址；publicEndpoint 是浏览器下载预签名 URL 的对外地址（可空，空时按请求 Host 推导）；bucket 默认 kaoyan-files；region 显式指定避免预签名时联网查询区域。
 package com.group4.kaoyan.platform.storage;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;

@@ -1,5 +1,5 @@
 <template>
-  <div class="report-page" data-persona-avoid>
+  <div class="report-page">
     <AppPageHeader title="学情报告" description="用真实练习记录生成学情雷达、薄弱点和本周诊断">
       <template #actions>
         <el-button size="small" :loading="refreshing" @click="refreshAll">刷新</el-button>

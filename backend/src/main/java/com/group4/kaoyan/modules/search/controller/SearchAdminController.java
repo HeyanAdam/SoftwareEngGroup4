@@ -1,3 +1,5 @@
+// [精读] 所属任务：全文检索（管理端索引重建接口）。
+// [精读] 文件定位：POST /api/v1/admin/search/reindex，只允许 SYSTEM_ADMIN 或 CONTENT_OPERATOR；body 可空（默认 ALL 全量），也可带 docId/questionId/kbId 做局部重建；通过 SearchReindexService @Async 异步执行，HTTP 线程不被 bulk 阻塞。
 package com.group4.kaoyan.modules.search.controller;
 
 import jakarta.validation.Valid;

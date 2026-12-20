@@ -1,3 +1,5 @@
+// [精读] 所属任务：全文检索（搜索历史 Mapper）。
+// [精读] 关键查询：selectRecent 按用户查最近搜索（可按关键词模糊过滤）；selectHot 按时间窗口聚合关键词次数并排序（热门搜索数据源）；写入走 BaseMapper.insert。
 package com.group4.kaoyan.modules.search.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;

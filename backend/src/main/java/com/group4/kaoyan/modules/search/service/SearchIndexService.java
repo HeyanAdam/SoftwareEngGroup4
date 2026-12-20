@@ -6,6 +6,7 @@ import com.group4.kaoyan.modules.search.client.ElasticsearchSearchClient;
 import com.group4.kaoyan.modules.search.client.SearchUnavailableException;
 import com.group4.kaoyan.modules.search.dto.ReindexRequest;
 import com.group4.kaoyan.modules.search.dto.ReindexResult;
+import com.group4.kaoyan.modules.school.service.SchoolSearchIndexService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
@@ -18,6 +19,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+// [精读] 所属任务：全文检索（ES 索引写入与重建）。
+// [精读] 文件定位：所有写索引动作都经过这里：局部同步（syncMaterialDoc/syncMaterialKb/syncQuestion，先 deleteByTerm 再 bulk 写入，幂等）、局部删除（deleteMaterialDoc/deleteQuestion）、统一重建入口 reindex。
+// [精读] 全量重建流程 reindexVersioned：读 classpath 里的 mapping JSON → 用 {prefix}_v{yyyyMMdd_HHmmss} 建新索引 → 从 MySQL 分页读数据转换并每 500 条 bulk 一次 → refresh → switchAlias 原子切读/写别名 → 删除旧索引；失败不会破坏旧索引，重建期间旧索引仍可查。
+// [精读] 易混：局部重建直接写当前写别名且不切索引；全量/按类型重建才切别名。题目只有 APPROVED + PUBLISHED 且有 PRIMARY 知识点才会写入索引。
+// [精读] 院校文档：院校和资料切片共用 material 索引（契约要求不新建索引），所以 rebuildMaterials 会同时写入 SchoolSearchIndexService.buildDocs()，否则切别名后院校文档全部丢失。
 /**
  * 索引写入与版本化重建。
  *
@@ -34,17 +40,9 @@ public class SearchIndexService {
     private final SearchIndexDocumentFactory factory;
     private final ElasticsearchSearchClient client;
     private final SearchProperties properties;
+    private final SchoolSearchIndexService schoolSearchIndexService;
 
-    public long materialCount() {
-        return client.aliasIndices(properties.getMaterialAlias()).isEmpty()
-                ? 0 : client.count(properties.getMaterialAlias());
-    }
-
-    public long questionCount() {
-        return client.aliasIndices(properties.getQuestionAlias()).isEmpty()
-                ? 0 : client.count(properties.getQuestionAlias());
-    }
-
+    // [精读] 幂等同步资料文档：先按 docId 删除旧切片，再重查 MySQL 写入当前 active 版本的切片；文档被撤回/不存在时 docs 为空 → 等价于删除索引。
     /** 幂等的资料同步：先删该 docId 的旧文档，再写当前 active version 的切片。 */
     public long syncMaterialDoc(Long docId) {
         if (docId == null) {
@@ -133,6 +131,7 @@ public class SearchIndexService {
         return reindexVersioned(target, start);
     }
 
+    // [精读] 版本化重建核心：新索引用带时间戳的版本名；写满并 refresh 后才切别名；旧索引在切别名成功后才尝试删除（失败只影响残留，不影响搜索）。
     private ReindexResult reindexVersioned(String target, long start) {
         if (SearchConstants.REINDEX_QUESTION.equals(target)) {
             return rebuildQuestions(start);
@@ -149,7 +148,11 @@ public class SearchIndexService {
 
     private ReindexResult rebuildMaterials(long start) {
         String index = versionName(properties.getMaterialIndexPrefix());
-        List<SearchIndexDocumentFactory.IndexDoc> docs = factory.materialDocs(null, null);
+        // [精读] 资料索引里除了资料切片还有院校文档（docType=SCHOOL，契约要求共用索引不新建），
+        // 全量重建必须把两侧文档一起写入新索引再校验条数、切别名，否则重建后院校检索会空。
+        List<SearchIndexDocumentFactory.IndexDoc> docs =
+                new ArrayList<>(factory.materialDocs(null, null));
+        docs.addAll(schoolSearchIndexService.buildDocs());
         createAndLoad(index, "elasticsearch/kaoyan_material_v1.json", docs);
         long verified = client.count(index);
         if (verified != docs.size()) {
@@ -192,6 +195,7 @@ public class SearchIndexService {
         client.refresh(index);
     }
 
+    // [精读] 别名原子切换：读别名和写别名都移除旧索引、指向 newIndex；ES aliases API 一次请求内完成，调用方不会查到一半新一半旧的数据。
     private void switchAlias(String readAlias, String writeAlias, String newIndex) {
         Set<String> oldRead = client.aliasIndices(readAlias);
         Set<String> oldWrite = client.aliasIndices(writeAlias);
