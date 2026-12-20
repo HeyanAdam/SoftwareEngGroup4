@@ -67,7 +67,8 @@ public class ChatAsyncService {
 
         ChatConversation conversation = context.conversationId() != null
                 ? chatService.findOwned(context.userId(), context.conversationId())
-                : chatService.createConversation(context.userId(), context.kbId(), effectiveQuestion);
+                : chatService.createConversation(context.userId(), context.kbId(),
+                hasImage ? ChatQuestionContent.conversationTitle(asked) : effectiveQuestion);
 
         ChatMessage userMessage = hasImage
                 ? chatAttachmentService.saveUserMessageWithAttachment(conversation, context.userId(),

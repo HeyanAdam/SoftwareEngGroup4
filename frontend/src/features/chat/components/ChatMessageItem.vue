@@ -23,7 +23,7 @@
         </a>
       </div>
       <div v-if="message.role === 'assistant'" class="msg__content md" v-html="renderedHtml"></div>
-      <span v-else class="msg__content">{{ message.content }}</span>
+      <span v-else-if="userText" class="msg__content">{{ userText }}</span>
       <span v-if="message.status === 'streaming'" class="msg__cursor">▌</span>
     </div>
 
@@ -73,6 +73,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount } from 'vue'
 import ChatReferenceList from './ChatReferenceList.vue'
+import { visibleContent } from '../chat.messages'
 import { renderChatMarkdown } from '../lib/markdown'
 import 'katex/dist/katex.min.css'
 import { usePersonaStore } from '../../../app/stores/persona'
@@ -111,6 +112,11 @@ const questionImages = computed(() =>
   (props.message.attachments ?? []).filter(
     (item) => item.type === 'QUESTION_IMAGE' && !!item.previewUrl,
   ),
+)
+
+/** 用户消息文本：图片题只展示学生自己的提问，识别题干不出现在气泡里 */
+const userText = computed(() =>
+  props.message.role === 'user' ? visibleContent(props.message) : '',
 )
 
 /** 状态标签：completed 不展示标签，streaming 用动画光标代替 */

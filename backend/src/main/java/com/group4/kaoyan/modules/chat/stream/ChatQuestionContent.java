@@ -10,6 +10,9 @@ public final class ChatQuestionContent {
 
     private static final String ASKED_PREFIX = "\n\n我的问题：";
 
+    /** 图片题会话标题的兜底文案：识别题干不外泄给学生 */
+    private static final String IMAGE_TITLE = "图片搜题";
+
     private ChatQuestionContent() {
     }
 
@@ -18,5 +21,16 @@ public final class ChatQuestionContent {
             return question;
         }
         return question + ASKED_PREFIX + asked.trim();
+    }
+
+    /**
+     * 图片题新建会话的标题：识别题干不出现在会话列表里，
+     * 学生有自己的提问就用提问，否则用固定文案。
+     */
+    public static String conversationTitle(String asked) {
+        if (asked == null || asked.isBlank()) {
+            return IMAGE_TITLE;
+        }
+        return asked.trim();
     }
 }

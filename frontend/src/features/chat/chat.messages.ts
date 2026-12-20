@@ -81,9 +81,23 @@ export function createUserMessage(
  * 图片题消息内容：题干在前，学生提问单独成段。
  * 口径必须与后端 ChatQuestionContent.compose 一致，否则本地气泡和刷新后的历史对不上。
  */
+export const ASKED_MARKER = '\n\n我的问题：'
+
 export function composeQuestionContent(question: string, asked?: string): string {
   const trimmed = asked?.trim()
-  return trimmed ? `${question}\n\n我的问题：${trimmed}` : question
+  return trimmed ? `${question}${ASKED_MARKER}${trimmed}` : question
+}
+
+/**
+ * 气泡里可展示的文本：图片题不展示识别出的题干，只展示学生自己的提问。
+ * 题干照常上行给后端，AI 讲解与历史回放都不受影响。
+ */
+export function visibleContent(message: ChatViewMessage): string {
+  const askedAt = message.content.indexOf(ASKED_MARKER)
+  const isImageQuestion =
+    askedAt >= 0 || (message.attachments ?? []).some((item) => item.type === 'QUESTION_IMAGE')
+  if (!isImageQuestion) return message.content
+  return askedAt >= 0 ? message.content.slice(askedAt + ASKED_MARKER.length) : ''
 }
 
 /** 新建助手消息：一开始 streaming，由 delta 逐段填充 */

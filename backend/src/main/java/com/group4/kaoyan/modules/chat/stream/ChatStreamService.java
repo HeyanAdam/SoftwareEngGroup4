@@ -157,7 +157,10 @@ public class ChatStreamService {
 
                 conversation = ctx.conversationId() != null
                         ? chatService.findOwned(ctx.userId(), ctx.conversationId())
-                        : chatService.createConversation(ctx.userId(), ctx.kbId(), effectiveQuestion);
+                        : chatService.createConversation(ctx.userId(), ctx.kbId(),
+                        ctx.imageTaskId() == null
+                                ? effectiveQuestion
+                                : ChatQuestionContent.conversationTitle(asked));
                 Long kbId = ctx.kbId() != null ? ctx.kbId() : conversation.getKbId();
                 String history = chatService.recentHistory(conversation.getId());
                 // 带图片时消息与附件同一事务落库：附件失败不能留下“已发送但没有图”的消息

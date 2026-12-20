@@ -24,54 +24,19 @@
       </div>
 
       <div class="question-picker__panel">
-        <div v-if="state.stage === 'CONFIRMING' || state.stage === 'READY_TO_SEND'" class="question-picker__meta">
-          <div class="question-picker__row">
-            <span class="label">科目</span>
-            <el-tag size="small" effect="plain">{{ subjectText }}</el-tag>
-            <span class="label">识别把握</span>
-            <el-tag size="small" :type="lowConfidence ? 'warning' : 'success'" effect="plain">
-              {{ confidenceText }}
-            </el-tag>
-          </div>
-          <div v-if="knowledgePoints.length" class="question-picker__row">
-            <span class="label">知识点</span>
-            <el-tag
-              v-for="point in knowledgePoints"
-              :key="point"
-              size="small"
-              type="info"
-              effect="plain"
-            >
-              {{ point }}
-            </el-tag>
-          </div>
-          <el-alert
-            v-if="lowConfidence"
-            type="warning"
-            :closable="false"
-            show-icon
-            title="识别结果可能不准确，请确认题干和公式后再发送。"
-          />
+        <template v-if="state.stage === 'READY_TO_SEND'">
+          <p class="question-picker__hint">图片已识别完成。要针对这道题补充你的问题吗？</p>
           <el-input
-            v-model="editedText"
-            type="textarea"
-            :autosize="{ minRows: 3, maxRows: 8 }"
-            maxlength="2000"
-            show-word-limit
-            data-test="recognized-text"
-            placeholder="可修改识别出的题干，再发送给 AI"
-          />
-          <el-input
-            v-if="state.stage === 'READY_TO_SEND'"
+            v-if="asking"
             v-model="askedText"
             type="textarea"
             :autosize="{ minRows: 2, maxRows: 4 }"
             maxlength="2000"
             show-word-limit
             data-test="asked-question"
-            placeholder="针对这道题你还想问什么？（可留空，留空则直接让 AI 讲解）"
+            placeholder="针对这道题你还想问什么？"
           />
-        </div>
+        </template>
 
         <el-alert
           v-if="state.stage === 'ERROR'"
@@ -94,16 +59,19 @@
             <el-button type="primary" @click="reset">更换图片</el-button>
           </template>
 
-          <template v-else-if="state.stage === 'CONFIRMING'">
-            <el-button type="primary" data-test="confirm-recognition" @click="handleConfirm">
-              确认识别结果
-            </el-button>
-          </template>
-
           <template v-else-if="state.stage === 'READY_TO_SEND'">
-            <el-button type="success" data-test="send-image-question" @click="handleSend">
-              发送给 AI 讲解
-            </el-button>
+            <template v-if="!asking">
+              <el-button data-test="ask-image-question" @click="asking = true">我要提问</el-button>
+              <el-button type="success" data-test="send-image-question" @click="handleSend">
+                不提问，直接讲解
+              </el-button>
+            </template>
+            <template v-else>
+              <el-button type="success" data-test="send-image-question" @click="handleSend">
+                发送
+              </el-button>
+              <el-button @click="asking = false">返回</el-button>
+            </template>
           </template>
 
           <template v-else-if="state.stage === 'RECOGNIZING' && state.taskId">
@@ -118,7 +86,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   cancelImageQuestionTask,
   createImageQuestionTask,
@@ -128,7 +96,6 @@ import {
   type ImageQuestionTaskView,
 } from '../imageQuestion.api'
 import {
-  buildQuestionText,
   compressImage,
   cropImage,
   initialPickerState,
@@ -136,7 +103,6 @@ import {
   pickerReducer,
   pollImageTask,
   rotateImage,
-  shouldWarnLowConfidence,
   stageText,
   type PickerEvent,
   type PickerState,
@@ -167,35 +133,15 @@ const state = ref<PickerState>(initialPickerState())
 const original = ref<Blob | null>(null)
 const rotated = ref<Blob | null>(null)
 const zoom = ref(1)
-const editedText = ref('')
 const askedText = ref('')
+/** 学生选了「我要提问」才展开提问输入框 */
+const asking = ref(false)
 const loading = ref(false)
 let disposed = false
-
-const lowConfidence = computed(() => shouldWarnLowConfidence(state.value.recognition?.confidence))
-const knowledgePoints = computed(() => state.value.recognition?.knowledgePoints ?? [])
-const subjectText = computed(() => {
-  const subject = state.value.recognition?.subject
-  if (!subject) return '未识别'
-  // 后端现在只返回 408 四门课的中文名；历史任务可能留着旧代码，统一标注而不是显示其他科目
-  const legacy: Record<string, string> = { MATH: '非 408 历史结果', ENGLISH: '非 408 历史结果', POLITICS: '非 408 历史结果' }
-  return legacy[subject] ?? subject
-})
-const confidenceText = computed(() => {
-  const value = state.value.recognition?.confidence
-  return value === undefined || value === null ? '未知' : `${Math.round(value * 100)}%`
-})
 
 function dispatch(event: PickerEvent): void {
   state.value = pickerReducer(state.value, event)
 }
-
-watch(
-  () => state.value.recognition,
-  (recognition) => {
-    if (recognition) editedText.value = recognition.questionText
-  },
-)
 
 /** 粘贴图片：截图工具直接 Ctrl+V 是很常见的入口 */
 function onPaste(event: ClipboardEvent): void {
@@ -225,6 +171,7 @@ async function acceptFile(file: File): Promise<void> {
     rotated.value = null
     zoom.value = 1
     askedText.value = ''
+    asking.value = false
     dispatch({ type: 'select', previewUrl: URL.createObjectURL(compressed.blob) })
   } catch (error) {
     dispatch({
@@ -317,14 +264,14 @@ async function handleCancel(): Promise<void> {
   dispatch({ type: 'reset' })
 }
 
-function handleConfirm(): void {
-  dispatch({ type: 'confirm' })
-}
-
 function handleSend(): void {
   const taskId = state.value.taskId
   if (!taskId || props.disabled) return
-  const question = buildQuestionText(state.value.recognition, editedText.value)
+  const question = state.value.recognition?.questionText?.trim() ?? ''
+  if (!question) {
+    dispatch({ type: 'failed', message: '未识别出题目内容，请更换图片后重试', retryable: false })
+    return
+  }
   emit('send', {
     imageTaskId: taskId,
     fileId: state.value.fileId,
@@ -334,6 +281,7 @@ function handleSend(): void {
   })
   dispatch({ type: 'sent' })
   askedText.value = ''
+  asking.value = false
 }
 
 function reset(): void {
@@ -341,8 +289,8 @@ function reset(): void {
   original.value = null
   rotated.value = null
   zoom.value = 1
-  editedText.value = ''
   askedText.value = ''
+  asking.value = false
   emit('close')
 }
 
@@ -358,7 +306,7 @@ onBeforeUnmount(() => {
   }
 })
 
-defineExpose({ state, acceptFile, handleRecognize, handleConfirm, handleSend, reset, disposed })
+defineExpose({ state, acceptFile, handleRecognize, handleSend, reset, disposed })
 </script>
 
 <style scoped>
@@ -445,22 +393,10 @@ defineExpose({ state, acceptFile, handleRecognize, handleConfirm, handleSend, re
   gap: 8px;
 }
 
-.question-picker__meta {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.question-picker__row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.question-picker__row .label {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
+.question-picker__hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
 }
 
 .question-picker__actions {
