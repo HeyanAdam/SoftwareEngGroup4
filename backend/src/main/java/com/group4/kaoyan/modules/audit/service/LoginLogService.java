@@ -3,6 +3,7 @@ package com.group4.kaoyan.modules.audit.service;
 import com.group4.kaoyan.common.web.RequestContext;
 import com.group4.kaoyan.modules.audit.entity.LoginLog;
 import com.group4.kaoyan.modules.audit.mapper.LoginLogMapper;
+import com.group4.kaoyan.platform.security.privacy.SensitiveTexts;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -34,7 +35,9 @@ public class LoginLogService {
         try {
             LoginLog entry = new LoginLog();
             entry.setUserId(userId);
-            entry.setAccount(RequestContext.truncate(account == null ? "" : account.trim(), ACCOUNT_MAX));
+            // 账号可能是邮箱/手机号，属敏感个人信息：日志表只存脱敏值，
+            // 不落完整明文（安全策略第 2 条）。审计仍能看出"是哪个账号"
+            entry.setAccount(RequestContext.truncate(mask(account), ACCOUNT_MAX));
             entry.setSuccess(success ? 1 : 0);
             entry.setIpAddress(RequestContext.clientIp());
             entry.setUserAgent(RequestContext.userAgent(UA_MAX));
@@ -49,6 +52,12 @@ public class LoginLogService {
 
     public List<LoginLog> recent(String account, int limit) {
         int size = Math.min(Math.max(limit, 1), 100);
-        return loginLogMapper.selectRecent(account, size);
+        // 库里存的是脱敏值，查询条件必须用同样的脱敏口径，否则永远查不到
+        return loginLogMapper.selectRecent(mask(account), size);
+    }
+
+    /** 统一脱敏入口，写入和查询共用，避免两边口径不一致。 */
+    private String mask(String account) {
+        return SensitiveTexts.maskAccount(account == null ? "" : account.trim());
     }
 }

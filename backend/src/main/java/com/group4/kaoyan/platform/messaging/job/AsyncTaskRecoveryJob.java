@@ -3,6 +3,7 @@ package com.group4.kaoyan.platform.messaging.job;
 import com.group4.kaoyan.platform.messaging.service.AsyncTaskService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -19,6 +20,7 @@ public class AsyncTaskRecoveryJob {
     private final AsyncTaskService asyncTaskService;
 
     @Scheduled(fixedDelay = 60_000, initialDelay = 30_000)
+    @SchedulerLock(name = "async-task-recovery", lockAtMostFor = "PT1M")
     public void recover() {
         try {
             int recovered = asyncTaskService.recoverStaleTasks();

@@ -40,6 +40,19 @@ export interface SysPermission {
   sort: number
 }
 
+/** 新建权限点请求体（permCode 创建后不可改） */
+export interface PermissionCreatePayload {
+  permCode: string
+  permName: string
+  permType: string
+  parentId: number | null
+  path: string | null
+  sort: number | null
+}
+
+/** 编辑权限点请求体：不包含 permCode */
+export type PermissionUpdatePayload = Omit<PermissionCreatePayload, 'permCode'>
+
 /** 后端 LoginLog：登录日志一行（只增不改） */
 export interface AdminLoginLog {
   id: number
@@ -106,4 +119,85 @@ export interface AdminAuditLogQuery {
   action?: string
   page_num?: number
   page_size?: number
+}
+
+/** 数据库驱动菜单节点。children 由当前用户的权限过滤后生成。 */
+export interface MenuNode {
+  id: number
+  parentId: number | null
+  menuKey: string
+  title: string
+  path: string | null
+  component: string | null
+  icon: string | null
+  menuType: 'MENU' | 'GROUP'
+  permissionCodes: string | null
+  scope: 'USER' | 'ADMIN'
+  sortNo: number
+  children: MenuNode[]
+}
+
+export interface SysMenuRecord extends Omit<MenuNode, 'children'> {
+  visible: number
+  status: number
+  deleted: number
+  createTime?: string
+  updateTime?: string
+}
+
+export interface MenuPayload {
+  parentId: number | null
+  menuKey: string
+  title: string
+  path: string | null
+  component: string | null
+  icon: string | null
+  menuType: 'MENU' | 'GROUP'
+  permissionCodes: string | null
+  scope: 'USER' | 'ADMIN'
+  sortNo: number
+  visible: number
+  status: number
+}
+
+export interface SysDictType {
+  id: number
+  dictType: string
+  dictName: string
+  status: number
+  remark: string | null
+  deleted: number
+  createTime?: string
+  updateTime?: string
+}
+
+export interface DictTypePayload {
+  dictType: string
+  dictName: string
+  status: number
+  remark: string | null
+}
+
+export interface SysDictItem {
+  id: number
+  dictType: string
+  dictLabel: string
+  dictValue: string
+  tagType: string | null
+  sortNo: number
+  status: number
+  remark: string | null
+  deleted: number
+  createTime?: string
+  updateTime?: string
+}
+
+export interface DictItemPayload {
+  dictType: string
+  dictLabel: string
+  dictValue: string
+  tagType: string | null
+  sortNo: number
+  status: number
+  remark: string | null
 }

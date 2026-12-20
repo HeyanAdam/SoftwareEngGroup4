@@ -4,10 +4,9 @@ Requires:
   KAOYAN_TOKEN: a SYSTEM_ADMIN access token
   KAOYAN_BASE_URL: backend root, default http://127.0.0.1:8080
 
-The script is idempotent. Math-1 is approved and published because its content
-acceptance record already records those 60 questions as reviewed. CS408 is
-imported as draft; its 200 questions remain pending human review and are moved
-to PENDING_REVIEW by the operator workflow rather than auto-approved here.
+The script is idempotent. Both math-1 (60 questions) and CS408 (200 questions)
+are approved and published after import so the two student practice banks and
+mock-paper assembly share the same ready-to-use question pool.
 """
 
 from __future__ import annotations
@@ -131,9 +130,9 @@ def fetch_question_ids(subject: str) -> list[tuple[int, str, str]]:
     ]
 
 
-def approve_and_publish_math1() -> tuple[int, int]:
+def approve_and_publish_bank(subject: str) -> tuple[int, int]:
     approved = published = 0
-    for question_id, review_status, publish_status in fetch_question_ids("数学一"):
+    for question_id, review_status, publish_status in fetch_question_ids(subject):
         if review_status != "APPROVED":
             api("POST", f"/api/v1/admin/questions/{question_id}/approve")
             approved += 1
@@ -182,9 +181,10 @@ def main() -> None:
     print("数一题目导入:", len(math_questions), math_result)
     print("408 题目导入:", len(cs408_questions), cs408_result)
 
-    approved, published = approve_and_publish_math1()
-    print(f"数一审核发布: approved={approved}, published={published}")
-    print("408 题目保持草稿，随后按人工审核流程置为 PENDING_REVIEW")
+    math_approved, math_published = approve_and_publish_bank("数学一")
+    print(f"数一审核发布: approved={math_approved}, published={math_published}")
+    cs408_approved, cs408_published = approve_and_publish_bank("CS408")
+    print(f"408 审核发布: approved={cs408_approved}, published={cs408_published}")
 
     try:
         api("POST", "/api/v1/admin/search/reindex", {"target": "QUESTION"})

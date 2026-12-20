@@ -38,7 +38,7 @@ clone 后直接用 IDEA 打开仓库根目录（Maven 项目会自动导入 back
 
 搜索索引不需要手工初始化：后端启动后会自动检查 `kaoyan_material_read` / `kaoyan_question_read` 别名，缺失时在后台等待 Elasticsearch 就绪并自动全量重建。若当前机器的 MySQL 里还没有已发布资料，搜索服务本身可用但资料结果为空，可按 [knowledge/math1/README.md](knowledge/math1/README.md) 导入并发布内容。
 
-> 搜索页开发环境下默认走真实接口；如果浏览器曾执行过 `localStorage.setItem('sa_search_mock','on')`，会改走前端 Mock 样例数据。排查“为什么只有我能搜”时，先执行 `localStorage.removeItem('sa_search_mock')` 再刷新。
+> 搜索页开发环境下直接走真实接口（原 `sa_search_mock` 前端 Mock 已移除）。
 
 ## 一键启动（Windows）
 
@@ -58,6 +58,19 @@ pwsh -ExecutionPolicy Bypass -File tools\start-pc0.ps1
 可用参数：`-SkipBackend`（只起中间件和识别服务）、`-SkipVision`（不起识别服务）。
 
 入口：前端 http://localhost:8088（Nginx，需 nginx 容器已载入前端构建镜像），后端 http://localhost:8080，识别服务 http://127.0.0.1:8300/health。后端日志在 `logs\backend-stdout.log`、`logs\backend-stderr.log`，识别服务日志在 `vision-service\service.log`。
+
+## 容器化答辩部署
+
+安装 Docker Desktop 后，可一次构建并启动双后端、Nginx、MySQL、Redis、RabbitMQ、Kafka、
+MinIO、Milvus、Elasticsearch 等容器：
+
+```powershell
+docker compose -f deploy\docker-compose.yml up -d --build
+```
+
+访问 `http://localhost:8088`。Nginx 使用 `least_conn` 在学生/管理 API 与 WebSocket 间分发到
+`backend-1`、`backend-2`；识别服务仍在宿主机 8300，容器通过 `host.docker.internal` 调用。
+离线镜像交付由小组统一打包，本命令是联网环境下的完整容器化启动入口。
 
 ## 手工启动（排查问题时用）
 

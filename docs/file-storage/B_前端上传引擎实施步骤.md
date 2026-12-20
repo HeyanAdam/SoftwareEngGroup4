@@ -3,6 +3,8 @@
 > 读者：前端上传引擎负责人 B、组件消费者 D、代码评审人
 > 目标：实现一套可复用的文件上传、分片、重试和断点续传能力
 > 工作方式：使用 GitHub Issue 跟踪任务，使用功能分支开发，通过 Pull Request 合入集成分支
+>
+> **实施状态更新（2026-12-19）**：本文为 B 交付时的操作记录。此后已简化：`file.http.ts`、`file.mock.ts`、`components/UploadTaskCenter.vue` 已删除；`file.api.ts` 已改用 `shared/api/request.ts`（上传/合并类请求保留 120s 超时），错误归一化见 `file.error.ts`；`types.ts`、`uploader.ts`、`hash.worker.ts` 与 `upload/UploadEntry.vue` 保留。
 
 ## 1. B 的工作职责
 
@@ -243,6 +245,8 @@ timeout: 60000
 - 其他错误：将后端 `message` 传给上传任务。
 
 ### 4.3 正式切换点
+
+> 2026-12-19：以下 1–5 步均已完成，`file.http.ts` 已删除、`file.api.ts` 已走 `shared/api/request.ts`。
 
 C 完成共享认证后，由 D 在集成 Pull Request 中：
 

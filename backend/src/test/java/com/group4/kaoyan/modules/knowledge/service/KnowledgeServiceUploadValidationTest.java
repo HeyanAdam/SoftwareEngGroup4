@@ -13,6 +13,7 @@ import com.group4.kaoyan.modules.knowledge.mapper.KbMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.KnowledgePointMapper;
 import com.group4.kaoyan.modules.search.sync.SearchIndexSyncProducer;
 import com.group4.kaoyan.platform.ai.vectorstore.VectorStore;
+import com.group4.kaoyan.platform.cleanup.ResourceCleanupService;
 import com.group4.kaoyan.platform.messaging.service.AsyncTaskService;
 import com.group4.kaoyan.platform.storage.StorageService;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,10 +52,10 @@ class KnowledgeServiceUploadValidationTest {
                 mock(DocumentKnowledgePointMapper.class),
                 knowledgePointMapper,
                 storageService,
-                mock(VectorStore.class),
                 mock(SearchIndexSyncProducer.class),
                 mock(DocumentProcessService.class),
-                mock(AsyncTaskService.class));
+                mock(AsyncTaskService.class),
+                mock(ResourceCleanupService.class));
     }
 
     @Test

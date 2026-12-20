@@ -31,7 +31,7 @@ public final class PermissionConstants {
     /** 查看学习计划：GET /api/v1/study-plans、/{plan_id}、/today */
     public static final String STUDY_PLAN_VIEW = "study-plan:view";
 
-    /** 生成学习计划：POST /api/v1/study-plans */
+    /** 管理学习计划与手动任务；保留旧权限码兼容既有角色配置。 */
     public static final String STUDY_PLAN_CREATE = "study-plan:create";
 
     /** 调整学习计划：POST /api/v1/study-plans/{plan_id}/adjust */
@@ -110,6 +110,9 @@ public final class PermissionConstants {
     /** 向量库重建：POST /api/v1/admin/knowledge-bases/{kb_id}/vectors/rebuild */
     public static final String ADMIN_VECTOR_MANAGE = "admin:vector:manage";
 
+    /** 死信队列重放：POST /api/v1/admin/mq/dlq/{queueKey}/replay */
+    public static final String MQ_MANAGE = "mq:manage";
+
     // ==================== AI 数字人 ====================
 
     /** 查看数字人伴学：GET /api/v1/persona/settings、/overview、/checkins */
@@ -161,10 +164,10 @@ public final class PermissionConstants {
     public record PermissionDef(String code, String name, String module, int sort) {
     }
 
-    /** 权限字典：全量 36 个权限码，顺序即后台展示顺序。 */
+    /** 权限字典：全量 37 个权限码，顺序即后台展示顺序。 */
     public static final List<PermissionDef> CATALOG = List.of(
             new PermissionDef(STUDY_PLAN_VIEW, "查看学习计划", "督学陪伴", 1),
-            new PermissionDef(STUDY_PLAN_CREATE, "生成学习计划", "督学陪伴", 2),
+            new PermissionDef(STUDY_PLAN_CREATE, "管理学习计划", "督学陪伴", 2),
             new PermissionDef(STUDY_PLAN_UPDATE, "调整学习计划", "督学陪伴", 3),
             new PermissionDef(STUDY_TASK_UPDATE, "更新任务状态", "督学陪伴", 4),
             new PermissionDef(RECOMMENDATION_VIEW, "查看导学推荐", "督学陪伴", 45),
@@ -192,6 +195,7 @@ public final class PermissionConstants {
             new PermissionDef(ADMIN_ROLE_LIST, "后台角色与权限查看", "后台管理", 52),
             new PermissionDef(ADMIN_ROLE_UPDATE, "后台角色与授权维护", "后台管理", 53),
             new PermissionDef(ADMIN_VECTOR_MANAGE, "向量库重建", "后台管理", 54),
+            new PermissionDef(MQ_MANAGE, "死信队列重放", "后台管理", 55),
 
             new PermissionDef(PERSONA_VIEW, "查看数字人伴学", "AI 数字人", 60),
             new PermissionDef(PERSONA_UPDATE, "设置数字人和打卡", "AI 数字人", 61),

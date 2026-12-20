@@ -1,7 +1,7 @@
 /**
  * 导学推荐 + 学习计划 Store（前端 A）
  *
- * 契约口径：REST 5.1 / 5.2 / 5.3 / 5.4 / 5.5 / 5.6 / 5.11，状态处理 9.1 / 9.2。
+ * 契约口径：REST 5.1 / 5.3 / 5.4 / 5.5 / 5.6 / 5.11，状态处理 9.1 / 9.2。
  * 分层：接口在 features 各模块的 api 目录，Mock 只在 API 层；本文件不含任何 Mock 分支。
  * 错误分区：计划/任务错误走 errorMessage，推荐错误走 recommendationErrorMessage，
  * 周报错误走 weeklyReportErrorMessage —— 推荐或周报失败不能污染任务区块（契约 9.1 / 5.11）。
@@ -28,7 +28,6 @@ import {
   deleteTask as deleteTaskApi,
   fetchTodayPlan,
   fetchWeeklyReport,
-  generateTodayPlan as generateTodayPlanApi,
   updateTask as updateTaskApi,
   updateTaskStatus as updateTaskStatusApi,
 } from '../../features/studyplan/api/studyplan.api'
@@ -51,9 +50,6 @@ function errorText(error: unknown): string {
   if (error instanceof Error) return error.message
   return '操作失败，请稍后重试'
 }
-
-/** 契约 5.2：没有有效备考目标时后端返回 400 + 10000，页面要给出可执行提示 */
-const NO_EXAM_GOAL_CODE = 10000
 
 export const useInsightStore = defineStore('insight', () => {
   const todayPlan = ref<TodayStudyPlan | null>(null)
@@ -93,26 +89,6 @@ export const useInsightStore = defineStore('insight', () => {
       todayPlan.value = null
       errorMessage.value = errorText(error)
       lastErrorCode.value = error instanceof ApiError ? error.code : 0
-    } finally {
-      loadingPlan.value = false
-    }
-  }
-
-  /** 生成今日计划（契约 5.2）；已有计划时后端直接返回，不重复创建 */
-  async function generateTodayStudy(): Promise<void> {
-    if (loadingPlan.value) return
-    loadingPlan.value = true
-    errorMessage.value = ''
-    lastErrorCode.value = 0
-    try {
-      todayPlan.value = await generateTodayPlanApi()
-    } catch (error) {
-      lastErrorCode.value = error instanceof ApiError ? error.code : 0
-      if (error instanceof ApiError && error.code === NO_EXAM_GOAL_CODE) {
-        errorMessage.value = '请先填写备考目标后再生成学习计划'
-      } else {
-        errorMessage.value = errorText(error)
-      }
     } finally {
       loadingPlan.value = false
     }
@@ -372,7 +348,6 @@ export const useInsightStore = defineStore('insight', () => {
     dataMode,
     hasRecommendations,
     loadTodayStudy,
-    generateTodayStudy,
     updateTaskStatus,
     createTask,
     editTask,

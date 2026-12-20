@@ -1,5 +1,9 @@
 package com.group4.kaoyan.modules.interview.controller;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.group4.kaoyan.common.BizException;
@@ -48,10 +52,17 @@ public class InterviewController {
     private final InterviewQuestionService questionService;
     private final InterviewSessionService sessionService;
 
-    public record CreateSessionReq(Long questionId) {
+    public record CreateSessionReq(
+            @NotNull(message = "面试题 ID 不能为空")
+            Long questionId) {
     }
 
-    public record BindMediaReq(Long fileId, Integer durationSeconds) {
+    public record BindMediaReq(
+            @NotNull(message = "音频文件 ID 不能为空")
+            Long fileId,
+            @Min(value = 0, message = "录音时长不能为负数")
+            @Max(value = 14400, message = "录音时长不能超过 4 小时")
+            Integer durationSeconds) {
     }
 
     @SaCheckPermission(PermissionConstants.INTERVIEW_VIEW)
@@ -65,7 +76,7 @@ public class InterviewController {
     @SaCheckPermission(PermissionConstants.INTERVIEW_CREATE)
     @AuditLog(module = "interview", action = "CREATE_SESSION", resourceType = "INTERVIEW_SESSION")
     @PostMapping("/sessions")
-    public R<SessionCreatedView> createSession(@RequestBody CreateSessionReq req) {
+    public R<SessionCreatedView> createSession(@Valid @RequestBody CreateSessionReq req) {
         if (req == null) {
             throw new BizException(400, "请求体不能为空");
         }
@@ -75,7 +86,7 @@ public class InterviewController {
     @SaCheckPermission(PermissionConstants.INTERVIEW_CREATE)
     @AuditLog(module = "interview", action = "BIND_MEDIA", resourceType = "INTERVIEW_SESSION")
     @PostMapping("/sessions/{id}/media")
-    public R<SessionStatusView> bindMedia(@PathVariable Long id, @RequestBody BindMediaReq req) {
+    public R<SessionStatusView> bindMedia(@PathVariable Long id, @Valid @RequestBody BindMediaReq req) {
         if (req == null) {
             throw new BizException(400, "请求体不能为空");
         }

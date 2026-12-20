@@ -2,6 +2,8 @@
 
 > 适用对象：A 后端负责人、B 上传引擎负责人、C 登录态负责人、D 集成负责人
 > 协作方式：群内同步接口，GitHub 功能分支开发，D 统一合并和验收
+>
+> **实施状态更新（2026-12-19）**：本文为协作阶段的设计记录。当前实现已完成简化：`file.http.ts`、`file.mock.ts`、`components/UploadTaskCenter.vue` 已删除；文件接口统一走 `shared/api/request.ts`，错误归一化在 `file.error.ts`；上传入口改为 `UploadEntry.vue`，任务行内嵌在 `FileTable.vue`。下文涉及上述文件/组件的示例仅作历史记录。
 
 ## 1. 总体分工
 
@@ -155,6 +157,8 @@ A 在群里提供：
 B 收到后完成真实上传调用。
 
 ### 5.2 B 对 D 的交接
+
+> 2026-12-19：`UploadTaskCenter.vue` 已删除，现由 `UploadEntry.vue` + `FileTable.vue` 内嵌任务行承载，以下组件示例仅作历史记录。
 
 B 向 D 提供：
 

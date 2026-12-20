@@ -45,7 +45,7 @@ public class StudyTaskService {
     private final TodayCacheEvictor todayCacheEvictor;
     private final Clock studyClock;
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public StudyTaskVO create(Long userId, StudyTaskWriteRequest req) {
         validateWriteRequest(req, false);
         LocalDate today = LocalDate.now(studyClock);
@@ -70,7 +70,7 @@ public class StudyTaskService {
         return StudyPlanService.toTaskVO(created == null ? task : created, now);
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public StudyTaskVO updateDetails(Long userId, Long taskId, StudyTaskWriteRequest req) {
         validateWriteRequest(req, true);
         StudyTask existing = requireOwned(taskId, userId);
@@ -90,7 +90,7 @@ public class StudyTaskService {
                 LocalDateTime.now(studyClock));
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long userId, Long taskId, int expectedVersion) {
         requireOwned(taskId, userId);
         if (studyTaskMapper.logicDelete(taskId, userId, expectedVersion) == 0) {
@@ -99,7 +99,7 @@ public class StudyTaskService {
         todayCacheEvictor.evictAfterCommit(userId);
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public StudyTaskVO updateStatus(Long userId, Long taskId, StudyTaskUpdateRequest req) {
         // 1. 查询
         StudyTask task = studyTaskMapper.selectById(taskId);

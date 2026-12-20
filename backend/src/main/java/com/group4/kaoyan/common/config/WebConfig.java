@@ -56,6 +56,8 @@ public class WebConfig implements WebMvcConfigurer {
      */
     private static final String[] PUBLIC_PATHS = {
             "/api/v1/auth/captcha",
+            // 参数加密公钥：登录/注册/重置密码页面在未登录状态下就要取（安全策略第 4 条）
+            "/api/v1/auth/public-key",
             "/api/v1/auth/verification-codes",
             "/api/v1/auth/register",
             "/api/v1/auth/login",

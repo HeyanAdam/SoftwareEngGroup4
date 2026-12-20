@@ -14,6 +14,7 @@ import com.group4.kaoyan.modules.learning.dto.LearningEventCommand;
 import com.group4.kaoyan.modules.learning.entity.LearningEvent;
 import com.group4.kaoyan.modules.learning.service.KnowledgeStateService;
 import com.group4.kaoyan.modules.learning.service.LearningEventService;
+import com.group4.kaoyan.modules.question.dto.PracticeBankView;
 import com.group4.kaoyan.modules.question.dto.QuestionPracticeVO;
 import com.group4.kaoyan.modules.question.dto.StartAttemptRequest;
 import com.group4.kaoyan.modules.question.dto.StartAttemptResult;
@@ -123,6 +124,40 @@ class QuestionPracticeServiceTest {
 
         assertEquals(9L, result.attemptId());
         verify(attemptMapper, never()).insert(any());
+    }
+
+    @Test
+    @DisplayName("普通刷题刷新页面 → 复用尚未提交的 attempt")
+    void normalPracticeReusesOpenAttempt() {
+        QuestionAttempt existing = attempt(18L, USER_ID, "STARTED");
+        when(attemptMapper.selectOpenByUserAndQuestion(USER_ID, QUESTION_ID)).thenReturn(existing);
+
+        StartAttemptResult result = service.start(USER_ID,
+                new StartAttemptRequest(QUESTION_ID, null, null));
+
+        assertEquals(18L, result.attemptId());
+        verify(attemptMapper, never()).insert(any());
+    }
+
+    @Test
+    @DisplayName("题库进度排除已提交题目，并返回第一道未答题")
+    void bankProgressFindsNextUnansweredQuestion() {
+        Question second = question();
+        second.setId(40L);
+        Question third = question();
+        third.setId(50L);
+        when(questionMapper.selectPublishedBySubject("数学一"))
+                .thenReturn(List.of(third, question(), second));
+        when(attemptMapper.selectSubmittedQuestionIds(USER_ID, "数学一"))
+                .thenReturn(List.of(QUESTION_ID));
+
+        PracticeBankView progress = service.bank(USER_ID, "数学一");
+
+        assertEquals("数学一", progress.label());
+        assertEquals(3, progress.total());
+        assertEquals(1, progress.answered());
+        assertEquals(40L, progress.nextQuestionId());
+        assertFalse(progress.completed());
     }
 
     @Test

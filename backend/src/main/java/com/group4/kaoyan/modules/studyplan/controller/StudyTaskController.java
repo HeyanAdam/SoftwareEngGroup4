@@ -1,5 +1,6 @@
 package com.group4.kaoyan.modules.studyplan.controller;
 
+import jakarta.validation.Valid;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.common.security.PermissionConstants;
@@ -23,14 +24,14 @@ public class StudyTaskController {
 
     @SaCheckPermission(PermissionConstants.STUDY_PLAN_CREATE)
     @PostMapping("/study-tasks")
-    public R<StudyTaskVO> create(@RequestBody StudyTaskWriteRequest req) {
+    public R<StudyTaskVO> create(@Valid @RequestBody StudyTaskWriteRequest req) {
         return R.ok(studyTaskService.create(SecurityUtils.currentUserId(), req));
     }
 
     @SaCheckPermission(PermissionConstants.STUDY_TASK_UPDATE)
     @PutMapping("/study-tasks/{id}")
     public R<StudyTaskVO> update(@PathVariable Long id,
-                                 @RequestBody StudyTaskWriteRequest req) {
+                                 @Valid @RequestBody StudyTaskWriteRequest req) {
         return R.ok(studyTaskService.updateDetails(SecurityUtils.currentUserId(), id, req));
     }
 
@@ -40,7 +41,7 @@ public class StudyTaskController {
     @SaCheckPermission(PermissionConstants.STUDY_TASK_UPDATE)
     @PatchMapping("/study-tasks/{id}")
     public R<StudyTaskVO> updateStatus(@PathVariable Long id,
-                                       @RequestBody StudyTaskUpdateRequest req) {
+                                       @Valid @RequestBody StudyTaskUpdateRequest req) {
         return R.ok(studyTaskService.updateStatus(SecurityUtils.currentUserId(), id, req));
     }
 

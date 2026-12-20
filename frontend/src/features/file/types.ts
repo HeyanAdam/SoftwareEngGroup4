@@ -168,17 +168,6 @@ export interface ResumeRecord {
   updatedAt: number
 }
 
-/** UploadTaskCenter 组件对外暴露的完整任务快照（只读用途） */
-export interface UploadTaskSnapshot {
-  fileName: string
-  fileSize: number
-  status: UploadStatus
-  progress: number
-  partCount: number
-  uploadedCount: number
-  error?: string
-}
-
 /**
  * 文件接口端口：上传引擎依赖的最小接口集合。
  * 默认实现是 file.api.ts；单测里注入假实现，避免打网络。

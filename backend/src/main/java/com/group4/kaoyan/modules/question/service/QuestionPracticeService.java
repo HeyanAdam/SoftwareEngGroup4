@@ -41,10 +41,12 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 题目练习：取题、开始尝试、提交答案。
@@ -59,6 +61,12 @@ public class QuestionPracticeService {
 
     private static final BigDecimal CORRECT_EASY_DELTA = new BigDecimal("0.10");
     private static final BigDecimal CORRECT_HARD_DELTA = new BigDecimal("0.20");
+    private static final List<BankDefinition> PRACTICE_BANKS = List.of(
+            new BankDefinition("数学一", "数学一"),
+            new BankDefinition("CS408", "408"));
+
+    private record BankDefinition(String subject, String label) {
+    }
 
     private final QuestionMapper questionMapper;
     private final QuestionKnowledgePointMapper questionKpMapper;
@@ -115,7 +123,47 @@ public class QuestionPracticeService {
                 question.getDifficulty(), question.getStem(), parseOptions(question.getOptionsJson()), points);
     }
 
-    @Transactional
+    /** 两个总题库入口及当前用户各自的续答进度。 */
+    public List<PracticeBankView> banks(Long userId) {
+        return PRACTICE_BANKS.stream()
+                .map(bank -> bankView(userId, bank))
+                .toList();
+    }
+
+    /** 单题库进度。subject 使用题库真实科目编码，避免“专业课”和 CS408 混用。 */
+    public PracticeBankView bank(Long userId, String subject) {
+        String normalized = subject == null ? "" : subject.trim();
+        BankDefinition definition = PRACTICE_BANKS.stream()
+                .filter(bank -> bank.subject().equals(normalized))
+                .findFirst()
+                .orElseThrow(() -> new BizException(ErrorCode.PARAM_INVALID, "暂不支持该练习题库"));
+        return bankView(userId, definition);
+    }
+
+    private PracticeBankView bankView(Long userId, BankDefinition definition) {
+        List<Question> questions = questionMapper.selectPublishedBySubject(definition.subject()).stream()
+                .sorted(Comparator.comparing(Question::getId))
+                .toList();
+        Set<Long> answeredIds = new HashSet<>(
+                attemptMapper.selectSubmittedQuestionIds(userId, definition.subject()));
+        int answered = (int) questions.stream()
+                .filter(question -> answeredIds.contains(question.getId()))
+                .count();
+        Long nextQuestionId = questions.stream()
+                .map(Question::getId)
+                .filter(id -> !answeredIds.contains(id))
+                .findFirst()
+                .orElse(null);
+        return new PracticeBankView(
+                definition.subject(),
+                definition.label(),
+                questions.size(),
+                answered,
+                nextQuestionId,
+                !questions.isEmpty() && nextQuestionId == null);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
     public StartAttemptResult start(Long userId, StartAttemptRequest req) {
         if (req == null || req.questionId() == null) {
             throw new BizException(ErrorCode.PARAM_INVALID, "questionId 必填");
@@ -123,6 +171,13 @@ public class QuestionPracticeService {
         requirePracticeable(req.questionId());
         validateRecommendation(userId, req.recommendationId());
         validateTask(userId, req.taskId());
+
+        if (req.recommendationId() == null) {
+            QuestionAttempt open = attemptMapper.selectOpenByUserAndQuestion(userId, req.questionId());
+            if (open != null) {
+                return toStartResult(open);
+            }
+        }
 
         if (req.recommendationId() != null) {
             QuestionAttempt existing = attemptMapper.selectByUserAndRecommendation(
@@ -164,7 +219,7 @@ public class QuestionPracticeService {
         return toStartResult(attempt);
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SubmitAttemptResult submit(Long userId, Long attemptId, String answer) {
         QuestionAttempt attempt = attemptMapper.selectById(attemptId);
         if (attempt == null) {

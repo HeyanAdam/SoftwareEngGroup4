@@ -69,7 +69,7 @@ public class MockPaperSubmitService {
     private final TodayCacheEvictor todayCacheEvictor;
     private final Clock studyClock;
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SubmitPaperResult submit(Long userId, Long paperId, SubmitPaperRequest req) {
         MockPaper paper = queryService.requireOwned(userId, paperId);
         List<MockPaperQuestion> rows = paperQuestionMapper.selectByPaperId(paperId);

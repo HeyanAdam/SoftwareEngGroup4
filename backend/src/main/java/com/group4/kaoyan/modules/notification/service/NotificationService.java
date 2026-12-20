@@ -60,7 +60,7 @@ public class NotificationService {
     /**
      * 相同 dedupKey 只落一条通知。调用方在事务返回后再推送实时消息。
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
     public CreateNotificationResult createIfAbsent(CreateNotificationCommand command) {
         validateCommand(command);
         UserNotification existing = notificationMapper.selectByDedupKey(command.dedupKey());
@@ -105,7 +105,7 @@ public class NotificationService {
                 notificationMapper.countUnread(command.userId()));
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public NotificationReadResult markRead(Long userId, Long id) {
         UserNotification notification = notificationMapper.selectById(id);
         if (notification == null) {
@@ -123,7 +123,7 @@ public class NotificationService {
         return new NotificationReadResult(id, true, notificationMapper.countUnread(userId));
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public NotificationReadAllResult markAllRead(Long userId) {
         int updated = notificationMapper.markAllRead(userId, LocalDateTime.now(studyClock));
         todayCacheEvictor.evictAfterCommit(userId);

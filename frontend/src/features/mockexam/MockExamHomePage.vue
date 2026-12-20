@@ -9,7 +9,7 @@
     <section class="mock-home__create">
       <span class="mock-home__create-title">生成新试卷</span>
       <el-select v-model="form.subject" size="small" style="width: 160px">
-        <el-option v-for="item in MOCK_SUBJECTS" :key="item" :label="item" :value="item" />
+        <el-option v-for="item in subjectOptions" :key="item.subject" :label="item.label" :value="item.subject" />
       </el-select>
       <el-select v-model="form.questionCount" size="small" style="width: 120px">
         <el-option
@@ -17,8 +17,12 @@
           :key="item"
           :label="`${item} 道题`"
           :value="item"
+          :disabled="availableQuestionCount > 0 && item > availableQuestionCount"
         />
       </el-select>
+      <span v-if="banksLoaded && !bankLoadFailed" class="mock-home__available">
+        可用 {{ availableQuestionCount }} 题
+      </span>
       <el-input
         v-model="knowledgePointInput"
         size="small"
@@ -26,7 +30,13 @@
         clearable
         style="width: 200px"
       />
-      <el-button type="primary" size="small" :loading="creating" @click="handleCreate">
+      <el-button
+        type="primary"
+        size="small"
+        :loading="creating"
+        :disabled="!canCreatePaper"
+        @click="handleCreate"
+      >
         生成并开始
       </el-button>
     </section>
@@ -73,12 +83,14 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import AppAsyncState from '../../shared/components/AppAsyncState.vue'
 import AppPageHeader from '../../shared/components/AppPageHeader.vue'
 import { createMockPaper, listMockPapers } from './api/mockExam.api'
+import { fetchPracticeBanks } from '../practice/api/practice.api'
+import type { PracticeBank } from '../practice/types'
 import { MOCK_SUBJECTS, QUESTION_COUNT_OPTIONS } from './types'
 import type { PaperListItem, PaperStatus } from './types'
 
@@ -93,11 +105,29 @@ const loaded = ref(false)
 const creating = ref(false)
 const errorMessage = ref('')
 const knowledgePointInput = ref('')
+const banks = ref<PracticeBank[]>([])
+const banksLoaded = ref(false)
+const bankLoadFailed = ref(false)
 
 const form = reactive<{ subject: string; questionCount: number }>({
-  subject: MOCK_SUBJECTS[0],
+  subject: '',
   questionCount: 5,
 })
+
+const subjectOptions = computed(() => {
+  if (banks.value.length) {
+    return banks.value.map((bank) => ({ subject: bank.subject, label: bank.label }))
+  }
+  return MOCK_SUBJECTS.map((subject) => ({ subject, label: subject === 'CS408' ? '408' : subject }))
+})
+const availableQuestionCount = computed(
+  () => banks.value.find((bank) => bank.subject === form.subject)?.total ?? 0,
+)
+const canCreatePaper = computed(
+  () => bankLoadFailed.value
+    || !banksLoaded.value
+    || (!!form.subject && availableQuestionCount.value >= form.questionCount),
+)
 
 const STATUS_LABELS: Record<PaperStatus, string> = {
   CREATED: '待开始',
@@ -140,6 +170,14 @@ function handlePageChange(next: number): void {
 /** 生成成功直接进答题页；后端校验失败（题量越界、题库不足）按可读错误提示 */
 async function handleCreate(): Promise<void> {
   if (creating.value) return
+  if (!form.subject) {
+    ElMessage.warning('请选择题库')
+    return
+  }
+  if (!canCreatePaper.value) {
+    ElMessage.warning('当前题库可用题量不足')
+    return
+  }
   const kpText = knowledgePointInput.value.trim()
   const knowledgePointId = kpText === '' ? undefined : Number(kpText)
   if (knowledgePointId !== undefined && (!Number.isInteger(knowledgePointId) || knowledgePointId <= 0)) {
@@ -162,6 +200,21 @@ async function handleCreate(): Promise<void> {
   }
 }
 
+async function loadBanks(): Promise<void> {
+  bankLoadFailed.value = false
+  try {
+    banks.value = (await fetchPracticeBanks()) ?? []
+    if (!form.subject || !banks.value.some((bank) => bank.subject === form.subject)) {
+      form.subject = banks.value.find((bank) => bank.total > 0)?.subject ?? banks.value[0]?.subject ?? ''
+    }
+  } catch {
+    bankLoadFailed.value = true
+    form.subject = MOCK_SUBJECTS[0]
+  } finally {
+    banksLoaded.value = true
+  }
+}
+
 function open(item: PaperListItem): void {
   const target =
     item.status === 'SCORED'
@@ -170,7 +223,10 @@ function open(item: PaperListItem): void {
   void router.push(target)
 }
 
-onMounted(load)
+onMounted(() => {
+  void loadBanks()
+  void load()
+})
 </script>
 
 <style scoped>
@@ -183,6 +239,10 @@ onMounted(load)
 }
 .mock-home__create-title {
   font-weight: 600;
+}
+.mock-home__available {
+  color: var(--app-color-text-muted);
+  font-size: 12px;
 }
 .mock-home__list {
   margin: 0;

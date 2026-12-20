@@ -49,7 +49,7 @@ public class AdminBootstrapInitializer implements ApplicationRunner {
     private final UserMapper userMapper;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void run(ApplicationArguments args) {
         String username = readEnv(ENV_USERNAME);
         String password = readEnv(ENV_PASSWORD);

@@ -1,6 +1,7 @@
 package com.group4.kaoyan.modules.auth.service;
 
 import cn.dev33.satoken.SaManager;
+import cn.dev33.satoken.stp.SaLoginModel;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.crypto.digest.BCrypt;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -19,6 +20,7 @@ import com.group4.kaoyan.modules.auth.support.AuthTexts;
 import com.group4.kaoyan.modules.auth.support.ClientRequest;
 import com.group4.kaoyan.modules.auth.support.EmailCodePurpose;
 import com.group4.kaoyan.modules.auth.support.EmailMasker;
+import com.group4.kaoyan.modules.auth.support.JwtTokenService;
 import com.group4.kaoyan.modules.auth.support.LoginType;
 import com.group4.kaoyan.modules.auth.support.PasswordPolicy;
 import com.group4.kaoyan.modules.auth.vo.CurrentUserVO;
@@ -27,6 +29,7 @@ import com.group4.kaoyan.modules.auth.vo.RegisterVO;
 import com.group4.kaoyan.modules.user.entity.SysUser;
 import com.group4.kaoyan.modules.user.mapper.UserMapper;
 import com.group4.kaoyan.modules.user.mapper.UserProfileMapper;
+import com.group4.kaoyan.platform.security.crypto.EmailBlindIndex;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -64,6 +67,8 @@ public class AuthService {
     private final AuthIdempotencyService AuthIdempotencyService;
     /** 权限快照缓存：与 StpInterfaceImpl 共用，保证「登录返回的角色权限」和「注解鉴权」口径一致 */
     private final RbacSnapshotCache rbacSnapshotCache;
+    /** JWT 签发：登录会话之上生成自包含 HS256 三段式令牌 */
+    private final JwtTokenService jwtTokenService;
     private final TransactionTemplate transactionTemplate;
 
     // ==================== 登录 ====================
@@ -129,19 +134,22 @@ public class AuthService {
         return issueToken(user, client);
     }
 
-    /** 登录成功：签发 Sa-Token，返回角色与权限快照，并写入登录日志。 */
+    /** 登录成功：签发 JWT（HS256 三段式），返回角色与权限快照，并写入登录日志。 */
     private LoginVO issueToken(SysUser user, ClientRequest client) {
-        StpUtil.login(user.getId());
-        String token = StpUtil.getTokenValue();
+        RbacSnapshotCache.Snapshot snapshot = rbacSnapshotCache.get(user.getId());
+        String jwt = jwtTokenService.issue(user.getId(), user.getUsername(),
+                snapshot.roles(), snapshot.permissions());
+
+        // JWT 同时作为 Sa-Token 登录令牌值：会话映射仍落 Redis，鉴权链不变
+        StpUtil.login(user.getId(), SaLoginModel.create().setToken(jwt));
 
         LoginVO vo = new LoginVO();
-        vo.setToken(token);
+        vo.setToken(jwt);
         vo.setTokenType("Bearer");
         vo.setExpiresIn(SaManager.getConfig().getTimeout());
         vo.setUserId(user.getId());
         vo.setUsername(user.getUsername());
         vo.setNickname(user.getNickname());
-        RbacSnapshotCache.Snapshot snapshot = rbacSnapshotCache.get(user.getId());
         vo.setRoles(snapshot.roles());
         vo.setPermissions(snapshot.permissions());
         vo.setHasProfile(userProfileMapper.countByUserId(user.getId()) > 0);
@@ -192,6 +200,8 @@ public class AuthService {
         SysUser user = new SysUser();
         user.setUsername(username);
         user.setEmail(email);
+        // 邮箱以密文入库，查询走 email_hash 盲索引（安全策略第 2 条）
+        user.setEmailHash(EmailBlindIndex.of(email));
         user.setPasswordHash(BCrypt.hashpw(request.getPassword()));
         user.setNickname(AuthTexts.normalizeNickname(request.getNickname(), username));
         user.setStatus(1);
@@ -213,12 +223,15 @@ public class AuthService {
             rbacSnapshotCache.evict(user.getId());
         }
 
-        StpUtil.login(user.getId());
+        RbacSnapshotCache.Snapshot snapshot = rbacSnapshotCache.get(user.getId());
+        String jwt = jwtTokenService.issue(user.getId(), user.getUsername(),
+                snapshot.roles(), snapshot.permissions());
+        StpUtil.login(user.getId(), SaLoginModel.create().setToken(jwt));
         RegisterVO vo = new RegisterVO();
         vo.setUserId(user.getId());
         vo.setUsername(user.getUsername());
         vo.setNickname(user.getNickname());
-        vo.setToken(StpUtil.getTokenValue());
+        vo.setToken(jwt);
         vo.setTokenType("Bearer");
         log.info("注册成功: userId={}, username={}", user.getId(), LogSafe.of(username));
         return vo;
@@ -298,9 +311,19 @@ public class AuthService {
         return findByEmail(account.toLowerCase(Locale.ROOT));
     }
 
+    /**
+     * 按邮箱查用户。
+     *
+     * <p>email 列现在是 AES-GCM 密文（IV 随机，同值不同密文），不能再
+     * {@code LOWER(email) = ?}；改用 email_hash 盲索引等值匹配。</p>
+     */
     private SysUser findByEmail(String email) {
+        String hash = EmailBlindIndex.of(email);
+        if (hash == null) {
+            return null;
+        }
         return userMapper.selectOne(Wrappers.<SysUser>lambdaQuery()
-                .apply("LOWER(email) = {0}", email)
+                .eq(SysUser::getEmailHash, hash)
                 .last("LIMIT 1"));
     }
 
@@ -308,8 +331,13 @@ public class AuthService {
         return userMapper.selectCount(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getUsername, username));
     }
 
+    /** 注册查重：同样走 email_hash，保持与 findByEmail 一致的查询口径。 */
     private long countByEmail(String email) {
-        return userMapper.selectCount(Wrappers.<SysUser>lambdaQuery().apply("LOWER(email) = {0}", email));
+        String hash = EmailBlindIndex.of(email);
+        if (hash == null) {
+            return 0;
+        }
+        return userMapper.selectCount(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getEmailHash, hash));
     }
 
     private SysRole findRole(String roleCode) {

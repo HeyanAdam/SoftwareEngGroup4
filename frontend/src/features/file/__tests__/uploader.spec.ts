@@ -6,7 +6,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { FileApiError } from '../file.http'
+import { FileApiError } from '../file.error'
 import type { FileApiPort, FileObject, FileScene, UploadSession } from '../types'
 import {
   DEFAULT_PART_SIZE,

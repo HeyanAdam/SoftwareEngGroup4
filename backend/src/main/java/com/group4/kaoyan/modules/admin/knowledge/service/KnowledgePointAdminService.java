@@ -1,5 +1,10 @@
 package com.group4.kaoyan.modules.admin.knowledge.service;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -48,14 +53,55 @@ public class KnowledgePointAdminService {
                        String createTime, String updateTime, List<KpVO> children) {
     }
 
-    public record CreateReq(String code, String subject, Long parentId, String parentCode,
-                            String name, String description, String examRequirement,
-                            String difficulty, Integer sort, Integer status, List<String> aliases) {
+    public record CreateReq(
+            @NotBlank(message = "知识点 code 不能为空")
+            @Size(max = 64, message = "知识点 code 不能超过 64 位")
+            String code,
+            @NotBlank(message = "知识点科目不能为空")
+            @Size(max = 32, message = "知识点科目不能超过 32 位")
+            String subject,
+            @Positive(message = "父知识点 ID 必须大于 0")
+            Long parentId,
+            @Size(max = 64, message = "父知识点 code 不能超过 64 位")
+            String parentCode,
+            @NotBlank(message = "知识点名称不能为空")
+            @Size(max = 100, message = "知识点名称不能超过 100 位")
+            String name,
+            @Size(max = 2000, message = "知识点描述不能超过 2000 字")
+            String description,
+            @Size(max = 2000, message = "考试要求不能超过 2000 字")
+            String examRequirement,
+            @Size(max = 32, message = "难度不能超过 32 位")
+            String difficulty,
+            @Min(value = 0, message = "排序不能为负数")
+            Integer sort,
+            @Min(value = 0, message = "状态只能是 0 或 1")
+            @Max(value = 1, message = "状态只能是 0 或 1")
+            Integer status,
+            @Size(max = 50, message = "别名不能超过 50 个")
+            List<@NotBlank @Size(max = 100) String> aliases) {
     }
 
-    public record UpdateReq(String name, Long parentId, String parentCode, String description,
-                            String examRequirement, String difficulty, Integer sort,
-                            Integer status, List<String> aliases) {
+    public record UpdateReq(
+            @Size(max = 100, message = "知识点名称不能超过 100 位")
+            String name,
+            @Positive(message = "父知识点 ID 必须大于 0")
+            Long parentId,
+            @Size(max = 64, message = "父知识点 code 不能超过 64 位")
+            String parentCode,
+            @Size(max = 2000, message = "知识点描述不能超过 2000 字")
+            String description,
+            @Size(max = 2000, message = "考试要求不能超过 2000 字")
+            String examRequirement,
+            @Size(max = 32, message = "难度不能超过 32 位")
+            String difficulty,
+            @Min(value = 0, message = "排序不能为负数")
+            Integer sort,
+            @Min(value = 0, message = "状态只能是 0 或 1")
+            @Max(value = 1, message = "状态只能是 0 或 1")
+            Integer status,
+            @Size(max = 50, message = "别名不能超过 50 个")
+            List<@NotBlank @Size(max = 100) String> aliases) {
     }
 
     public record ImportResult(int created, int updated, int skipped, List<String> errors) {
@@ -98,7 +144,7 @@ public class KnowledgePointAdminService {
 
     // ---------- 写 ----------
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public KpVO create(CreateReq req) {
         if (req == null) {
             throw new BizException("请求体不能为空");
@@ -136,7 +182,7 @@ public class KnowledgePointAdminService {
         return get(p.getId());
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public KpVO update(Long id, UpdateReq req) {
         if (req == null) {
             throw new BizException("请求体不能为空");
@@ -175,7 +221,7 @@ public class KnowledgePointAdminService {
      * 以 {@code code} 为主键幂等：不存在则新建；已存在且内容完全一致则 skipped；
      * 已存在但内容有变化则 updated。</p>
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ImportResult importItems(String body) {
         List<Map<String, Object>> items = parseItems(body);
         if (items.isEmpty()) {

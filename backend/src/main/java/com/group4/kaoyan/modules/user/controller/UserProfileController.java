@@ -1,5 +1,6 @@
 package com.group4.kaoyan.modules.user.controller;
 
+import jakarta.validation.Valid;
 import cn.dev33.satoken.stp.StpUtil;
 import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.modules.user.dto.StudyGoalDTO;
@@ -46,7 +47,7 @@ public class UserProfileController {
 
     /** 文档 4.2：nickname / email / avatar_url 与画像字段可在同一个 body 里提交。 */
     @PutMapping("/profile")
-    public R<UserProfile> saveProfile(@RequestBody UserProfileDTO dto) {
+    public R<UserProfile> saveProfile(@Valid @RequestBody UserProfileDTO dto) {
         Long userId = currentUserId();
         if (dto != null
                 && (dto.nickname() != null || dto.email() != null || dto.avatarUrl() != null)) {
@@ -64,12 +65,12 @@ public class UserProfileController {
     /** 文档 4.4 为集合式全量保存，这里等价实现为“该年度不存在则新增”，效果一致。 */
     @Idempotent
     @PostMapping("/study-goals")
-    public R<UserStudyGoal> createGoal(@RequestBody StudyGoalDTO dto) {
+    public R<UserStudyGoal> createGoal(@Valid @RequestBody StudyGoalDTO dto) {
         return R.ok(profileService.createGoal(currentUserId(), dto));
     }
 
     @PutMapping("/study-goals/{id}")
-    public R<UserStudyGoal> updateGoal(@PathVariable Long id, @RequestBody StudyGoalDTO dto) {
+    public R<UserStudyGoal> updateGoal(@PathVariable Long id, @Valid @RequestBody StudyGoalDTO dto) {
         return R.ok(profileService.updateGoal(currentUserId(), id, dto));
     }
 

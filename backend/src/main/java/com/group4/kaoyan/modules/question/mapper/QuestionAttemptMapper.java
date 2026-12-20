@@ -23,6 +23,22 @@ public interface QuestionAttemptMapper {
     QuestionAttempt selectByUserAndRecommendation(@Param("userId") Long userId,
                                                   @Param("recommendationId") Long recommendationId);
 
+    /** 普通刷题刷新页面时复用尚未提交的记录，避免不断产生重复的 STARTED 记录。 */
+    @Select("SELECT * FROM question_attempt "
+            + "WHERE user_id = #{userId} AND question_id = #{questionId} AND status = 'STARTED' "
+            + "ORDER BY id DESC LIMIT 1")
+    QuestionAttempt selectOpenByUserAndQuestion(@Param("userId") Long userId,
+                                                @Param("questionId") Long questionId);
+
+    /** 用户在某学科已提交过的题目；用于按题序寻找下一道未答题。 */
+    @Select("SELECT DISTINCT qa.question_id FROM question_attempt qa "
+            + "JOIN question q ON q.id = qa.question_id "
+            + "WHERE qa.user_id = #{userId} AND q.subject = #{subject} "
+            + "AND qa.status = 'SUBMITTED' "
+            + "AND q.review_status = 'APPROVED' AND q.publish_status = 'PUBLISHED'")
+    List<Long> selectSubmittedQuestionIds(@Param("userId") Long userId,
+                                          @Param("subject") String subject);
+
     @Select("SELECT * FROM question_attempt "
             + "WHERE user_id = #{userId} AND started_at >= #{since} ORDER BY started_at DESC")
     List<QuestionAttempt> selectRecentByUser(@Param("userId") Long userId,

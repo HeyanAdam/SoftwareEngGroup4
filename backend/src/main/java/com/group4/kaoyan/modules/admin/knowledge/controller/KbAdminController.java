@@ -1,5 +1,6 @@
 package com.group4.kaoyan.modules.admin.knowledge.controller;
 
+import jakarta.validation.Valid;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaCheckRole;
 import cn.dev33.satoken.annotation.SaMode;
@@ -43,7 +44,7 @@ public class KbAdminController {
     @AuditLog(module = "kb", action = "CREATE_KB", resourceType = "KNOWLEDGE_BASE")
     @PostMapping
     public R<KnowledgeBaseAdminService.KbVO> create(
-            @RequestBody KnowledgeBaseAdminService.CreateReq req) {
+            @Valid @RequestBody KnowledgeBaseAdminService.CreateReq req) {
         return R.ok(kbAdminService.create(req));
     }
 
@@ -57,7 +58,7 @@ public class KbAdminController {
     @AuditLog(module = "kb", action = "UPDATE_KB", resourceType = "KNOWLEDGE_BASE")
     @PutMapping("/{kbId}")
     public R<KnowledgeBaseAdminService.KbVO> update(@PathVariable Long kbId,
-                                                    @RequestBody KnowledgeBaseAdminService.UpdateReq req) {
+                                                    @Valid @RequestBody KnowledgeBaseAdminService.UpdateReq req) {
         return R.ok(kbAdminService.update(kbId, req));
     }
 
@@ -80,7 +81,7 @@ public class KbAdminController {
     @PostMapping("/{kbId}/retrieval-test")
     public R<KnowledgeBaseAdminService.RetrievalTestResp> retrievalTest(
             @PathVariable Long kbId,
-            @RequestBody KnowledgeBaseAdminService.RetrievalTestReq req) {
+            @Valid @RequestBody KnowledgeBaseAdminService.RetrievalTestReq req) {
         return R.ok(kbAdminService.retrievalTest(kbId, req));
     }
 }

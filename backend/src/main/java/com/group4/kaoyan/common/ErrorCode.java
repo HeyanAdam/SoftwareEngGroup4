@@ -39,6 +39,8 @@ public final class ErrorCode {
     public static final int TOO_MANY_REQUESTS = 10010;
     /** 账号已被禁用（HTTP 403）：登录入口与鉴权链（AccountStatusGuard）共用同一码。 */
     public static final int ACCOUNT_DISABLED = 10013;
+    /** 数据唯一性或完整性约束冲突（HTTP 409）。 */
+    public static final int DATA_CONFLICT = 10014;
     /** 未分类服务器异常（HTTP 500）。 */
     public static final int SERVER_ERROR = 90000;
 
@@ -60,6 +62,7 @@ public final class ErrorCode {
             Map.entry(10011, 409),
             Map.entry(10012, 400),
             Map.entry(ACCOUNT_DISABLED, 403),
+            Map.entry(DATA_CONFLICT, 409),
             Map.entry(SERVER_ERROR, 500)
     );
 

@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import AdminPageHeader from '../layout/components/AdminPageHeader.vue'
-import { listPermissions } from '../api/admin.api'
+import {
+  createPermission,
+  listPermissions,
+  removePermission,
+  updatePermission,
+} from '../api/admin.api'
 import type { SysPermission } from '../api/admin.types'
 import { ApiError } from '../../../shared/api/request'
 import {
@@ -50,6 +55,101 @@ async function loadPermissions(): Promise<void> {
   }
 }
 
+// ==================== 新建 / 编辑 / 删除 ====================
+
+interface PermissionForm {
+  permCode: string
+  permName: string
+  permType: string
+  parentId: number | null
+  path: string | null
+  sort: number | null
+}
+
+const dialogVisible = ref(false)
+const saving = ref(false)
+const editingId = ref<number | null>(null)
+
+const form = ref<PermissionForm>(emptyForm())
+
+function emptyForm(): PermissionForm {
+  return { permCode: '', permName: '', permType: 'API', parentId: null, path: null, sort: null }
+}
+
+function openCreate(): void {
+  editingId.value = null
+  form.value = emptyForm()
+  dialogVisible.value = true
+}
+
+function openEdit(row: SysPermission): void {
+  editingId.value = row.id
+  form.value = {
+    permCode: row.permCode,
+    permName: row.permName,
+    permType: row.permType,
+    parentId: row.parentId,
+    path: row.path ?? null,
+    sort: row.sort,
+  }
+  dialogVisible.value = true
+}
+
+async function submit(): Promise<void> {
+  if (!form.value.permName.trim()) {
+    ElMessage.warning('请填写权限名称')
+    return
+  }
+  saving.value = true
+  try {
+    if (editingId.value == null) {
+      await createPermission({
+        permCode: form.value.permCode.trim(),
+        permName: form.value.permName.trim(),
+        permType: form.value.permType,
+        parentId: form.value.parentId,
+        path: form.value.path,
+        sort: form.value.sort,
+      })
+      ElMessage.success('权限点已创建')
+    } else {
+      await updatePermission(editingId.value, {
+        permName: form.value.permName.trim(),
+        permType: form.value.permType,
+        parentId: form.value.parentId,
+        path: form.value.path,
+        sort: form.value.sort,
+      })
+      ElMessage.success('权限点已更新')
+    }
+    dialogVisible.value = false
+    await loadPermissions()
+  } catch (error) {
+    ElMessage.error(error instanceof ApiError ? error.message : '保存失败，请稍后重试')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function remove(row: SysPermission): Promise<void> {
+  try {
+    await ElMessageBox.confirm(
+      `确认删除权限点「${row.permName}」（${row.permCode}）？删除后将解除与所有角色的绑定。`,
+      '删除权限点',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  try {
+    await removePermission(row.id)
+    ElMessage.success('权限点已删除')
+    await loadPermissions()
+  } catch (error) {
+    ElMessage.error(error instanceof ApiError ? error.message : '删除失败，请稍后重试')
+  }
+}
+
 onMounted(() => {
   void loadPermissions()
 })
@@ -59,10 +159,11 @@ onMounted(() => {
   <div class="admin-permissions">
     <AdminPageHeader
       title="权限字典"
-      description="系统全部权限码的只读清单，模块按权限码前缀归类，不使用后端历史排序分组。"
+      description="系统全部权限码的维护清单，模块按权限码前缀归类，支持新增、编辑与删除。"
     >
       <template #actions>
         <el-button :loading="loading" @click="loadPermissions">刷新</el-button>
+        <el-button type="primary" @click="openCreate">新建权限点</el-button>
       </template>
     </AdminPageHeader>
 
@@ -108,6 +209,12 @@ onMounted(() => {
       <el-table-column prop="permName" label="权限名称" min-width="160" />
       <el-table-column prop="permType" label="权限类型" width="110" />
       <el-table-column prop="sort" label="排序号" width="96" align="right" />
+      <el-table-column label="操作" width="150" fixed="right">
+        <template #default="{ row }">
+          <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
+          <el-button link type="danger" size="small" @click="remove(row)">删除</el-button>
+        </template>
+      </el-table-column>
       <template #empty>
         <el-empty description="没有匹配的权限码" :image-size="80" />
       </template>
@@ -117,6 +224,46 @@ onMounted(() => {
       <span v-if="keyword.trim()">筛选出 {{ filteredRows.length }} 条 / </span>
       共 {{ permissions.length }} 条权限码，{{ moduleCount }} 个模块
     </p>
+
+    <el-dialog
+      v-model="dialogVisible"
+      :title="editingId == null ? '新建权限点' : '编辑权限点'"
+      width="480px"
+      :close-on-click-modal="false"
+    >
+      <el-form label-position="top" :model="form">
+        <el-form-item label="权限码">
+          <el-input
+            v-model="form.permCode"
+            placeholder="如 study-plan:view"
+            :disabled="editingId != null"
+          />
+        </el-form-item>
+        <el-form-item label="权限名称">
+          <el-input v-model="form.permName" placeholder="如 查看学习计划" />
+        </el-form-item>
+        <el-form-item label="权限类型">
+          <el-select v-model="form.permType" style="width: 100%">
+            <el-option label="API 接口" value="API" />
+            <el-option label="BUTTON 按钮" value="BUTTON" />
+            <el-option label="MENU 菜单" value="MENU" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="上级权限 ID（可留空）">
+          <el-input-number v-model="form.parentId" :min="0" controls-position="right" />
+        </el-form-item>
+        <el-form-item label="前端路径（可留空）">
+          <el-input v-model="form.path" placeholder="如 /study-plan" />
+        </el-form-item>
+        <el-form-item label="排序号">
+          <el-input-number v-model="form.sort" :min="0" controls-position="right" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="submit">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 

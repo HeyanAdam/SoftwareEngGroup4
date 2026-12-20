@@ -26,8 +26,11 @@ class FileServicePartProgressTest {
     private final UploadSessionMapper sessionMapper = mock(UploadSessionMapper.class);
     private final UploadPartMapper partMapper = mock(UploadPartMapper.class);
     private final StorageService storageService = mock(StorageService.class);
+    // 新增的杀毒扩展点：单测里用"Noop"实现（scan 恒返回 null = 无病毒）
+    private final com.group4.kaoyan.platform.security.upload.MalwareScanner malwareScanner =
+            new com.group4.kaoyan.platform.security.upload.NoopMalwareScanner();
     private final FileService service = new FileService(
-            fileObjectMapper, sessionMapper, partMapper, storageService);
+            fileObjectMapper, sessionMapper, partMapper, storageService, malwareScanner);
 
     @Test
     @DisplayName("查询会话返回已传序号和缺失序号")

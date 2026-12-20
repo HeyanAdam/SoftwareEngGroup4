@@ -2,11 +2,11 @@
   <div class="practice-question" data-persona-avoid>
     <AppPageHeader :title="questionTitle" description="提交后即时判分，答错会自动加入错题本">
       <template #actions>
-        <el-button size="small" @click="router.push('/practice')">返回练习列表</el-button>
+        <el-button size="small" @click="router.push('/practice')">退出练习</el-button>
       </template>
     </AppPageHeader>
 
-    <AppSectionCard :title="question ? `第 1 题 · ${difficultyText(question.difficulty)}` : '题目'">
+    <AppSectionCard :title="questionCardTitle">
       <AppAsyncState
         :loading="loading && !question"
         :error="loadError"
@@ -91,7 +91,9 @@
               {{ result.knowledgePointState.weaknessLabel }}
             </p>
             <div class="practice-question__actions">
-              <el-button type="primary" @click="router.push('/practice')">继续练习</el-button>
+              <el-button type="primary" :loading="submitting" @click="continuePractice">
+                {{ continueLabel }}
+              </el-button>
               <el-button v-if="!result.correct" @click="router.push('/practice/wrong')">
                 查看错题本
               </el-button>
@@ -104,21 +106,23 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppAsyncState from '../../shared/components/AppAsyncState.vue'
 import AppPageHeader from '../../shared/components/AppPageHeader.vue'
 import AppSectionCard from '../../shared/components/AppSectionCard.vue'
 import {
+  fetchPracticeBank,
   fetchPracticeQuestion,
   startPracticeAttempt,
   submitPracticeAttempt,
 } from './api/practice.api'
-import type { PracticeQuestion, SubmitPracticeResult } from './types'
+import type { PracticeBank, PracticeQuestion, SubmitPracticeResult } from './types'
 
 const route = useRoute()
 const router = useRouter()
 const question = ref<PracticeQuestion | null>(null)
+const bank = ref<PracticeBank | null>(null)
 const attemptId = ref<number | null>(null)
 const result = ref<SubmitPracticeResult | null>(null)
 const loading = ref(false)
@@ -129,11 +133,25 @@ const singleAnswer = ref('')
 const multipleAnswers = ref<string[]>([])
 const trueFalseAnswer = ref('')
 const textAnswer = ref('')
+const subject = computed(() => String(route.query.subject ?? ''))
 
 const questionTitle = computed(() => {
+  if (bank.value?.label) return `${bank.value.label}练习`
   const point = question.value?.knowledgePoints?.[0]?.name
   return point ? `练习 · ${point}` : '题目练习'
 })
+
+const questionCardTitle = computed(() => {
+  if (!question.value) return '题目'
+  const number = bank.value
+    ? Math.max(1, result.value ? bank.value.answered : bank.value.answered + 1)
+    : 1
+  return `第 ${number} 题 · ${difficultyText(question.value.difficulty)}`
+})
+
+const continueLabel = computed(() =>
+  bank.value && !bank.value.nextQuestionId ? '完成练习' : '下一题',
+)
 
 const optionList = computed(() =>
   Object.entries(question.value?.options ?? {})
@@ -188,6 +206,36 @@ async function loadQuestion(): Promise<void> {
   }
 }
 
+async function refreshBank(): Promise<void> {
+  if (!subject.value) {
+    bank.value = null
+    return
+  }
+  try {
+    bank.value = await fetchPracticeBank(subject.value)
+  } catch {
+    // 题库进度失败不阻塞当前题作答；点下一题时会再次读取。
+    bank.value = null
+  }
+}
+
+async function continuePractice(): Promise<void> {
+  if (!subject.value) {
+    await router.push('/practice')
+    return
+  }
+  await refreshBank()
+  if (bank.value?.nextQuestionId) {
+    await router.replace({
+      name: 'PracticeQuestion',
+      params: { questionId: bank.value.nextQuestionId },
+      query: { subject: subject.value },
+    })
+    return
+  }
+  await router.push({ name: 'PracticeBank', params: { subject: subject.value } })
+}
+
 async function submitAnswer(): Promise<void> {
   const answer = answerText.value
   if (!answer || submitting.value || !question.value) return
@@ -198,6 +246,7 @@ async function submitAnswer(): Promise<void> {
       attemptId.value = (await startPracticeAttempt(question.value.id)).attemptId
     }
     result.value = await submitPracticeAttempt(attemptId.value, answer)
+    await refreshBank()
   } catch (error) {
     attemptError.value = error instanceof Error ? error.message : '提交失败，请重试'
   } finally {
@@ -205,7 +254,14 @@ async function submitAnswer(): Promise<void> {
   }
 }
 
-onMounted(loadQuestion)
+watch(
+  () => route.params.questionId,
+  () => {
+    void loadQuestion()
+    void refreshBank()
+  },
+  { immediate: true },
+)
 </script>
 
 <style scoped>

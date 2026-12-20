@@ -14,6 +14,11 @@ import com.group4.kaoyan.modules.auth.entity.SysPermission;
 import com.group4.kaoyan.modules.auth.entity.SysRole;
 import com.group4.kaoyan.modules.knowledge.service.KnowledgeService;
 import com.group4.kaoyan.modules.user.entity.SysUser;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,16 +45,56 @@ public class AdminController {
     private final LoginLogService loginLogService;
     private final AuditLogService auditLogService;
 
-    public record StatusReq(Integer status) {
+    public record StatusReq(@NotNull(message = "状态不能为空") Integer status) {
     }
 
-    public record IdsReq(List<Long> ids) {
+    public record IdsReq(@NotNull(message = "ID 列表不能为空") List<@NotNull Long> ids) {
     }
 
-    public record RoleCreateReq(String roleCode, String roleName, String description) {
+    public record RoleCreateReq(
+            @NotBlank(message = "角色标识不能为空")
+            @Pattern(regexp = "[A-Z][A-Z0-9_]{1,63}", message = "角色标识格式不正确")
+            String roleCode,
+            @NotBlank(message = "角色名称不能为空")
+            @Size(max = 64, message = "角色名称不能超过 64 位")
+            String roleName,
+            @Size(max = 500, message = "角色说明不能超过 500 字")
+            String description) {
     }
 
-    public record RoleUpdateReq(String roleName, String description) {
+    public record RoleUpdateReq(
+            @NotBlank(message = "角色名称不能为空")
+            @Size(max = 64, message = "角色名称不能超过 64 位")
+            String roleName,
+            @Size(max = 500, message = "角色说明不能超过 500 字")
+            String description) {
+    }
+
+    public record PermissionCreateReq(
+            @NotBlank(message = "权限标识不能为空")
+            @Pattern(regexp = "[a-z][a-z0-9:-]*", message = "权限标识格式不正确")
+            String permCode,
+            @NotBlank(message = "权限名称不能为空")
+            @Size(max = 64, message = "权限名称不能超过 64 位")
+            String permName,
+            @NotBlank(message = "权限类型不能为空")
+            String permType,
+            Long parentId,
+            @Size(max = 255, message = "路径不能超过 255 位")
+            String path,
+            Integer sort) {
+    }
+
+    public record PermissionUpdateReq(
+            @NotBlank(message = "权限名称不能为空")
+            @Size(max = 64, message = "权限名称不能超过 64 位")
+            String permName,
+            @NotBlank(message = "权限类型不能为空")
+            String permType,
+            Long parentId,
+            @Size(max = 255, message = "路径不能超过 255 位")
+            String path,
+            Integer sort) {
     }
 
     /**
@@ -57,6 +102,9 @@ public class AdminController {
      * keyword 是项目扩展的模糊搜索，不影响文档约定。
      */
     @SaCheckPermission("admin:user:list")
+    // 字段级访问审计：这条接口会返回用户邮箱（解密后的），属于"敏感数据被读"，
+    // 必须留痕。返回体在切面里会先经 SensitiveTexts.maskJson 脱敏再落库，不会二度泄露。
+    @AuditLog(module = "admin", action = "QUERY_USERS", resourceType = "USER")
     @GetMapping("/users")
     public R<R.PageData<AdminUserVO>> users(@RequestParam(required = false) String keyword,
                                             @RequestParam(required = false) Integer status,
@@ -67,6 +115,8 @@ public class AdminController {
 
     /** 用户详情：文档 13.2 节登记、此前代码缺失，本次补齐（权限码 admin:user:list）。 */
     @SaCheckPermission("admin:user:list")
+    // 同上：单条详情含邮箱等个人信息，读取动作记审计
+    @AuditLog(module = "admin", action = "QUERY_USER_DETAIL", resourceType = "USER")
     @GetMapping("/users/{id}")
     public R<AdminUserVO> userDetail(@PathVariable Long id) {
         return R.ok(adminService.userDetail(id));
@@ -75,7 +125,7 @@ public class AdminController {
     @SaCheckPermission("admin:user:update")
     @AuditLog(module = "admin", action = "UPDATE_STATUS", resourceType = "USER")
     @PutMapping("/users/{id}/status")
-    public R<Void> updateStatus(@PathVariable Long id, @RequestBody StatusReq req) {
+    public R<Void> updateStatus(@PathVariable Long id, @Valid @RequestBody StatusReq req) {
         adminService.updateStatus(id, req.status());
         return R.ok();
     }
@@ -83,7 +133,7 @@ public class AdminController {
     @SaCheckPermission("admin:user:update")
     @AuditLog(module = "admin", action = "ASSIGN_ROLES", resourceType = "USER")
     @PutMapping("/users/{id}/roles")
-    public R<Void> assignRoles(@PathVariable Long id, @RequestBody IdsReq req) {
+    public R<Void> assignRoles(@PathVariable Long id, @Valid @RequestBody IdsReq req) {
         adminService.assignRoles(StpUtil.getLoginIdAsLong(), id, req.ids());
         return R.ok();
     }
@@ -103,7 +153,7 @@ public class AdminController {
     @SaCheckPermission("admin:role:update")
     @AuditLog(module = "admin", action = "UPDATE_ROLE", resourceType = "ROLE")
     @PutMapping("/roles/{id}")
-    public R<SysRole> updateRole(@PathVariable Long id, @RequestBody RoleUpdateReq req) {
+    public R<SysRole> updateRole(@PathVariable Long id, @Valid @RequestBody RoleUpdateReq req) {
         return R.ok(adminService.updateRole(id, req.roleName(), req.description()));
     }
 
@@ -134,7 +184,7 @@ public class AdminController {
     @SaCheckPermission("admin:role:update")
     @AuditLog(module = "admin", action = "CREATE_ROLE", resourceType = "ROLE")
     @PostMapping("/roles")
-    public R<SysRole> createRole(@RequestBody RoleCreateReq req) {
+    public R<SysRole> createRole(@Valid @RequestBody RoleCreateReq req) {
         return R.ok(adminService.createRole(req.roleCode(), req.roleName(), req.description()));
     }
 
@@ -142,6 +192,33 @@ public class AdminController {
     @GetMapping("/permissions")
     public R<List<SysPermission>> permissions() {
         return R.ok(adminService.listPermissions());
+    }
+
+    /** 新增权限点（R3 权限点增删改）。 */
+    @SaCheckPermission("admin:role:update")
+    @AuditLog(module = "admin", action = "CREATE_PERMISSION", resourceType = "PERMISSION")
+    @PostMapping("/permissions")
+    public R<SysPermission> createPermission(@Valid @RequestBody PermissionCreateReq req) {
+        return R.ok(adminService.createPermission(req.permCode(), req.permName(), req.permType(),
+                req.parentId(), req.path(), req.sort()));
+    }
+
+    /** 编辑权限点：permCode 不可改。 */
+    @SaCheckPermission("admin:role:update")
+    @AuditLog(module = "admin", action = "UPDATE_PERMISSION", resourceType = "PERMISSION")
+    @PutMapping("/permissions/{id}")
+    public R<SysPermission> updatePermission(@PathVariable Long id, @Valid @RequestBody PermissionUpdateReq req) {
+        return R.ok(adminService.updatePermission(id, req.permName(), req.permType(),
+                req.parentId(), req.path(), req.sort()));
+    }
+
+    /** 删除权限点：先解除角色授权关系，再删本体。 */
+    @SaCheckPermission("admin:role:update")
+    @AuditLog(module = "admin", action = "DELETE_PERMISSION", resourceType = "PERMISSION")
+    @DeleteMapping("/permissions/{id}")
+    public R<Void> deletePermission(@PathVariable Long id) {
+        adminService.deletePermission(id);
+        return R.ok();
     }
 
     @SaCheckPermission("admin:role:list")
@@ -153,7 +230,7 @@ public class AdminController {
     @SaCheckPermission("admin:role:update")
     @AuditLog(module = "admin", action = "ASSIGN_PERMISSIONS", resourceType = "ROLE")
     @PutMapping("/roles/{id}/permissions")
-    public R<Void> assignPermissions(@PathVariable Long id, @RequestBody IdsReq req) {
+    public R<Void> assignPermissions(@PathVariable Long id, @Valid @RequestBody IdsReq req) {
         adminService.assignPermissions(id, req.ids());
         return R.ok();
     }

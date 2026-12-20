@@ -68,15 +68,6 @@
           />
         </div>
 
-        <QuestionImagePicker
-          v-if="pickerVisible"
-          ref="pickerRef"
-          class="chat-page__picker"
-          :disabled="chat.sending || chat.status === 'closed'"
-          @send="handleImageQuestionSend"
-          @close="pickerVisible = false"
-        />
-
         <ChatComposer
           ref="composerRef"
           v-model="draft"
@@ -85,12 +76,28 @@
           :kb-id="chat.selectedKbId"
           @send="handleSend"
           @stop="chat.stop"
-          @pick-image="pickerVisible = true"
           @select-file="handleSelectFile"
           @select-doc="handleSelectDoc"
         />
       </div>
     </section>
+
+    <el-dialog
+      v-model="pickerVisible"
+      title="图片搜题"
+      width="min(760px, 94vw)"
+      append-to-body
+      destroy-on-close
+      class="chat-page__picker-dialog"
+    >
+      <QuestionImagePicker
+        v-if="pickerVisible"
+        ref="pickerRef"
+        :disabled="chat.sending || chat.status === 'closed'"
+        @send="handleImageQuestionSend"
+        @close="pickerVisible = false"
+      />
+    </el-dialog>
 
     <!-- 宽屏第三栏：答疑侧实时推荐。回答完成前只显示等待态，不显示上一条回答的推荐 -->
     <aside v-if="isCoachWide && canRecommendation" class="chat-page__coach" data-test="chat-coach-aside">
@@ -115,7 +122,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getChatPort, setChatPort, useChatStore } from '../../app/stores/chat'
 import { usePersonaStore } from '../../app/stores/persona'
-import { maybeAutoReadAssistant } from '../persona/lib/speechCoordinator'
+import { maybeAutoReadAssistant } from '../persona/lib/speech'
 import { TOKEN_STORAGE_KEY } from '../../shared/api/request'
 import { usePermission } from '../../shared/utils/permission'
 import { PERMISSIONS } from '../../shared/constants/permissions'
@@ -156,7 +163,7 @@ if (incomingPrompt) draft.value = incomingPrompt
 
 /**
  * 数字人状态联动：发送即 thinking；朗读由消息组件自己置 speaking；
- * 优先级 speaking > listening > thinking，所以只在当前是 idle 时切 thinking。
+ * 优先级 speaking > thinking，所以只在当前是 idle 时切 thinking。
  */
 watch(
   () => chat.sending,
@@ -172,7 +179,7 @@ watch(
         .reverse()
         .find((item) => item.role === 'assistant')
       if (latestAssistant?.status === 'completed') {
-        maybeAutoReadAssistant(latestAssistant, draft.value.trim().length > 0)
+        maybeAutoReadAssistant(latestAssistant)
       }
     })
   },
@@ -338,6 +345,7 @@ async function handleSelectFile(file: File): Promise<void> {
   if (chat.sending || chat.status === 'closed') return
   pickerVisible.value = true
   await nextTick()
+  await nextTick()
   pickerRef.value?.acceptFile(file)
 }
 
@@ -440,12 +448,6 @@ async function handleSelectDoc(file: File): Promise<void> {
   border-radius: 0;
   background: #ffffff;
   box-shadow: none;
-}
-
-/* 拍照搜题面板贴在输入框上方，和输入区同宽 */
-.chat-page__picker {
-  flex: none;
-  margin: 0 18px 8px;
 }
 
 /* 聊天区实际宽度不足时，优先保证消息和输入框可读，推荐收进抽屉 */

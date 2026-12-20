@@ -134,7 +134,7 @@ import AppAsyncState from '../../shared/components/AppAsyncState.vue'
 import AppStatusTag from '../../shared/components/AppStatusTag.vue'
 import AppPermissionButton from '../../shared/components/AppPermissionButton.vue'
 import { PERMISSIONS } from '../../shared/constants/permissions'
-import { ApiError } from '../../shared/api/request'
+import { ApiError, createIdempotencyKey } from '../../shared/api/request'
 import { createInterviewSession, fetchInterviewQuestions, fetchInterviewSessionPage } from './api'
 import { interviewSessionPath } from './paths'
 import {
@@ -190,12 +190,17 @@ function handleFilterChange(): void {
 // ============ 开始训练 ============
 
 const creatingQuestionId = ref<number | null>(null)
+const createIdempotencyKeys = new Map<number, string>()
 
 async function startTraining(question: InterviewQuestion): Promise<void> {
   if (creatingQuestionId.value !== null) return
   creatingQuestionId.value = question.id
+  const idempotencyKey =
+    createIdempotencyKeys.get(question.id) ?? createIdempotencyKey()
+  createIdempotencyKeys.set(question.id, idempotencyKey)
   try {
-    const created = await createInterviewSession(question.id)
+    const created = await createInterviewSession(question.id, idempotencyKey)
+    createIdempotencyKeys.delete(question.id)
     await router.push(interviewSessionPath(created.sessionId))
   } catch (error) {
     ElMessage.error(error instanceof ApiError ? error.message : '创建训练会话失败，请重试')

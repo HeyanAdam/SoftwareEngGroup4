@@ -3,11 +3,9 @@
  *
  * - 前缀 /api/v1 由 shared/api/request 统一携带；
  * - 请求参数名严格按契约：q / type / subjectCode / knowledgePointId / sort / cursor / size；
- * - 前端只负责传参数，绝不在本地重新过滤服务端结果；
- * - Mock 只在开发环境生效，真实路径与字段保持不变。
+ * - 前端只负责传参数，绝不在本地重新过滤服务端结果。
  */
 import { ApiError, get } from '../../shared/api/request'
-import { isSearchMockEnabled, mockSearch, mockSubjects, mockSuggestions } from './search.mock'
 import type {
   SearchFailure,
   SearchQuery,
@@ -46,7 +44,6 @@ export async function fetchSearch(
   query: SearchQuery,
   options: RequestOptions = {},
 ): Promise<SearchResponse> {
-  if (isSearchMockEnabled()) return mockSearch(query)
   return get<SearchResponse>(SEARCH_PATHS.search, {
     params: buildSearchParams(query),
     ...(options.signal ? { signal: options.signal } : {}),
@@ -59,7 +56,6 @@ export async function fetchSuggestions(
   subjectCode: SearchQuery['subjectCode'],
   options: RequestOptions = {},
 ): Promise<SuggestionsResponse> {
-  if (isSearchMockEnabled()) return mockSuggestions(q, subjectCode)
   return get<SuggestionsResponse>(SEARCH_PATHS.suggestions, {
     params: { q: q.trim(), subjectCode },
     ...(options.signal ? { signal: options.signal } : {}),
@@ -70,7 +66,6 @@ export async function fetchSuggestions(
 export async function fetchSubjects(
   options: RequestOptions = {},
 ): Promise<SearchSubjectsResponse> {
-  if (isSearchMockEnabled()) return mockSubjects()
   return get<SearchSubjectsResponse>(SEARCH_PATHS.subjects, {
     ...(options.signal ? { signal: options.signal } : {}),
   })

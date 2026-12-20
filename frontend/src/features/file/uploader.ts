@@ -15,7 +15,7 @@
 
 import { reactive, ref } from 'vue'
 import * as fileApi from './file.api'
-import { FileApiError } from './file.http'
+import { FileApiError } from './file.error'
 import type {
   FileApiPort,
   FileObject,
@@ -276,7 +276,7 @@ class HashService {
 
 /**
  * 上传引擎：一个实例管理一组上传任务，页面跨路由可保持同一实例。
- * 任务列表是响应式的，D 可直接把 `engine.tasks` 交给 UploadTaskCenter 渲染。
+ * 任务列表是响应式的，页面可直接把 `engine.tasks` 交给 FileTable 渲染。
  */
 export class UploadEngine {
   private readonly taskRef = ref<UploadTask[]>([])

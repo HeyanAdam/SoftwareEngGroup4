@@ -87,7 +87,7 @@ public class StudyPlanService {
     /**
      * 生成今日学习计划。已有则直接返回,无备考目标则抛 400。
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public StudyPlanVO generate(Long userId) {
         LocalDate today = LocalDate.now(studyClock);
 
@@ -117,7 +117,7 @@ public class StudyPlanService {
     /**
      * 获取或创建今日计划容器。手工添加任务时调用，不自动生成任务。
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public StudyPlan ensureTodayPlan(Long userId) {
         return ensurePlan(userId, LocalDate.now(studyClock));
     }
@@ -125,7 +125,7 @@ public class StudyPlanService {
     /**
      * 获取或创建指定日期的计划容器。接受推荐时可指定未来日期。
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public StudyPlan ensurePlan(Long userId, LocalDate date) {
         StudyPlan existing = studyPlanMapper.selectByUserAndDate(userId, date);
         if (existing != null) {

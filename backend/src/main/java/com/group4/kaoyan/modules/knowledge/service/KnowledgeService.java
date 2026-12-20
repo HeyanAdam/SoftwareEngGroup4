@@ -16,7 +16,7 @@ import com.group4.kaoyan.modules.knowledge.mapper.DocumentMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.KbMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.KnowledgePointMapper;
 import com.group4.kaoyan.modules.search.sync.SearchIndexSyncProducer;
-import com.group4.kaoyan.platform.ai.vectorstore.VectorStore;
+import com.group4.kaoyan.platform.cleanup.ResourceCleanupService;
 import com.group4.kaoyan.platform.messaging.service.AsyncTaskService;
 import com.group4.kaoyan.platform.storage.StorageService;
 import lombok.RequiredArgsConstructor;
@@ -59,10 +59,10 @@ public class KnowledgeService {
     private final DocumentKnowledgePointMapper docKpMapper;
     private final KnowledgePointMapper knowledgePointMapper;
     private final StorageService storageService;
-    private final VectorStore vectorStore;
     private final SearchIndexSyncProducer searchIndexSyncProducer;
     private final DocumentProcessService documentProcessService;
     private final AsyncTaskService asyncTaskService;
+    private final ResourceCleanupService cleanupService;
 
     /** 文档解析是否走 Outbox + MQ；关闭时回退为本地异步线程（离线开发兜底）。 */
     @Value("${kaoyan.mq.doc-parse-enabled:true}")
@@ -76,13 +76,13 @@ public class KnowledgeService {
     // ============ 知识库 ============
 
     /** 建库（旧签名）：保留给原有 /api/v1/knowledge-bases 调用方 */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public KbKnowledgeBase create(String name, String description) {
         return create(name, null, description, VISIBILITY_PUBLIC);
     }
 
     /** 建库：管理员操作，默认公开，普通用户才能检索到 */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public KbKnowledgeBase create(String name, String subject, String description, Integer visibility) {
         requireContentWrite("只有系统管理员或内容运营可以创建知识库");
         if (name == null || name.isBlank()) {
@@ -104,7 +104,7 @@ public class KnowledgeService {
     }
 
     /** 更新知识库基本信息：传 null 表示不改 */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public KbKnowledgeBase update(Long id, String name, String subject, String description,
                                   Integer visibility, String publishStatus) {
         requireContentWrite("只有系统管理员或内容运营可以修改知识库");
@@ -139,23 +139,21 @@ public class KnowledgeService {
         return requireKb(id);
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteKnowledgeBase(Long id) {
         requireContentWrite("只有系统管理员或内容运营可以删除知识库");
         KbKnowledgeBase kb = requireKb(id);
         List<KbDocument> docs = documentMapper.selectList(Wrappers.<KbDocument>lambdaQuery()
                 .eq(KbDocument::getKbId, kb.getId()));
         for (KbDocument doc : docs) {
-            vectorStore.deleteByDocId(doc.getId());
-            if (doc.getObjectKey() != null) {
-                storageService.delete(doc.getObjectKey());
-            }
+            cleanupService.enqueueVectorByDoc(doc.getId());
+            cleanupService.enqueueObject(doc.getObjectKey());
             docKpMapper.deleteByDocumentId(doc.getId());
             chunkMapper.deleteByDocId(doc.getId());
             searchIndexSyncProducer.materialDelete(doc.getId());
         }
         documentMapper.delete(Wrappers.<KbDocument>lambdaQuery().eq(KbDocument::getKbId, kb.getId()));
-        vectorStore.deleteByKbId(kb.getId());
+        cleanupService.enqueueVectorByKb(kb.getId());
         kbMapper.deleteById(kb.getId());
     }
 
@@ -250,14 +248,12 @@ public class KnowledgeService {
         return doc;
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteDocument(Long docId) {
         requireContentWrite("只有系统管理员或内容运营可以删除文档");
         KbDocument doc = getDocument(docId);
-        vectorStore.deleteByDocId(docId);
-        if (doc.getObjectKey() != null) {
-            storageService.delete(doc.getObjectKey());
-        }
+        cleanupService.enqueueVectorByDoc(docId);
+        cleanupService.enqueueObject(doc.getObjectKey());
         docKpMapper.deleteByDocumentId(docId);
         chunkMapper.deleteByDocId(docId);
         documentMapper.deleteById(docId);

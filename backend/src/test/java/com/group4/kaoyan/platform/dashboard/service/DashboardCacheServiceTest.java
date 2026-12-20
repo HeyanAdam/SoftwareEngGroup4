@@ -7,6 +7,7 @@ import com.group4.kaoyan.modules.admin.dashboard.dto.DashboardSystemVO;
 import com.group4.kaoyan.modules.admin.dashboard.dto.DashboardTrendVO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 
@@ -74,14 +75,18 @@ class DashboardCacheServiceTest {
     }
 
     @Test
-    @DisplayName("写入缓存：key 精确、TTL 固定 15 秒")
-    void putUsesExactKeyAndFifteenSecondTtl() throws Exception {
+    @DisplayName("写入缓存：key 精确、TTL 在基准 15 秒 ±10% 抖动范围内")
+    void putUsesExactKeyAndJitteredTtl() throws Exception {
         cacheService.put(30, summary(10L));
 
+        ArgumentCaptor<Duration> ttlCaptor = ArgumentCaptor.forClass(Duration.class);
         verify(valueOperations).set(
                 eq("admin:dashboard:summary:v1:30"),
                 anyString(),
-                eq(Duration.ofSeconds(15)));
+                ttlCaptor.capture());
+        Duration ttl = ttlCaptor.getValue();
+        assertTrue(ttl.compareTo(Duration.ofMillis(13_500)) >= 0, "TTL 不应低于基准 90%：" + ttl);
+        assertTrue(ttl.compareTo(Duration.ofMillis(16_500)) <= 0, "TTL 不应高于基准 110%：" + ttl);
     }
 
     @Test

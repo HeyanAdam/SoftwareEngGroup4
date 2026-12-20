@@ -7,6 +7,8 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.common.ErrorCode;
 import com.group4.kaoyan.common.R.PageData;
+import com.group4.kaoyan.common.cache.CacheEvictSupport;
+import com.group4.kaoyan.common.cache.PermissionDictionaryCache;
 import com.group4.kaoyan.common.security.AccountStatusGuard;
 import com.group4.kaoyan.common.security.RbacSnapshotCache;
 import com.group4.kaoyan.common.security.RoleConstants;
@@ -24,6 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -40,6 +44,10 @@ public class AdminService {
     private final RbacSnapshotCache snapshotCache;
     /** 账号状态兜底缓存：禁用/启用后立即生效，不必等 TTL */
     private final AccountStatusGuard accountStatusGuard;
+    /** 权限字典静态热点缓存（M1） */
+    private final PermissionDictionaryCache permissionDictionaryCache;
+    /** 缓存失效支撑：事务后失效 + 延迟双删（M4） */
+    private final CacheEvictSupport cacheEvictSupport;
 
     /**
      * 用户分页列表（参数与文档 1.7 节一致：page_num / page_size / status）。
@@ -120,7 +128,7 @@ public class AdminService {
         }
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void assignRoles(Long operatorId, Long userId, List<Long> roleIds) {
         if (userMapper.selectById(userId) == null) {
             throw new BizException("用户不存在");
@@ -154,7 +162,7 @@ public class AdminService {
         return roleMapper.selectList(Wrappers.<SysRole>lambdaQuery().orderByAsc(SysRole::getId));
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SysRole createRole(String roleCode, String roleName, String description) {
         if (roleMapper.selectCount(Wrappers.<SysRole>lambdaQuery().eq(SysRole::getRoleCode, roleCode)) > 0) {
             throw new BizException("角色标识已存在");
@@ -170,10 +178,100 @@ public class AdminService {
     }
 
     public List<SysPermission> listPermissions() {
-        return permissionMapper.selectList(Wrappers.<SysPermission>lambdaQuery().orderByAsc(SysPermission::getId));
+        return permissionDictionaryCache.getOrLoad(() ->
+                permissionMapper.selectList(Wrappers.<SysPermission>lambdaQuery().orderByAsc(SysPermission::getId)));
     }
 
-    @Transactional
+    /** 允许的权限类型：MENU 菜单 / BUTTON 按钮 / API 接口。 */
+    private static final Set<String> PERMISSION_TYPES = Set.of("MENU", "BUTTON", "API");
+
+    /**
+     * 新增权限点（R3 权限点增删改）。
+     *
+     * <p>permCode 全局唯一且不可重复；permType 限定 MENU/BUTTON/API。
+     * 写入成功后按「事务后失效 + 延迟双删」清掉权限字典缓存。</p>
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public SysPermission createPermission(String permCode, String permName, String permType,
+                                         Long parentId, String path, Integer sort) {
+        String code = normalizePermCode(permCode);
+        if (permissionMapper.selectCount(Wrappers.<SysPermission>lambdaQuery().eq(SysPermission::getPermCode, code)) > 0) {
+            throw new BizException("权限标识已存在");
+        }
+        validatePermType(permType);
+        SysPermission permission = new SysPermission();
+        permission.setPermCode(code);
+        permission.setPermName(permName.trim());
+        permission.setPermType(permType);
+        permission.setParentId(parentId == null ? 0L : parentId);
+        permission.setPath(path);
+        permission.setSort(sort == null ? 0 : sort);
+        permissionMapper.insert(permission);
+        evictPermissionCache();
+        return permission;
+    }
+
+    /**
+     * 编辑权限点：只改名称、类型、上级、路径与排序；permCode 是鉴权引用标识，创建后不可改。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public SysPermission updatePermission(Long id, String permName, String permType,
+                                          Long parentId, String path, Integer sort) {
+        SysPermission existing = permissionMapper.selectById(id);
+        if (existing == null) {
+            throw new BizException("权限点不存在");
+        }
+        validatePermType(permType);
+        SysPermission update = new SysPermission();
+        update.setId(id);
+        update.setPermName(permName.trim());
+        update.setPermType(permType);
+        update.setParentId(parentId == null ? 0L : parentId);
+        update.setPath(path);
+        update.setSort(sort == null ? 0 : sort);
+        permissionMapper.updateById(update);
+        evictPermissionCache();
+        return permissionMapper.selectById(id);
+    }
+
+    /**
+     * 删除权限点：先解除与全部角色的授权关系，再删本体；
+     * 快照缓存全量失效，避免已登录用户在 TTL 内继续持有已删权限。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void deletePermission(Long id) {
+        if (permissionMapper.selectById(id) == null) {
+            throw new BizException("权限点不存在");
+        }
+        permissionMapper.unbindByPermissionId(id);
+        permissionMapper.deleteById(id);
+        snapshotCache.evictAll();
+        evictPermissionCache();
+    }
+
+    private void evictPermissionCache() {
+        cacheEvictSupport.evictWithDoubleDelete(
+                permissionDictionaryCache::evict, CacheEvictSupport.DEFAULT_DOUBLE_DELAY_MILLIS);
+    }
+
+    private void validatePermType(String permType) {
+        if (permType == null || !PERMISSION_TYPES.contains(permType)) {
+            throw new BizException("权限类型必须为 MENU / BUTTON / API");
+        }
+    }
+
+    private String normalizePermCode(String permCode) {
+        if (permCode == null || permCode.isBlank()) {
+            throw new BizException("权限标识不能为空");
+        }
+        String code = permCode.trim().toLowerCase(Locale.ROOT);
+        if (!code.matches("[a-z][a-z0-9:-]*")) {
+            throw new BizException("权限标识格式不正确：小写字母开头，仅含字母、数字、冒号、短横线");
+        }
+        return code;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
     public void assignPermissions(Long roleId, List<Long> permissionIds) {
         if (roleMapper.selectById(roleId) == null) {
             throw new BizException("角色不存在");
@@ -192,7 +290,7 @@ public class AdminService {
      * <p>role_code 不动：它是鉴权与迁移脚本引用的唯一标识，改了等于把已授权用户锁在门外体系之外；
      * status 也不在本次开放，因为当前鉴权链不读角色状态，停用角色不会真正生效，开放只会造成误解。</p>
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SysRole updateRole(Long roleId, String roleName, String description) {
         SysRole role = roleMapper.selectById(roleId);
         if (role == null) {
@@ -222,7 +320,7 @@ public class AdminService {
      * <p>删除顺序：先清角色授权（sys_role_permission），再删角色本体；
      * 用户绑定在调用前已校验为空，所以不必再动 sys_user_role。</p>
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteRole(Long roleId) {
         SysRole role = roleMapper.selectById(roleId);
         if (role == null) {
@@ -246,7 +344,7 @@ public class AdminService {
      * <p>与 {@link #assignRoles} 的区别：assignRoles 是"整体替换"，适合表单式编辑；
      * 本方法是"逐个增减"，适合后台列表里点一下加一个角色的交互，重复调用幂等。</p>
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void bindRole(Long userId, Long roleId) {
         if (userMapper.selectById(userId) == null) {
             throw new BizException("用户不存在");
@@ -263,7 +361,7 @@ public class AdminService {
      *
      * <p>兜底：如果这是系统里最后一个管理员，拒绝解绑，否则没人能再进后台。</p>
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void unbindRole(Long operatorId, Long userId, Long roleId) {
         SysRole role = roleMapper.selectById(roleId);
         if (role == null) {

@@ -7,7 +7,7 @@
  * 3. 打卡成功后重新拉 overview，连签天数以服务端为准，不由前端 +1；
  * 4. 退出登录清空 overview 与 pendingChatPrompt；
  * 5. Store 不直接调用 speechSynthesis，语音归 lib/speech.ts 与组件管；
- * 6. 桌宠坐标不入 Store，只在 petMotion 与 localStorage 里。
+ * 6. 桌宠坐标不入 Store，只在 localStorage 里。
  */
 
 import { computed, ref } from 'vue'
@@ -15,22 +15,19 @@ import { defineStore } from 'pinia'
 import {
   checkinToday,
   fetchPersonaOverview,
-  fetchRecentCheckins,
   savePersonaSettings,
 } from '../../features/persona/api/persona.api'
 import {
   PERSONA_PET_HIDDEN_KEY,
-  type CheckinDay,
   type CheckinPayload,
   type CheckinResult,
   type PersonaMode,
   type PersonaOverview,
-  type PersonaPetMotionState,
   type PersonaSettings,
   type PersonaSpeechState,
 } from '../../features/persona/types'
 import type { UserNotification } from '../../features/notification/types'
-import { isPersonaReminder } from '../../features/persona/lib/speechPolicy'
+import { isPersonaReminder } from '../../features/persona/lib/speech'
 
 function readPetHidden(): boolean {
   if (typeof localStorage === 'undefined') return false
@@ -39,13 +36,11 @@ function readPetHidden(): boolean {
 
 export const usePersonaStore = defineStore('persona', () => {
   const overview = ref<PersonaOverview | null>(null)
-  const checkins = ref<CheckinDay[]>([])
   const loading = ref(false)
   const savingSettings = ref(false)
   const checkingIn = ref(false)
   const errorMessage = ref('')
   const speechState = ref<PersonaSpeechState>('idle')
-  const petMotionState = ref<PersonaPetMotionState>('idle')
   /** 从 AI 伴学跳到聊天时带过去的问题，不自动发送 */
   const pendingChatPrompt = ref('')
   const petHidden = ref(readPetHidden())
@@ -69,8 +64,6 @@ export const usePersonaStore = defineStore('persona', () => {
     try {
       overview.value = await fetchPersonaOverview()
       loaded.value = true
-      // 打卡条带单独拉，失败不影响主数据
-      checkins.value = await fetchRecentCheckins()
     } catch (error) {
       errorMessage.value = error instanceof Error ? error.message : '加载失败，请重试'
     } finally {
@@ -138,10 +131,6 @@ export const usePersonaStore = defineStore('persona', () => {
     speechState.value = state
   }
 
-  function setPetMotionState(state: PersonaPetMotionState): void {
-    petMotionState.value = state
-  }
-
   function setPetHidden(hidden: boolean): void {
     petHidden.value = hidden
     if (typeof localStorage === 'undefined') return
@@ -164,13 +153,11 @@ export const usePersonaStore = defineStore('persona', () => {
 
   function reset(): void {
     overview.value = null
-    checkins.value = []
     loading.value = false
     savingSettings.value = false
     checkingIn.value = false
     errorMessage.value = ''
     speechState.value = 'idle'
-    petMotionState.value = 'idle'
     pendingChatPrompt.value = ''
     activeReminder.value = null
     acceptedReminderIds.clear()
@@ -179,13 +166,11 @@ export const usePersonaStore = defineStore('persona', () => {
 
   return {
     overview,
-    checkins,
     loading,
     savingSettings,
     checkingIn,
     errorMessage,
     speechState,
-    petMotionState,
     pendingChatPrompt,
     petHidden,
     activeReminder,
@@ -202,7 +187,6 @@ export const usePersonaStore = defineStore('persona', () => {
     openChatWithPrompt,
     consumePendingPrompt,
     setSpeechState,
-    setPetMotionState,
     setPetHidden,
     acceptReminder,
     dismissReminder,

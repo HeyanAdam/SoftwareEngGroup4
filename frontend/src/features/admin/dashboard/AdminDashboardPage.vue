@@ -42,17 +42,26 @@
     </section>
 
     <section class="dashboard-page__charts" v-loading="loading && !summary">
-      <DashboardTrendChart
+      <LazyGate
+        :state="trendChart"
+        label="登录趋势图表"
+        :height="336"
         title="登录趋势"
         :dates="trend.dates"
         :values="trend.logins"
       />
-      <DashboardTrendChart
+      <LazyGate
+        :state="trendChart"
+        label="文件上传趋势图表"
+        :height="336"
         title="文件上传趋势"
         :dates="trend.dates"
         :values="trend.uploads"
       />
-      <DashboardTrendChart
+      <LazyGate
+        :state="trendChart"
+        label="聊天消息趋势图表"
+        :height="336"
         title="聊天消息趋势"
         :dates="trend.dates"
         :values="trend.chatMessages"
@@ -66,7 +75,13 @@
 
     <section class="dashboard-page__panels" v-loading="loading && !summary">
       <DashboardSystemPanel v-if="summary" :system="summary.system" />
-      <DashboardQueuePanel v-if="summary" :system="summary.system" />
+      <DashboardQueuePanel
+        v-if="summary"
+        :system="summary.system"
+        :replaying-key="replayingQueueKey"
+        :can-replay="canReplayMq"
+        @replay="handleReplay"
+      />
     </section>
 
     <p v-if="!summary && !loading && !errorMessage" class="dashboard-page__placeholder">
@@ -77,12 +92,16 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import DashboardKpiCard from './components/DashboardKpiCard.vue'
-import DashboardTrendChart from './components/DashboardTrendChart.vue'
+import LazyGate from '../perf/LazyGate.vue'
+import { createLazyComponent } from '../perf/lazyComponent'
 import DashboardSystemPanel from './components/DashboardSystemPanel.vue'
 import DashboardQueuePanel from './components/DashboardQueuePanel.vue'
 import DashboardRefreshBar from './components/DashboardRefreshBar.vue'
-import { getDashboardSummary } from './api/dashboard.api'
+import { getDashboardSummary, replayDeadLetter } from './api/dashboard.api'
+import { useAdminAuthStore } from '../../../app/stores/adminAuth'
+import { PERMISSIONS } from '../../../shared/constants/permissions'
 import { formatBytes, formatDateTime } from './utils/format'
 import type { AdminDashboardSummary, DashboardDays, KpiItem } from './types'
 
@@ -99,12 +118,21 @@ import type { AdminDashboardSummary, DashboardDays, KpiItem } from './types'
 /** 轮询间隔：15 秒（与后端缓存 TTL 一致） */
 const REFRESH_MS = 15_000
 
+/**
+ * 图表组件含 ECharts，单独拆 chunk。
+ * 图表属于首屏内容，所以挂载后立即加载，不延迟到用户交互。
+ */
+const trendChart = createLazyComponent(() => import('./components/DashboardTrendChart.vue'))
+
 const days = ref<DashboardDays>(7)
 const summary = ref<AdminDashboardSummary | null>(null)
 const loading = ref(false)
 const lastSuccessAt = ref<Date | null>(null)
 const errorMessage = ref('')
 const screenMode = ref(false)
+const replayingQueueKey = ref('')
+const adminAuthStore = useAdminAuthStore()
+const canReplayMq = computed(() => adminAuthStore.hasPermission(PERMISSIONS.MQ_MANAGE))
 
 let refreshTimer: ReturnType<typeof setInterval> | undefined
 /** 单飞标记：上一次请求未结束时不重复发起，避免并发打爆接口 */
@@ -170,6 +198,33 @@ function handleDaysChange(next: DashboardDays): void {
   days.value = next
 }
 
+async function handleReplay(queueKey: string): Promise<void> {
+  if (replayingQueueKey.value) return
+  try {
+    await ElMessageBox.confirm(
+      '将死信队列队首最多 100 条消息重新投递到对应主队列，确定继续？',
+      '重放死信消息',
+      {
+        type: 'warning',
+        confirmButtonText: '开始重放',
+        cancelButtonText: '取消',
+      },
+    )
+  } catch {
+    return
+  }
+  replayingQueueKey.value = queueKey
+  try {
+    const result = await replayDeadLetter(queueKey, 100)
+    ElMessage.success(`重放完成：成功 ${result.replayed} 条，失败 ${result.failed} 条`)
+    await refresh()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '死信重放失败')
+  } finally {
+    replayingQueueKey.value = ''
+  }
+}
+
 function toggleScreenMode(): void {
   screenMode.value = !screenMode.value
   document.body.style.overflow = screenMode.value ? 'hidden' : ''
@@ -220,6 +275,7 @@ watch(days, () => {
 })
 
 onMounted(() => {
+  void trendChart.load()
   void refresh()
   startTimer()
   document.addEventListener('visibilitychange', handleVisibilityChange)

@@ -1,56 +1,24 @@
 /**
- * 浏览器语音能力封装（TTS + 语音识别）
+ * 数字人语音能力（唯一入口）
  *
- * 组件里不直接碰 window.speechSynthesis / SpeechRecognition，原因有三：
- * 1. 朗读前必须 cancel 上一段，否则两段声音重叠；
- * 2. 识别结果有中间态，只有在这里才能保证「取消/拒绝后恢复原输入」；
- * 3. jsdom 没有这些 API，集中在一处才好写单测。
+ * 合并原 speech / speechCoordinator / speechPolicy / readingState 四个文件：
+ * 1. TTS 封装：朗读前 cancel 上一段，避免两段声音重叠；
+ * 2. 全局朗读状态：同一时间只允许一条消息或提醒在朗读；
+ * 3. 自动朗读与提醒策略：一张配置表 + 最小判断条件；
+ * 4. jsdom 没有 speechSynthesis，集中在这里才好写单测。
  *
- * 口型联动：TTS 的 onboundary（词边界）是唯一能拿到「说到第几个字」的信号，
- * Chrome/Edge 支持，Safari 不保证 —— 所以 onBoundary 是可选的，不传就只做朗读。
+ * 不包含语音识别：浏览器语音识别依赖外网与麦克风权限，答辩现场不可控，
+ * 语音交互统一由 TTS 朗读体现。
  */
+
+import { ref } from 'vue'
+import { usePersonaStore } from '../../../app/stores/persona'
+import type { ChatViewMessage } from '../../chat/types'
+import type { UserNotification } from '../../notification/types'
+import type { PersonaSettings, PersonaSpeechState } from '../types'
 
 /** 单次朗读上限，超出截断（超长内容念十分钟没有意义） */
 export const SPEECH_TEXT_LIMIT = 1200
-
-/** 语音识别的最小类型声明（TS 标准库不含 SpeechRecognition） */
-interface SpeechRecognitionAlternativeLike {
-  transcript: string
-}
-
-interface SpeechRecognitionResultLike {
-  readonly isFinal: boolean
-  readonly length: number
-  [index: number]: SpeechRecognitionAlternativeLike
-}
-
-interface SpeechRecognitionResultListLike {
-  readonly length: number
-  [index: number]: SpeechRecognitionResultLike
-}
-
-interface SpeechRecognitionEventLike {
-  readonly resultIndex: number
-  readonly results: SpeechRecognitionResultListLike
-}
-
-interface SpeechRecognitionErrorEventLike {
-  readonly error: string
-}
-
-interface SpeechRecognitionLike {
-  lang: string
-  continuous: boolean
-  interimResults: boolean
-  start: () => void
-  stop: () => void
-  abort: () => void
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null
-  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null
-  onend: (() => void) | null
-}
-
-type SpeechRecognitionCtor = new () => SpeechRecognitionLike
 
 interface SpeakOptions {
   rate: number
@@ -58,23 +26,10 @@ interface SpeakOptions {
   onStart?: () => void
   onEnd?: () => void
   onError?: (message: string) => void
-  /** 词边界回调：用于驱动 Live2D 嘴型 */
-  onBoundary?: () => void
 }
 
 export function isSpeechSynthesisSupported(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window
-}
-
-function getRecognitionCtor(): SpeechRecognitionCtor | null {
-  if (typeof window === 'undefined') return null
-  const scope = window as unknown as Record<string, unknown>
-  const ctor = scope.SpeechRecognition ?? scope.webkitSpeechRecognition
-  return typeof ctor === 'function' ? (ctor as SpeechRecognitionCtor) : null
-}
-
-export function isSpeechRecognitionSupported(): boolean {
-  return getRecognitionCtor() !== null
 }
 
 /**
@@ -109,25 +64,6 @@ function pickChineseVoice(): SpeechSynthesisVoice | null {
     ?? null
 }
 
-/** 浏览器原始错误码不直接弹给用户，统一转中文 */
-function describeSpeechError(code: string): string {
-  switch (code) {
-    case 'not-allowed':
-    case 'service-not-allowed':
-      return '麦克风权限被拒绝，请在浏览器地址栏重新允许'
-    case 'no-speech':
-      return '没有听到声音，请再说一次'
-    case 'audio-capture':
-      return '没有检测到麦克风设备'
-    case 'network':
-      return '语音服务网络异常'
-    case 'aborted':
-      return ''
-    default:
-      return '语音识别失败，请重试'
-  }
-}
-
 export function stopSpeaking(): void {
   if (!isSpeechSynthesisSupported()) return
   window.speechSynthesis.cancel()
@@ -160,108 +96,162 @@ export function speakText(text: string, options: SpeakOptions): void {
   utterance.onstart = () => options.onStart?.()
   utterance.onend = () => options.onEnd?.()
   utterance.onerror = () => options.onEnd?.()
-  if (options.onBoundary) {
-    utterance.onboundary = () => options.onBoundary?.()
-  }
 
   window.speechSynthesis.speak(utterance)
 }
 
-export interface RecognizerHandlers {
-  /** 中间结果：实时填入输入框 */
-  onInterim?: (text: string) => void
-  /** 最终结果：保留在输入框，不自动发送 */
-  onFinal?: (text: string) => void
-  onError?: (message: string) => void
-  onEnd?: () => void
+/* ══════════════════════════════════════════════════════════════
+ * 全局朗读状态：放在模块里而不是组件里，保证跨消息实例同一时间只读一条
+ * ══════════════════════════════════════════════════════════════ */
+
+export const readingLocalId = ref<string | null>(null)
+
+export function isReading(localId: string): boolean {
+  return readingLocalId.value === localId
 }
 
-export interface Recognizer {
+export function markReading(localId: string | null): void {
+  readingLocalId.value = localId
+}
+
+/* ══════════════════════════════════════════════════════════════
+ * 提醒配置表：类型 → 是否驱动桌宠、是否自动朗读（单一来源）
+ * ══════════════════════════════════════════════════════════════ */
+
+export interface PersonaReminderRule {
+  speak: boolean
+}
+
+export const PERSONA_REMINDER_CONFIG: Partial<Record<UserNotification['type'], PersonaReminderRule>> = {
+  TASK_DUE: { speak: true },
+  TASK_OVERDUE: { speak: true },
+  DAILY_PLAN: { speak: false },
+  EXAM_MILESTONE: { speak: true },
+}
+
+export function isPersonaReminder(
+  notification: UserNotification | null | undefined,
+): notification is UserNotification {
+  return Boolean(notification && PERSONA_REMINDER_CONFIG[notification.type])
+}
+
+export function shouldSpeakReminder(notification: UserNotification): boolean {
+  return PERSONA_REMINDER_CONFIG[notification.type]?.speak ?? false
+}
+
+export function reminderSpeechText(notification: UserNotification): string {
+  const title = notification.title.trim()
+  const content = notification.content.trim()
+  if (!title) return content
+  if (!content || content === title) return title
+  return `${title}。${content}`
+}
+
+/* ══════════════════════════════════════════════════════════════
+ * 自动朗读条件：语音开 + 自动朗读开 + 浏览器支持 + 页面可见 + 数字人空闲
+ * ══════════════════════════════════════════════════════════════ */
+
+export interface AutoSpeakEnv {
   supported: boolean
-  start: () => boolean
-  stop: () => void
-  abort: () => void
-  isRunning: () => boolean
+  pageVisible: boolean
+  speechState: PersonaSpeechState
 }
 
-/**
- * 语音识别控制器。
- * - 用户拒绝权限只提示一次，不循环申请；
- * - stop 会保留已识别结果，abort 丢弃（用于取消场景）。
- */
-export function createRecognizer(handlers: RecognizerHandlers): Recognizer {
-  const Ctor = getRecognitionCtor()
-  if (!Ctor) {
-    return {
-      supported: false,
-      start: () => false,
-      stop: () => {},
-      abort: () => {},
-      isRunning: () => false,
-    }
-  }
+function autoSpeakAllowed(settings: PersonaSettings | null, env: AutoSpeakEnv): boolean {
+  return Boolean(
+    settings?.voiceEnabled
+    && settings.autoRead
+    && env.supported
+    && env.pageVisible
+    && env.speechState === 'idle',
+  )
+}
 
-  let recognition: SpeechRecognitionLike | null = null
-  let running = false
-  let finalText = ''
-  let aborted = false
+export function shouldAutoReadAnswer(settings: PersonaSettings | null, env: AutoSpeakEnv): boolean {
+  return autoSpeakAllowed(settings, env)
+}
 
-  function ensure(): SpeechRecognitionLike {
-    if (recognition) return recognition
-    const instance = new (Ctor as SpeechRecognitionCtor)()
-    instance.lang = 'zh-CN'
-    instance.continuous = false
-    instance.interimResults = true
-    instance.onresult = (event) => {
-      let interim = ''
-      for (let index = event.resultIndex; index < event.results.length; index += 1) {
-        const result = event.results[index]
-        const transcript = result[0]?.transcript ?? ''
-        if (result.isFinal) finalText += transcript
-        else interim += transcript
-      }
-      handlers.onInterim?.(`${finalText}${interim}`)
-    }
-    instance.onerror = (event) => {
-      const message = describeSpeechError(event.error)
-      if (message) handlers.onError?.(message)
-    }
-    instance.onend = () => {
-      running = false
-      if (!aborted && finalText) handlers.onFinal?.(finalText)
-      handlers.onEnd?.()
-    }
-    recognition = instance
-    return instance
-  }
+export function shouldAutoSpeakReminder(
+  notification: UserNotification,
+  settings: PersonaSettings | null,
+  env: AutoSpeakEnv,
+): boolean {
+  return shouldSpeakReminder(notification) && autoSpeakAllowed(settings, env)
+}
 
+/* ══════════════════════════════════════════════════════════════
+ * 朗读协调：AI 回答 / 提醒 / 手动朗读共用同一条状态机
+ * ══════════════════════════════════════════════════════════════ */
+
+const attemptedReminderIds = new Set<number>()
+const attemptedAnswerIds = new Set<string>()
+
+function currentEnv(): AutoSpeakEnv {
   return {
-    supported: true,
-    start: () => {
-      const instance = ensure()
-      finalText = ''
-      aborted = false
-      try {
-        instance.start()
-        running = true
-        return true
-      } catch {
-        // 已经在识别中会抛 InvalidStateError，直接视为失败不重复启动
-        running = false
-        return false
-      }
-    },
-    stop: () => {
-      if (!recognition || !running) return
-      recognition.stop()
-    },
-    abort: () => {
-      if (!recognition) return
-      aborted = true
-      finalText = ''
-      recognition.abort()
-      running = false
-    },
-    isRunning: () => running,
+    supported: isSpeechSynthesisSupported(),
+    pageVisible: typeof document === 'undefined' || document.visibilityState === 'visible',
+    speechState: usePersonaStore().speechState,
   }
+}
+
+function beginReading(token: string, text: string): boolean {
+  const store = usePersonaStore()
+  stopSpeaking()
+  markReading(token)
+  speakText(text, {
+    rate: store.settings?.speechRate ?? 0.95,
+    onStart: () => store.setSpeechState('speaking'),
+    onEnd: () => {
+      if (readingLocalId.value === token) markReading(null)
+      store.setSpeechState('idle')
+    },
+    onError: () => {
+      if (readingLocalId.value === token) markReading(null)
+      store.setSpeechState('idle')
+    },
+  })
+  return true
+}
+
+export function assistantSpeechToken(message: ChatViewMessage): string {
+  return message.localId
+}
+
+export function reminderSpeechToken(notification: UserNotification): string {
+  return `reminder:${notification.id}`
+}
+
+export function maybeAutoReadAssistant(message: ChatViewMessage): boolean {
+  const store = usePersonaStore()
+  const token = assistantSpeechToken(message)
+  if (attemptedAnswerIds.has(token)) return false
+  attemptedAnswerIds.add(token)
+  if (!shouldAutoReadAnswer(store.settings, currentEnv())) return false
+  return beginReading(token, message.content)
+}
+
+export function maybeAutoSpeakReminder(notification: UserNotification): boolean {
+  const store = usePersonaStore()
+  if (attemptedReminderIds.has(notification.id)) return false
+  attemptedReminderIds.add(notification.id)
+  if (!shouldAutoSpeakReminder(notification, store.settings, currentEnv())) return false
+  return beginReading(reminderSpeechToken(notification), reminderSpeechText(notification))
+}
+
+export function stopSpeechIfToken(token: string): void {
+  if (readingLocalId.value !== token) return
+  stopCurrentSpeech()
+}
+
+export function stopCurrentSpeech(): void {
+  const store = usePersonaStore()
+  stopSpeaking()
+  markReading(null)
+  store.setSpeechState('idle')
+}
+
+export function resetSpeechCoordinator(): void {
+  stopCurrentSpeech()
+  attemptedReminderIds.clear()
+  attemptedAnswerIds.clear()
 }

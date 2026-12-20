@@ -299,30 +299,6 @@ describe('Insight Store 学习计划流程', () => {
     expect(store.submittingTaskIds).toEqual([])
   })
 
-  it('空计划走空态而不是错误，生成后出现任务', async () => {
-    localStorage.setItem('kaoyan.insight.mock.scenario', 'empty')
-    const store = useInsightStore()
-    await store.loadTodayStudy()
-    expect(store.errorMessage).toBe('')
-    expect(isPlanEmpty(store.todayPlan)).toBe(true)
-
-    await store.generateTodayStudy()
-    expect(store.errorMessage).toBe('')
-    expect(store.todayPlan?.tasks.length).toBeGreaterThanOrEqual(1)
-    expect(store.todayPlan?.tasks.length).toBeLessThanOrEqual(3)
-  })
-
-  it('没有备考目标：生成计划 400 + 10000 显示可执行提示（契约 5.2 / 13.3）', async () => {
-    localStorage.setItem('kaoyan.insight.mock.scenario', 'no-goal')
-    const store = useInsightStore()
-    await store.loadTodayStudy()
-    expect(store.errorMessage).toBe('')
-
-    await store.generateTodayStudy()
-    expect(store.errorMessage).toBe('请先填写备考目标后再生成学习计划')
-    expect(store.todayPlan?.tasks).toEqual([])
-  })
-
   it('服务端 500：任务回滚到提交前状态，不留下乐观更新（契约 9.2）', async () => {
     const store = useInsightStore()
     await store.loadTodayStudy()

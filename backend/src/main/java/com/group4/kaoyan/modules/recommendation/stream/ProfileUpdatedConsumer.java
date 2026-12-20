@@ -48,8 +48,8 @@ public class ProfileUpdatedConsumer {
         try {
             return objectMapper.readValue(payload, ProfileUpdatedMessage.class);
         } catch (Exception e) {
-            log.warn("忽略无法解析的 profile_updated 消息 payload={}", safe(payload));
-            return null;
+            log.warn("无法解析 profile_updated 消息，将交给 Kafka DLT payload={}", safe(payload));
+            throw new IllegalArgumentException("profile_updated 消息格式不正确", e);
         }
     }
 

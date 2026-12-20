@@ -14,6 +14,8 @@ import com.group4.kaoyan.modules.school.mapper.SchoolMapper;
 import com.group4.kaoyan.platform.messaging.RabbitTopologyConfig;
 import com.group4.kaoyan.platform.messaging.entity.MessageOutbox;
 import com.group4.kaoyan.platform.messaging.mapper.OutboxMapper;
+import com.group4.kaoyan.platform.security.web.SsrfGuard;
+import com.group4.kaoyan.platform.security.web.XssGuard;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -90,7 +92,7 @@ public class NoticeAdminService {
                 null);
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Long create(NoticeSaveRequest request, Long authorId) {
         KaoyanNotice notice = new KaoyanNotice();
         apply(notice, request);
@@ -102,7 +104,7 @@ public class NoticeAdminService {
         return notice.getId();
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void update(Long id, NoticeSaveRequest request) {
         KaoyanNotice notice = requireNotice(id);
         apply(notice, request);
@@ -111,7 +113,7 @@ public class NoticeAdminService {
     }
 
     /** 发布：幂等——已发布的通知再次调用只补一次“缺 publish_at”，不会重复发广播。 */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public KaoyanNotice publish(Long id) {
         KaoyanNotice notice = requireNotice(id);
         if (!StringUtils.hasText(notice.getTitle()) || !StringUtils.hasText(notice.getContent())) {
@@ -167,12 +169,14 @@ public class NoticeAdminService {
         if (request.summary() != null && request.summary().length() > 500) {
             throw new BizException("摘要不能超过 500 字");
         }
-        notice.setTitle(request.title().trim());
+        // 标题/摘要会被前端渲染、也可能进导出和站内通知，先剥掉 HTML 标签（安全策略第 5 条 XSS）
+        notice.setTitle(XssGuard.stripTags(request.title().trim()));
         notice.setCategory(category);
         notice.setSchoolId(request.schoolId());
-        notice.setSummary(request.summary() == null ? null : request.summary().trim());
+        notice.setSummary(request.summary() == null ? null : XssGuard.stripTags(request.summary().trim()));
         notice.setContent(request.content());
-        notice.setSourceUrl(request.sourceUrl() == null ? null : request.sourceUrl().trim());
+        // 原文链接是用户填的外部 URL：只允许 http/https 且不能指向内网/本机（安全策略第 5 条 SSRF）
+        notice.setSourceUrl(request.sourceUrl() == null ? null : SsrfGuard.requireSafeExternalUrl(request.sourceUrl()));
     }
 
     private static String normalizeCategory(String category) {

@@ -1,3 +1,63 @@
+x-backend-service: &backend-service
+  image: kaoyan-backend:local
+  build:
+    context: ..
+    dockerfile: deploy/backend.Dockerfile
+  restart: unless-stopped
+  env_file:
+    - path: .env
+      required: false
+  environment: &backend-environment
+    SPRING_PROFILES_ACTIVE: prod
+    SERVER_PORT: 8080
+    TZ: Asia/Shanghai
+    JAVA_TOOL_OPTIONS: -Xms256m -Xmx768m
+    DB_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-kaoyan_ai}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false&connectionCollation=utf8mb4_general_ci"
+    DB_USERNAME: ${MYSQL_USER:-kaoyan}
+    DB_PASSWORD: ${MYSQL_PASSWORD:-kaoyan123}
+    REDIS_HOST: redis
+    REDIS_PORT: 6379
+    REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    RABBITMQ_HOST: rabbitmq
+    RABBITMQ_PORT: 5672
+    RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-kaoyan}
+    RABBITMQ_PWD: ${RABBITMQ_DEFAULT_PASS:-kaoyan123}
+    KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    MAIL_HOST: mailpit
+    MAIL_PORT: 1025
+    MILVUS_HOST: milvus-standalone
+    MILVUS_PORT: 19530
+    SEARCH_URIS: http://elasticsearch:9200
+    MINIO_ENDPOINT: http://minio:9000
+    MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+    MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    AI_LOCAL_VISION_URL: http://host.docker.internal:8300/recognize
+    AI_LOCAL_TRANSCRIBE_URL: http://host.docker.internal:8300/transcribe
+    REALTIME_ALLOWED_ORIGINS: "http://localhost:${NGINX_PORT:-8088},http://127.0.0.1:${NGINX_PORT:-8088}"
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  depends_on:
+    mysql:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    rabbitmq:
+      condition: service_healthy
+    kafka:
+      condition: service_healthy
+    minio:
+      condition: service_healthy
+    milvus-standalone:
+      condition: service_healthy
+    elasticsearch:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD-SHELL", "curl -fsS http://localhost:8080/api/v1/health/ready >/dev/null || exit 1"]
+    interval: 15s
+    timeout: 5s
+    retries: 20
+    start_period: 60s
+
 name: kaoyan-ai
 services:
   mysql:
@@ -27,7 +87,9 @@ services:
     container_name: kaoyan-redis
     restart: unless-stopped
     # 安全修复：开启访问口令（REDIS_PASSWORD 为空时等价于无认证，仅限本机开发）
-    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
+    # M3 内存淘汰：限定 256MB 上限，达到上限后按 allkeys-lru 淘汰最久未使用的 Key；
+    # 配合各缓存 TTL 抖动，避免内存打满后写入被拒。
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
     ports:
       # 安全修复：只绑本机回环，杜绝 6379 未授权访问导致 getshell
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
@@ -230,21 +292,26 @@ services:
       timeout: 5s
       retries: 10
 
-  # MinIO（原始文件存储）：默认不启用，原因见 README「MinIO 说明」。
-  # 启用方法：取消下面整段注释 + `docker compose up -d minio`；未启用时后端会自动降级为「文件功能不可用」。
-  # minio:
-  #   image: minio/minio
-  #   container_name: kaoyan-minio
-  #   restart: unless-stopped
-  #   command: server /data --console-address ":9001"
-  #   environment:
-  #     MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-  #     MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-  #   ports:
-  #     - "${MINIO_API_PORT}:9000"
-  #     - "${MINIO_CONSOLE_PORT}:9001"
-  #   volumes:
-  #     - minio_data:/data
+  # 原始文件存储：与 Milvus 内部 MinIO 隔离，供业务上传/下载使用。
+  minio:
+    image: minio/minio:latest
+    container_name: kaoyan-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   mailpit:
     image: axllent/mailpit
@@ -279,7 +346,16 @@ services:
       retries: 20
       start_period: 40s
 
-  # 前端 Nginx：动静分离，直接托管 dist 静态资源，/api 与 /ws 反代到宿主机后端
+  # ===== Spring Boot 应用：两个无状态实例共享数据库、会话与对象存储 =====
+  backend-1:
+    <<: *backend-service
+    container_name: kaoyan-backend-1
+
+  backend-2:
+    <<: *backend-service
+    container_name: kaoyan-backend-2
+
+  # 前端 Nginx：动静分离；/api 与 /ws 按 least_conn 分发到两个后端实例
   nginx:
     build:
       context: ..
@@ -290,6 +366,13 @@ services:
       - "${NGINX_PORT:-8088}:80"
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    depends_on:
+      backend-1:
+        condition: service_healthy
+      backend-2:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
 
 volumes:
   mysql_data:

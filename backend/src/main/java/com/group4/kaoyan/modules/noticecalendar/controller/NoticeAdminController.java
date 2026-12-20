@@ -1,5 +1,6 @@
 package com.group4.kaoyan.modules.noticecalendar.controller;
 
+import jakarta.validation.Valid;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.common.security.PermissionConstants;
@@ -52,13 +53,13 @@ public class NoticeAdminController {
 
     @SaCheckPermission(PermissionConstants.NOTICE_PUBLISH)
     @PostMapping("/notices")
-    public R<Map<String, Long>> create(@RequestBody NoticeSaveRequest request) {
+    public R<Map<String, Long>> create(@Valid @RequestBody NoticeSaveRequest request) {
         return R.ok(Map.of("noticeId", noticeAdminService.create(request, SecurityUtils.currentUserId())));
     }
 
     @SaCheckPermission(PermissionConstants.NOTICE_PUBLISH)
     @PutMapping("/notices/{id}")
-    public R<Void> update(@PathVariable Long id, @RequestBody NoticeSaveRequest request) {
+    public R<Void> update(@PathVariable Long id, @Valid @RequestBody NoticeSaveRequest request) {
         noticeAdminService.update(id, request);
         return R.ok();
     }

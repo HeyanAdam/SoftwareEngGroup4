@@ -160,7 +160,7 @@ public class RecommendationService {
      * <p>这是答疑当下的基础推荐；不到画像触发阈值也能展示。旧实时建议会被替换，
      * 避免多个问题产生的知识点卡片同时堆叠。</p>
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public List<UserRecommendation> generateAndPushQuestionKnowledgePoint(
             Long userId, Long sourceMessageId, Long knowledgePointId, String question) {
         if (userId == null || sourceMessageId == null || knowledgePointId == null) {
@@ -281,7 +281,7 @@ public class RecommendationService {
     /**
      * 保存 Flink 画像驱动的推荐并推送。重复题目由 dedup_key 唯一键兜底。
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public List<UserRecommendation> saveAndPushRealtime(Long userId, KnowledgePoint point,
                                                          RealtimeProfileView profile,
                                                          Long lastMessageId,
@@ -377,7 +377,7 @@ public class RecommendationService {
     /**
      * 接受推荐。双重幂等: @Idempotent (HTTP 层) + accepted_task_id (Service 层)。
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AcceptRecommendationResult accept(Long userId, Long recId, String targetDate) {
         // 行锁读取：并发接受同一推荐时，后到请求会在此阻塞，待先到者提交后读到 ACCEPTED，
         // 从而走“返回原任务”分支，保证“一键接受只创建一个任务”。
@@ -452,7 +452,7 @@ public class RecommendationService {
     /**
      * 忽略推荐。已忽略重复调用仍返回成功。
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public DismissRecommendationResult dismiss(Long userId, Long recId) {
         UserRecommendation rec = recommendationMapper.selectById(recId);
         if (rec == null) throw new BizException(404, "推荐不存在");

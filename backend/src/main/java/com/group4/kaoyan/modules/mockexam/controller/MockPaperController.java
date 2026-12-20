@@ -1,5 +1,6 @@
 package com.group4.kaoyan.modules.mockexam.controller;
 
+import jakarta.validation.Valid;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.common.security.PermissionConstants;
@@ -40,7 +41,7 @@ public class MockPaperController {
     /** 生成模拟卷，返回不含答案与解析的试卷详情。 */
     @SaCheckPermission(PermissionConstants.MOCK_CREATE)
     @PostMapping("/mock-papers")
-    public R<PaperDetailVO> create(@RequestBody CreatePaperRequest request) {
+    public R<PaperDetailVO> create(@Valid @RequestBody CreatePaperRequest request) {
         return R.ok(assembleService.assemble(SecurityUtils.currentUserId(), request));
     }
 
@@ -48,7 +49,7 @@ public class MockPaperController {
     @SaCheckPermission(PermissionConstants.MOCK_CREATE)
     @PostMapping("/mock-papers/{paperId}/submit")
     public R<SubmitPaperResult> submit(@PathVariable Long paperId,
-                                       @RequestBody SubmitPaperRequest request) {
+                                       @Valid @RequestBody SubmitPaperRequest request) {
         return R.ok(submitService.submit(SecurityUtils.currentUserId(), paperId, request));
     }
 

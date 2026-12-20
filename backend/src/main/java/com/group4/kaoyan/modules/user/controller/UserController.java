@@ -1,5 +1,8 @@
 package com.group4.kaoyan.modules.user.controller;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.modules.user.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -23,11 +26,16 @@ public class UserController {
 
     private final UserService userService;
 
-    public record PasswordReq(String oldPassword, String newPassword) {
+    public record PasswordReq(
+            @NotBlank(message = "旧密码不能为空")
+            String oldPassword,
+            @NotBlank(message = "新密码不能为空")
+            @Size(min = 6, max = 64, message = "新密码长度必须为 6～64 位")
+            String newPassword) {
     }
 
     @PutMapping("/password")
-    public R<Void> changePassword(@RequestBody PasswordReq req) {
+    public R<Void> changePassword(@Valid @RequestBody PasswordReq req) {
         userService.changePassword(req.oldPassword(), req.newPassword());
         return R.ok();
     }
