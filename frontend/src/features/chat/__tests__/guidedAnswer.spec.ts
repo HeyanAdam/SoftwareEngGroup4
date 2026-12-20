@@ -17,6 +17,7 @@ import {
   shouldWarnLowConfidence,
 } from '../imageQuestion.task'
 import { buildChatSendCommand, buildSendPayload } from '../chat.api'
+import { composeQuestionContent } from '../chat.messages'
 import type { ImageQuestionTaskView, QuestionRecognition } from '../imageQuestion.api'
 
 const recognition: QuestionRecognition = {
@@ -106,5 +107,30 @@ describe('引导式答疑：发送载荷', () => {
     const payload = buildSendPayload('普通问题', 'c-2', 3, null)
     const command = buildChatSendCommand(payload)
     expect(command.data.imageTaskId).toBeNull()
+  })
+
+  it('学生基于识别结果提问时，提问单独上行，题干不被改写', () => {
+    const payload = buildSendPayload(
+      recognition.questionText,
+      'c-3',
+      3,
+      null,
+      501,
+      '为什么先判断栈空？',
+    )
+    const command = buildChatSendCommand(payload)
+    expect(command.data.content).toBe(recognition.questionText)
+    expect(command.data.askedQuestion).toBe('为什么先判断栈空？')
+  })
+
+  it('没有额外提问时 askedQuestion 传 null', () => {
+    const command = buildChatSendCommand(buildSendPayload('题干', 'c-4', 3, null, 501))
+    expect(command.data.askedQuestion).toBeNull()
+  })
+
+  it('本地气泡与后端同口径：题干在前，提问单独成段', () => {
+    expect(composeQuestionContent('题干', ' 为什么？ ')).toBe('题干\n\n我的问题：为什么？')
+    expect(composeQuestionContent('题干', '   ')).toBe('题干')
+    expect(composeQuestionContent('题干')).toBe('题干')
   })
 })

@@ -26,4 +26,6 @@ public class ChatAnswerTaskDTO {
     private Long userMessageId;
     /** 拍照搜题识别任务 ID；为空表示普通文字答疑 */
     private Long imageTaskId;
+    /** 学生基于识别结果提出的问题；为空表示只让 AI 讲解题目 */
+    private String askedQuestion;
 }

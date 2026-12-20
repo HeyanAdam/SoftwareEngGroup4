@@ -70,11 +70,13 @@ public class ChatController {
             String question,
             @Size(max = 64, message = "clientMessageId 不能超过 64 位")
             String clientMessageId,
-            Long imageTaskId) {
+            Long imageTaskId,
+            @Size(max = 2000, message = "提问不能超过 2000 字")
+            String askedQuestion) {
 
         /** 兼容旧调用：不带图片任务。 */
         public ChatReq(Long conversationId, Long kbId, String question, String clientMessageId) {
-            this(conversationId, kbId, question, clientMessageId, null);
+            this(conversationId, kbId, question, clientMessageId, null, null);
         }
 
         @AssertTrue(message = "文本问题和图片任务不能同时为空")
@@ -99,7 +101,7 @@ public class ChatController {
     public SseEmitter stream(@PathVariable Long conversationId,
                              @Valid @RequestBody ChatReq req,
                              @RequestHeader(value = "X-Request-Id", required = false) String requestId) {
-        ChatReq body = req == null ? new ChatReq(null, null, null, null, null) : req;
+        ChatReq body = req == null ? new ChatReq(null, null, null, null, null, null) : req;
         AiRequestContext context = contextOf(conversationId, body, requestId);
         return chatSseAdapter.adapt(chatStreamService.stream(context, body.question()));
     }
@@ -109,7 +111,7 @@ public class ChatController {
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamLegacy(@Valid @RequestBody ChatReq req,
                                    @RequestHeader(value = "X-Request-Id", required = false) String requestId) {
-        ChatReq body = req == null ? new ChatReq(null, null, null, null, null) : req;
+        ChatReq body = req == null ? new ChatReq(null, null, null, null, null, null) : req;
         AiRequestContext context = contextOf(body.conversationId(), body, requestId);
         return chatSseAdapter.adapt(chatStreamService.stream(context, body.question()));
     }
@@ -128,7 +130,7 @@ public class ChatController {
     public R<ChatAsyncService.ChatSubmission> async(@PathVariable Long conversationId,
                                                     @Valid @RequestBody ChatReq req,
                                                     @RequestHeader(value = "X-Request-Id", required = false) String requestId) {
-        ChatReq body = req == null ? new ChatReq(null, null, null, null, null) : req;
+        ChatReq body = req == null ? new ChatReq(null, null, null, null, null, null) : req;
         AiRequestContext context = contextOf(conversationId, body, requestId);
         return R.ok(chatAsyncService.submit(context, body.question()));
     }
@@ -138,7 +140,7 @@ public class ChatController {
     @PostMapping("/messages/async")
     public R<ChatAsyncService.ChatSubmission> asyncLegacy(@Valid @RequestBody ChatReq req,
                                                          @RequestHeader(value = "X-Request-Id", required = false) String requestId) {
-        ChatReq body = req == null ? new ChatReq(null, null, null, null, null) : req;
+        ChatReq body = req == null ? new ChatReq(null, null, null, null, null, null) : req;
         AiRequestContext context = contextOf(body.conversationId(), body, requestId);
         return R.ok(chatAsyncService.submit(context, body.question()));
     }
@@ -183,7 +185,7 @@ public class ChatController {
         String traceId = requestId == null || requestId.isBlank() ? UUID.randomUUID().toString() : requestId;
         ChatStreamCommand command = new ChatStreamCommand(
                 StpUtil.getLoginIdAsLong(), conversationId, req.kbId(), req.question(),
-                traceId, req.clientMessageId(), req.imageTaskId());
+                traceId, req.clientMessageId(), req.imageTaskId(), req.askedQuestion());
         return AiRequestContext.fromHttp(command);
     }
 }
