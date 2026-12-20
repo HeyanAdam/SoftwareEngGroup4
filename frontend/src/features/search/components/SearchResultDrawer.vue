@@ -13,7 +13,7 @@
         <HighlightText tag="h2" class="detail__title" :html="item.titleHighlight || item.title" />
       </div>
 
-      <HighlightText tag="p" class="detail__snippet" :html="item.snippet" />
+      <SearchSnippet class="detail__snippet" :source="item.snippet" />
 
       <dl class="detail__meta">
         <div>
@@ -72,6 +72,7 @@
 import { computed } from 'vue'
 import AppStatusTag from '../../../shared/components/AppStatusTag.vue'
 import HighlightText from './HighlightText.vue'
+import SearchSnippet from './SearchSnippet.vue'
 import {
   SEARCH_DIFFICULTY_LABELS,
   SEARCH_TYPE_LABELS,
