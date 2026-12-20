@@ -104,7 +104,8 @@ http {
 
         # MinIO 预签名下载：路径与 Host 必须原样透传，否则 SigV4 签名对不上。
         # 前缀要和 MINIO_BUCKET 一致（对象路径是 /<bucket>/<object>）。
-        location /kaoyan-files/ {
+        # 必须用 ^~：否则上面按扩展名的正则 location 会抢先匹配 .png/.jpg，图片预览全部 404。
+        location ^~ /kaoyan-files/ {
             proxy_pass http://${SERVER_HOST}:${SERVER_MINIO_PORT};
             proxy_http_version 1.1;
             proxy_set_header Host $http_host;
