@@ -3,7 +3,7 @@ logging:
     root: warn
     com.group4.kaoyan: info
   file:
-    name: logs/ai-kaoyan.log
+    name: ${LOG_PATH:logs}/ai-kaoyan.log
 
 mybatis-plus:
   configuration:

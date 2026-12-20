@@ -1,6 +1,8 @@
 package com.group4.kaoyan.common.config;
 
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
@@ -72,6 +74,27 @@ public class AiProperties {
         private int connectTimeoutSeconds = 10;
         /** 流式读取超时（秒）：两段增量之间允许的最长静默 */
         private int readTimeoutSeconds = 60;
+        /** 主端点不可用时的兜底端点；默认关闭，缺 Key 时不会误发外网。
+         *  不在这里预初始化：Fallback 继承 Llm，预初始化会无限递归。 */
+        private Fallback fallback;
+    }
+
+    /**
+     * 兜底端点：主端点（本地大模型）连不上/超时/上游异常时改调这里。
+     * 连接参数与主端点同构，额外带「首 token 超时 + 失败阈值 + 冷却」三个防抖项。
+     */
+    @Data
+    @EqualsAndHashCode(callSuper = true)
+    @ToString(callSuper = true)
+    public static class Fallback extends Llm {
+        /** 是否启用兜底；关闭时行为与单端点完全一致 */
+        private boolean enabled = false;
+        /** 主端点多久没吐出第一个 token 就判定不可用（秒） */
+        private int firstTokenTimeoutSeconds = 45;
+        /** 连续多少次可兜底失败后进入冷却，冷却期内直接走兜底端点 */
+        private int failureThreshold = 2;
+        /** 冷却时长（秒），到期后放一次探测回主端点 */
+        private int cooldownSeconds = 60;
     }
 
     /**

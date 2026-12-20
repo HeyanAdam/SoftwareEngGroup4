@@ -33,17 +33,16 @@ public class SearchSubjectService {
     public SearchSubjectsResponse subjects() {
         Map<String, Long> counted = new LinkedHashMap<>();
         QueryWrapper<KbDocument> wrapper = new QueryWrapper<>();
-        wrapper.select("subject AS subject", "COUNT(*) AS doc_count")
+        // 走实体映射而不是 selectMaps：全局注册的 JsonTypeHandler 声明的是 Object + VARCHAR，
+        // Map 结果的每一列都会落到它上面，普通科目名（如「数据结构」）会被当成 JSON 解析而报错。
+        wrapper.select("subject")
                 .eq("publish_status", KnowledgeConstants.PUBLISH_PUBLISHED)
-                .gt("active_content_version", 0)
-                .groupBy("subject");
-        for (Map<String, Object> row : documentMapper.selectMaps(wrapper)) {
-            String code = codeOf(row.get("subject"));
-            if (code == null) {
-                continue;
+                .gt("active_content_version", 0);
+        for (KbDocument document : documentMapper.selectList(wrapper)) {
+            String code = codeOf(document.getSubject());
+            if (code != null) {
+                counted.merge(code, 1L, Long::sum);
             }
-            Object count = row.get("doc_count");
-            counted.merge(code, count instanceof Number n ? n.longValue() : 0L, Long::sum);
         }
 
         List<SearchSubjectsResponse.SubjectOption> subjects = new ArrayList<>();

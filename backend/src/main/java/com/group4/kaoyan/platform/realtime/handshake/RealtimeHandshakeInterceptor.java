@@ -78,9 +78,9 @@ public class RealtimeHandshakeInterceptor implements HandshakeInterceptor {
         }
 
         RealtimeTicket payload = consumed.get();
-        if (!originAllowed(request.getHeaders().getOrigin())) {
-            log.warn("用户 {} 的 WebSocket 握手 Origin 不合法：{}",
-                    payload.userId(), request.getHeaders().getOrigin());
+        String origin = request.getHeaders().getOrigin();
+        if (!originAllowed(origin, request.getHeaders().getFirst("X-Forwarded-Host"))) {
+            log.warn("用户 {} 的 WebSocket 握手 Origin 不合法：{}", payload.userId(), origin);
             return reject(response, HttpStatus.FORBIDDEN, RealtimeErrorCode.FORBIDDEN);
         }
 
@@ -120,10 +120,22 @@ public class RealtimeHandshakeInterceptor implements HandshakeInterceptor {
      * 本机换 IP 之后都不必再改白名单。
      */
     boolean originAllowed(String origin) {
+        return originAllowed(origin, null);
+    }
+
+    /**
+     * 反向代理场景：浏览器访问的是代理地址，后端本机永远匹配不上，
+     * 所以先看 Origin 的 host:port 是否等于代理透传过来的 {@code X-Forwarded-Host}。
+     * 浏览器不会让脚本伪造 Host，外部站点拿不到这条路径；没有代理时该头为空，规则不生效。
+     */
+    boolean originAllowed(String origin, String forwardedHost) {
         if (origin == null || origin.isBlank()) {
             return true;
         }
         String target = stripTrailingSlash(origin.trim());
+        if (matchesForwardedHost(target, forwardedHost)) {
+            return true;
+        }
         if (servedByThisMachine(target)) {
             return true;
         }
@@ -149,6 +161,48 @@ public class RealtimeHandshakeInterceptor implements HandshakeInterceptor {
             }
         }
         return false;
+    }
+
+    /** Origin 的 host:port 是否就是代理转发时声明的对外 host:port；端口缺省时按协议默认端口比较。 */
+    private boolean matchesForwardedHost(String origin, String forwardedHost) {
+        if (forwardedHost == null || forwardedHost.isBlank()) {
+            return false;
+        }
+        String declared = forwardedHost.split(",")[0].trim();
+        if (declared.isEmpty()) {
+            return false;
+        }
+        try {
+            URI uri = URI.create(origin);
+            String originHost = uri.getHost();
+            if (originHost == null || originHost.isBlank()) {
+                return false;
+            }
+            int originPort = uri.getPort() > 0 ? uri.getPort() : defaultPort(uri.getScheme());
+            String declaredHost = declared;
+            int declaredPort = -1;
+            int separator = declared.lastIndexOf(':');
+            if (separator > 0 && declared.indexOf(']') < separator) {
+                declaredHost = declared.substring(0, separator);
+                declaredPort = Integer.parseInt(declared.substring(separator + 1));
+            }
+            if (declaredHost.startsWith("[") && declaredHost.endsWith("]")) {
+                declaredHost = declaredHost.substring(1, declaredHost.length() - 1);
+            }
+            if (!declaredHost.equalsIgnoreCase(originHost)) {
+                return false;
+            }
+            return declaredPort < 0 || declaredPort == originPort;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private int defaultPort(String scheme) {
+        if ("https".equalsIgnoreCase(scheme)) {
+            return 443;
+        }
+        return 80;
     }
 
     /** Origin 的主机是不是本机（回环、主机名、任一网卡地址）且端口就是对外页面端口。只解析字面 IP，避免被外部域名拖慢握手。 */

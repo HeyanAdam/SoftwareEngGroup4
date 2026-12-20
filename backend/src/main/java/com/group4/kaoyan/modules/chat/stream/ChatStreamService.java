@@ -177,7 +177,7 @@ public class ChatStreamService {
                         "userMessageId", userMessage == null ? null : userMessage.getId(),
                         "imageTaskId", ctx.imageTaskId(),
                         "model", bankMatch.isPresent()
-                                ? QuestionBankMatchService.MODEL : props.getLlm().getModel(),
+                                ? QuestionBankMatchService.MODEL : modelName(),
                         "answerSource", bankMatch.isPresent() ? "QUESTION_BANK" : "AI",
                         "questionCode", bankMatch.map(QuestionBankMatch::questionCode).orElse(null)));
 
@@ -293,7 +293,13 @@ public class ChatStreamService {
         /** 落库时记录真实来源：题库直出记 question-bank，模型生成记配置的模型名。 */
         private String effectiveModel() {
             return answerModel == null || answerModel.isBlank()
-                    ? props.getLlm().getModel() : answerModel;
+                    ? modelName() : answerModel;
+        }
+
+        /** 兜底切换后要如实告诉前端实际用的是哪个模型。 */
+        private String modelName() {
+            String actual = llmClient.modelName();
+            return actual == null || actual.isBlank() ? props.getLlm().getModel() : actual;
         }
 
         private void onDelta(String delta) {
@@ -317,7 +323,7 @@ public class ChatStreamService {
             publishCompletedEvent(saved);
             Map<String, Object> data = new LinkedHashMap<>();
             data.put("messageId", saved == null ? null : saved.getId());
-            data.put("model", props.getLlm().getModel());
+            data.put("model", modelName());
             data.put("promptTokens", 0);
             data.put("completionTokens", 0);
             data.put("finishReason", "stop");
@@ -361,7 +367,7 @@ public class ChatStreamService {
                         ChatMessage.STATUS_CANCELLED, "用户主动停止生成");
                 Map<String, Object> data = new LinkedHashMap<>();
                 data.put("messageId", saved == null ? null : saved.getId());
-                data.put("model", props.getLlm().getModel());
+                data.put("model", modelName());
                 data.put("finishReason", "cancelled");
                 data.put("partialChars", answer.length());
                 ChatStreamEvent event = ChatStreamEvent.of(

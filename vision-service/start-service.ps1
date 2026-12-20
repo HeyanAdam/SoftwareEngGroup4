@@ -1,4 +1,6 @@
 # 启动本地识别服务（所有缓存都落在 D 盘，不写 C 盘）
+# 【仅回滚用】正式部署里识图服务跑在服务器（pc1）的 kaoyan-vision 容器中，
+# 走 server\scripts\start-server.ps1；本脚本只在 pc0 回滚或本地调试时使用。
 # 用法：右键“使用 PowerShell 运行”，或  pwsh -File <仓库>\vision-service\start-service.ps1
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot

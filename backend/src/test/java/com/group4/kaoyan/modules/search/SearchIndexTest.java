@@ -107,16 +107,29 @@ class SearchIndexTest {
     }
 
     @Test
-    @DisplayName("单文档增量同步先按 docId 删旧再 bulk 写写别名")
+    @DisplayName("单文档增量同步先按 docId 删旧再 bulk 写写别名，且不误删同 docId 的院校文档")
     void syncMaterialDocIsIdempotent() {
         when(factory.materialDocs(null, 9L)).thenReturn(List.of(doc("material-9-1")));
 
         long count = service.syncMaterialDoc(9L);
 
-        verify(client).deleteByTerm("kaoyan_material_write", "docId", 9L);
+        verify(client).deleteByTermExcluding("kaoyan_material_write", "docId", 9L,
+                "docType", SearchConstants.DOC_TYPE_SCHOOL);
+        verify(client, never()).deleteByTerm(anyString(), anyString(), any());
         verify(client).bulk(eq("kaoyan_material_write"), anyList(), eq(List.of()));
         verify(client).refresh("kaoyan_material_write");
         assertEquals(1, count);
+    }
+
+    @Test
+    @DisplayName("下架文档按 docId 删除时同样排除院校文档")
+    void deleteMaterialDocKeepsSchoolDocs() {
+        service.deleteMaterialDoc(9L);
+
+        verify(client).deleteByTermExcluding("kaoyan_material_write", "docId", 9L,
+                "docType", SearchConstants.DOC_TYPE_SCHOOL);
+        verify(client, never()).deleteByTerm(anyString(), anyString(), any());
+        verify(client).refresh("kaoyan_material_write");
     }
 
     @Test

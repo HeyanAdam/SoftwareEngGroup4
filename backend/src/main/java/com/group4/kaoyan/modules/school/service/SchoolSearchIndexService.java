@@ -48,7 +48,6 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class SchoolSearchIndexService {
 
-    private static final String DOC_TYPE_SCHOOL = "SCHOOL";
     private static final int MAX_HITS = 200;
 
     private final ElasticsearchSearchClient client;
@@ -60,6 +59,10 @@ public class SchoolSearchIndexService {
     /** 全量重建院校文档，返回写入条数；ES 未启用时返回 0。只写已发布、未删除的院校。 */
     public int indexAll() {
         if (!available()) {
+            return 0;
+        }
+        String target = writeTarget();
+        if (target == null) {
             return 0;
         }
         List<School> schools = schoolMapper.selectList(Wrappers.<School>lambdaQuery()
@@ -74,10 +77,10 @@ public class SchoolSearchIndexService {
                     "school:" + school.getId(), toSource(school)));
         }
         try {
-            client.bulk(writeTarget(), docs, List.of());
+            client.bulk(target, docs, List.of());
             client.refresh(properties.getMaterialAlias());
             log.info("院校索引重建完成，共 {} 条（docType=SCHOOL，写入 {}）",
-                    docs.size(), writeTarget());
+                    docs.size(), target);
             return docs.size();
         } catch (Exception e) {
             log.warn("院校索引重建失败，下一步退回 MySQL 检索：{}", e.getMessage());
@@ -90,6 +93,10 @@ public class SchoolSearchIndexService {
         if (schoolId == null || !available()) {
             return;
         }
+        String target = writeTarget();
+        if (target == null) {
+            return;
+        }
         School school = schoolMapper.selectById(schoolId);
         if (school == null) {
             return;
@@ -100,7 +107,7 @@ public class SchoolSearchIndexService {
             source.put("publishStatus", "DRAFT");
         }
         try {
-            client.bulk(writeTarget(),
+            client.bulk(target,
                     List.of(new ElasticsearchSearchClient.BulkDoc("school:" + schoolId, source)),
                     List.of());
             client.refresh(properties.getMaterialAlias());
@@ -120,7 +127,7 @@ public class SchoolSearchIndexService {
         }
         Map<String, Object> bool = new LinkedHashMap<>();
         bool.put("filter", List.of(
-                Map.of("term", Map.of("docType", DOC_TYPE_SCHOOL)),
+                Map.of("term", Map.of("docType", SearchConstants.DOC_TYPE_SCHOOL)),
                 Map.of("term", Map.of("publishStatus", SearchConstants.PUBLISHED))));
         // 用短语匹配而不是 best_fields：分词后「四川师范大学」会拆成 四川/师范/大学，
         // 按词命中 60% 就会把「四川大学」也召回，搜索体验直接错位。
@@ -163,17 +170,25 @@ public class SchoolSearchIndexService {
         }
     }
 
-    /** 有写别名写别名，没有就退回读别名（本地单机第一次启动时可能只建了读别名）。 */
+    /**
+     * 有写别名写别名，没有就退回读别名；两个别名都还不存在（索引未初始化）时返回 null。
+     * 不能直接往别名名上写：ES 会按索引名自动建出一个实体索引，之后全量重建就再也建不出同名别名。
+     */
     private String writeTarget() {
         try {
-            Set<String> indices = client.aliasIndices(properties.getMaterialWriteAlias());
-            if (indices != null && !indices.isEmpty()) {
+            Set<String> write = client.aliasIndices(properties.getMaterialWriteAlias());
+            if (write != null && !write.isEmpty()) {
                 return properties.getMaterialWriteAlias();
             }
+            Set<String> read = client.aliasIndices(properties.getMaterialAlias());
+            if (read != null && !read.isEmpty()) {
+                return properties.getMaterialAlias();
+            }
         } catch (Exception ignored) {
-            // 别名查询失败就直接用读别名
+            // 别名查询失败按未初始化处理
         }
-        return properties.getMaterialAlias();
+        log.info("资料索引尚未初始化，跳过院校文档写入（先全量重建索引，再调 /api/v1/admin/schools/reindex）");
+        return null;
     }
 
     private Map<String, Object> toSource(School school) {
@@ -228,8 +243,8 @@ public class SchoolSearchIndexService {
         source.put("content", content.toString());
         source.put("subjectCode", SearchConstants.SUBJECT_CS408);
         source.put("subjectName", "计算机408");
-        source.put("docType", DOC_TYPE_SCHOOL);
-        source.put("resultType", DOC_TYPE_SCHOOL);
+        source.put("docType", SearchConstants.DOC_TYPE_SCHOOL);
+        source.put("resultType", SearchConstants.DOC_TYPE_SCHOOL);
         source.put("publishStatus", school.getPublishStatus());
         // 省市 / 层次 / 类型：前端筛选和卡片展示要用，也便于按地区做 term 过滤
         putIfPresent(source, "province", school.getProvince());

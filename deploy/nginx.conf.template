@@ -1,0 +1,137 @@
+worker_processes auto;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include       /etc/nginx/mime.types;
+    default_type  application/octet-stream;
+    sendfile      on;
+    keepalive_timeout 65;
+
+    # 后端允许 50MB 上传，Nginx 默认 1MB 会直接 413
+    client_max_body_size 60m;
+    # 响应头不回显版本号
+    server_tokens off;
+
+    # WebSocket 升级映射：/ws/ 握手时把 Connection 切换为 upgrade
+    map $http_upgrade $connection_upgrade {
+        default upgrade;
+        ''      close;
+    }
+
+    # 后端在服务器（pc1）上；容器内直连该地址，不走 host.docker.internal
+    upstream kaoyan_api {
+        server ${SERVER_HOST}:${SERVER_API_PORT};
+    }
+
+    # 预压缩静态资源兜底 gzip（构建期 Vite 已产出 .gz；标准镜像含 gzip_static 模块）
+    gzip on;
+    gzip_comp_level 6;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml font/woff font/woff2;
+    gzip_vary on;
+
+    server {
+        listen 80;
+        listen 443 ssl;
+        server_name ${PROXY_HOST} kaoyan.local huawei.tail86da39.ts.net localhost;
+
+        ssl_certificate     /etc/nginx/certs/kaoyan.crt;
+        ssl_certificate_key /etc/nginx/certs/kaoyan.key;
+        ssl_protocols       TLSv1.2 TLSv1.3;
+        # 自签证书下不加 HSTS：浏览器一旦缓存，用户无法点「继续前往」，会把访问彻底锁死
+
+        # 安全响应头。注意：location 内一旦出现 add_header，就不再继承这里的配置，
+        # 所以下面 /index.html 与静态资源两个 location 里重复了同样的 4 行。
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; font-src 'self' data:; connect-src 'self' ws: wss:; object-src 'none'; frame-ancestors 'self';" always;
+
+        # 前端生产构建产物目录（宿主 frontend/dist 挂进来）
+        root  /usr/share/nginx/html;
+        index index.html;
+
+        location = /healthz {
+            access_log off;
+            default_type text/plain;
+            return 200 "ok\n";
+        }
+
+        # index.html 不做长期缓存：发版后必须能拿到最新入口，避免引用旧哈希资源
+        location = /index.html {
+            add_header Cache-Control "no-cache";
+            add_header X-Content-Type-Options "nosniff" always;
+            add_header X-Frame-Options "SAMEORIGIN" always;
+            add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+            add_header Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; font-src 'self' data:; connect-src 'self' ws: wss:; object-src 'none'; frame-ancestors 'self';" always;
+            try_files $uri =404;
+        }
+
+        # 带内容哈希的静态资源：长期缓存 + 不可变；优先使用构建期预压缩的 .gz
+        location ~* \.(js|css|png|jpg|jpeg|gif|svg|webp|ico|woff2?|ttf|otf|eot)$ {
+            try_files $uri =404;
+            expires 1y;
+            add_header Cache-Control "public, immutable";
+            add_header X-Content-Type-Options "nosniff" always;
+            add_header X-Frame-Options "SAMEORIGIN" always;
+            add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+            add_header Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; font-src 'self' data:; connect-src 'self' ws: wss:; object-src 'none'; frame-ancestors 'self';" always;
+            gzip_static on;
+            access_log off;
+        }
+
+        # 后端 API：不走静态缓存
+        location /api/ {
+            proxy_pass http://kaoyan_api;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            # 后端按它生成预签名下载地址，必须带端口，否则签出来的是 80 端口
+            proxy_set_header X-Forwarded-Host $http_host;
+            proxy_set_header X-Request-Id $request_id;
+            # 页面与 API 同源，浏览器仍会为 POST 带 Origin，后端白名单只含开发端口会误判为非法跨域。
+            # 去掉后真正的跨站请求因响应没有 Access-Control-Allow-Origin 仍被浏览器拦截。
+            proxy_set_header Origin "";
+            proxy_buffering off;
+            proxy_cache off;
+            proxy_read_timeout 300s;
+        }
+
+        # MinIO 预签名下载：路径与 Host 必须原样透传，否则 SigV4 签名对不上。
+        # 前缀要和 MINIO_BUCKET 一致（对象路径是 /<bucket>/<object>）。
+        location /kaoyan-files/ {
+            proxy_pass http://${SERVER_HOST}:${SERVER_MINIO_PORT};
+            proxy_http_version 1.1;
+            proxy_set_header Host $http_host;
+            proxy_buffering off;
+        }
+
+        # WebSocket 聊天：保留 Upgrade 头与长连接超时。
+        # 必须带上 X-Forwarded-Host/Proto：后端握手要拿它比对浏览器 Origin。
+        # 绝不能在这里清空 Origin —— 那等于把握手鉴权降级成任意来源放行。
+        location /ws/ {
+            proxy_pass http://kaoyan_api;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Host $http_host;
+            proxy_read_timeout 3600s;
+            proxy_send_timeout 3600s;
+            proxy_socket_keepalive on;
+        }
+
+        # SPA 深链接回退：前端路由（/study-plans、/chat、/admin/dashboard 等）刷新不 404
+        location / {
+            try_files $uri $uri/ /index.html;
+        }
+    }
+}
