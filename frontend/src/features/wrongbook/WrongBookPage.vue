@@ -30,9 +30,13 @@
       <ul class="wrongbook__list">
         <li v-for="item in rows" :key="item.questionId" class="wrongbook__row">
           <div class="wrongbook__row-main">
-            <span>{{ item.stemPreview }}</span>
+            <AppMathText class="wrongbook__stem" :source="item.stemPreview" />
             <span class="wrongbook__muted">
-              {{ difficultyLabel(item.difficulty) }} · 错 {{ item.wrongCount }} 次 · {{ item.lastWrongAt }}
+              <span>{{ difficultyLabel(item.difficulty) }}</span>
+              <span aria-hidden="true">·</span>
+              <span>错 {{ item.wrongCount }} 次</span>
+              <span aria-hidden="true">·</span>
+              <time :datetime="item.lastWrongAt">{{ formatWrongAt(item.lastWrongAt) }}</time>
             </span>
           </div>
           <div class="wrongbook__actions">
@@ -66,11 +70,13 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import AppAsyncState from '../../shared/components/AppAsyncState.vue'
+import AppMathText from '../../shared/components/AppMathText.vue'
 import AppPageHeader from '../../shared/components/AppPageHeader.vue'
 import { resolveDeepLink } from '../../shared/deeplink'
 import { getWrongQuestions, markQuestionMastered } from './api/wrongQuestion.api'
 import { difficultyLabel } from '../today/utils'
 import type { WrongQuestion } from './types'
+import { formatWrongAt } from './utils'
 
 const router = useRouter()
 const rows = ref<WrongQuestion[]>([])
@@ -163,26 +169,39 @@ onMounted(load)
 }
 .wrongbook__row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
+  gap: 20px;
+  padding: 16px 0;
   border-bottom: 1px solid var(--app-color-border);
 }
 .wrongbook__row-main {
   display: flex;
+  flex: 1;
   min-width: 0;
   flex-direction: column;
-  gap: 2px;
+  gap: 5px;
+}
+.wrongbook__stem {
+  width: 100%;
+  color: var(--app-color-text);
+  font-size: 15px;
+  line-height: 1.75;
 }
 .wrongbook__muted {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
   color: var(--app-color-text-muted);
   font-size: 12px;
+  line-height: 1.5;
 }
 .wrongbook__actions {
   display: flex;
   gap: 6px;
   flex: none;
+  padding-top: 1px;
 }
 .wrongbook__pager {
   margin-top: var(--app-space-4);

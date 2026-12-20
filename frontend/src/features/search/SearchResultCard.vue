@@ -10,7 +10,7 @@
       />
     </div>
 
-    <HighlightText tag="p" class="result-card__snippet" :html="item.snippet" />
+    <SearchSnippet class="result-card__snippet" :source="item.snippet" />
 
     <div class="result-card__meta">
       <span class="result-card__meta-item">{{ item.subjectName }}</span>
@@ -49,6 +49,7 @@
 import { computed } from 'vue'
 import AppStatusTag from '../../shared/components/AppStatusTag.vue'
 import HighlightText from './components/HighlightText.vue'
+import SearchSnippet from './components/SearchSnippet.vue'
 import {
   SEARCH_DIFFICULTY_LABELS,
   SEARCH_TYPE_LABELS,
