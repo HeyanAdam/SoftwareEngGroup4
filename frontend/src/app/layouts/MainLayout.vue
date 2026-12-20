@@ -18,6 +18,18 @@
       </div>
 
       <div class="layout__user">
+        <!-- 数字人开关：常驻顶栏，隐藏后仍能从这里一键唤回；无 persona:view 权限不渲染 -->
+        <div v-if="canUsePersona" class="layout__persona">
+          <span class="layout__persona-dot" :class="{ 'is-on': petVisiblePreference }" aria-hidden="true"></span>
+          <span class="layout__persona-label">数字人</span>
+          <el-switch
+            :model-value="petVisiblePreference"
+            size="small"
+            :disabled="route.name === 'Persona'"
+            :title="route.name === 'Persona' ? '当前在 AI 伴学页，桌宠会避开同屏' : '显示 / 隐藏右下角数字人'"
+            @update:model-value="handlePersonaToggle"
+          />
+        </div>
         <!-- 通知入口：进入主布局只拉一次未读数，列表等打开抽屉再拉（契约 7.1） -->
         <NotificationBell @open="drawerVisible = true" />
         <span class="layout__account">
@@ -51,16 +63,16 @@
           </button>
         </div>
 
-        <!-- 菜单由后端下发（menuTree），收起时只留图标 -->
+        <!-- 一级菜单由后端下发；分组（练习 / 报告）在侧栏只占一项，二级统一走顶部横向导航 -->
         <el-menu
           router
-          :default-active="activeMenu"
+          :default-active="activeSidebarPath"
           :collapse="sidebarCollapsed"
           :collapse-transition="false"
           class="layout__menu"
         >
           <DynamicMenuItems
-            :items="menuTree"
+            :items="sidebarMenus"
             variant="student"
             @select="handleMenuSelect"
           />
@@ -74,6 +86,21 @@
       </el-aside>
 
       <div class="layout__page">
+        <!-- 二级导航：当前一级分组的子项横排在内容区顶部，数据仍来自后端动态菜单 -->
+        <nav v-if="subNavItems.length" class="layout__context-bar" aria-label="二级导航">
+          <div class="layout__context-nav">
+            <button
+              v-for="item in subNavItems"
+              :key="item.id"
+              type="button"
+              :class="{ 'is-active': item.path === activeSubPath }"
+              @click="go(item.path as string)"
+            >
+              {{ item.title }}
+            </button>
+          </div>
+        </nav>
+
         <el-main class="layout__main">
           <div class="layout__content">
             <router-view />
@@ -192,6 +219,65 @@ const { hasPermission } = usePermission()
 const STUDENT_RETURN_PATH_KEY = 'student_return_path'
 const menuTree = ref<MenuNode[]>([])
 
+/** 路由是否落在某个菜单路径下（含其子路由） */
+function pathMatches(current: string, target: string): boolean {
+  return current === target || current.startsWith(`${target}/`)
+}
+
+/** 分组节点在侧栏折叠成一项，点击落到该分组的第一个子项 */
+function firstLeafPathOf(item: MenuNode): string {
+  return flattenMenus(item.children ?? [])[0]?.path ?? ''
+}
+
+/** 侧栏只放一级：分组（练习 / 报告）替换为一条可点击项，二级交给顶部横向导航 */
+const sidebarMenus = computed<MenuNode[]>(() =>
+  menuTree.value
+    .map((item) => (item.menuType === 'GROUP'
+      ? { ...item, menuType: 'MENU' as const, path: firstLeafPathOf(item) }
+      : item))
+    .filter((item) => Boolean(item.path)),
+)
+
+/** 当前命中的一级分组的子项；不在任何分组内时为空，顶部条自动隐藏 */
+const currentGroupLeaves = computed<MenuNode[]>(() => {
+  for (const item of menuTree.value) {
+    if (item.menuType !== 'GROUP') continue
+    const leaves = flattenMenus(item.children ?? []).filter((leaf) => leaf.path)
+    if (leaves.some((leaf) => pathMatches(route.path, leaf.path as string))) return leaves
+  }
+  return []
+})
+
+const subNavItems = computed<MenuNode[]>(() => currentGroupLeaves.value)
+
+/** 二级高亮取最长匹配，避免 /practice 抢走 /practice/mock 的高亮 */
+const activeSubPath = computed(() => {
+  const matched = [...currentGroupLeaves.value]
+    .filter((leaf) => pathMatches(route.path, leaf.path as string))
+    .sort((a, b) => (b.path as string).length - (a.path as string).length)
+  return matched[0]?.path ?? ''
+})
+
+/** 侧栏高亮：分组内任意子路由都归并到分组的第一个子项 */
+const activeSidebarPath = computed(() => {
+  const group = menuTree.value.find(
+    (item) => item.menuType === 'GROUP'
+      && flattenMenus(item.children ?? []).some(
+        (leaf) => leaf.path && pathMatches(route.path, leaf.path),
+      ),
+  )
+  return group ? firstLeafPathOf(group) : activeMenu.value
+})
+
+/** 数字人：权限 + 顶栏开关（偏好存 localStorage，隐藏后随时可唤回） */
+const canUsePersona = computed(() => hasPermission(PERMISSIONS.PERSONA_VIEW))
+const petVisiblePreference = computed(() => !personaStore.petHidden)
+
+function handlePersonaToggle(value: string | number | boolean): void {
+  personaStore.setPetHidden(!value)
+}
+
+
 /**
  * 桌宠显隐：
  * - 有 persona:view 权限才挂；
@@ -203,7 +289,7 @@ const menuTree = ref<MenuNode[]>([])
 // [精读] 三条件同时满足才挂 PersonaPet：有 persona:view 权限、用户没点过“暂时隐藏”（Store.petHidden 来自 localStorage）、当前不在 /persona（避免同屏两个数字人）；登录页和后台不在 MainLayout 下，天然不出现。
 const showPersonaPet = computed(
   () =>
-    hasPermission(PERMISSIONS.PERSONA_VIEW)
+    canUsePersona.value
     && !personaStore.petHidden
     && route.name !== 'Persona',
 )
@@ -493,6 +579,60 @@ async function handleLogout(): Promise<void> {
   min-width: 0;
 }
 
+/* 顶栏数字人开关：低调的胶囊形，避免和通知铃铛抢注意力 */
+.layout__persona {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 10px 0 9px;
+  border: 1px solid var(--app-color-border);
+  border-radius: 999px;
+  color: var(--app-color-text-secondary);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  background: #ffffff;
+  transition:
+    border-color var(--app-motion-fast) var(--app-ease-standard),
+    background-color var(--app-motion-fast) var(--app-ease-standard);
+}
+
+.layout__persona:hover {
+  border-color: color-mix(in srgb, var(--app-color-primary) 35%, #fff);
+  background: #f8fcf6;
+}
+
+.layout__persona-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: #cbd6cd;
+  transition: background-color var(--app-motion-fast) var(--app-ease-standard);
+}
+
+.layout__persona-dot.is-on {
+  background: var(--app-color-primary);
+  box-shadow: 0 0 0 3px rgb(101 168 111 / 14%);
+}
+
+.layout__persona :deep(.el-switch) {
+  --el-switch-on-color: var(--app-color-primary);
+  --el-switch-off-color: #cbd6cd;
+}
+
+.layout__persona :deep(.el-switch__core) {
+  min-width: 30px;
+  height: 16px;
+}
+
+.layout__persona :deep(.el-switch__core .el-switch__action) {
+  width: 12px;
+  height: 12px;
+}
+
 .layout__account {
   display: flex;
   align-items: center;
@@ -548,6 +688,85 @@ async function handleLogout(): Promise<void> {
 .layout--sidebar-collapsed .layout__aside {
   flex-basis: 76px;
   padding-inline: 10px;
+}
+
+/* 侧栏菜单：跟全站卡片风格一致，不用 Element 默认的直角长条 */
+.layout__menu {
+  flex: 1;
+  min-height: 0;
+  padding: 2px 0 10px;
+  overflow-y: auto;
+  border-right: 0;
+  background: transparent;
+  scrollbar-width: none;
+  --el-menu-bg-color: transparent;
+  --el-menu-hover-bg-color: #f1f6f1;
+  --el-menu-active-color: var(--app-color-primary-strong);
+  --el-menu-item-height: 42px;
+}
+
+.layout__menu::-webkit-scrollbar {
+  display: none;
+}
+
+/* 收起时 el-menu 自带 64px 固定宽，会撑破 76px 的侧栏，这里改成跟随容器 */
+.layout__menu.el-menu--collapse {
+  width: 100%;
+}
+
+.layout__menu :deep(.el-menu-item) {
+  height: 42px;
+  margin: 2px 0;
+  padding: 0 12px !important;
+  border-radius: 13px;
+  color: var(--app-color-text-secondary);
+  font-size: 14px;
+  line-height: 42px;
+}
+
+.layout__menu :deep(.el-menu-item:hover) {
+  color: var(--app-color-text);
+  background: #f1f6f1;
+}
+
+.layout__menu :deep(.el-menu-item.is-active) {
+  color: var(--app-color-primary-strong);
+  font-weight: 650;
+  background: linear-gradient(90deg, #e8f4e3 0%, #f5faf2 100%);
+  box-shadow: inset 3px 0 0 var(--app-color-primary);
+}
+
+.layout__menu :deep(.el-menu-item.is-active) .dynamic-menu__dot {
+  color: var(--app-color-primary);
+  opacity: 1;
+}
+
+.layout--sidebar-collapsed .layout__menu :deep(.el-menu-item) {
+  justify-content: center;
+  padding: 0 !important;
+}
+
+/* 侧栏底部提示：沉到底部，和菜单拉开距离，不再贴着屏幕边缘 */
+.layout__aside-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 10px 8px 2px;
+  border-top: 1px dashed var(--app-color-border);
+  color: var(--app-color-text-muted);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.layout__aside-foot-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--app-color-primary);
+  opacity: 0.5;
 }
 
 .layout__aside-head {
@@ -842,6 +1061,16 @@ async function handleLogout(): Promise<void> {
   }
 
   .layout__account {
+    display: none;
+  }
+
+  /* 手机端只留圆点和开关，文字标签收起 */
+  .layout__persona {
+    gap: 6px;
+    padding: 0 8px;
+  }
+
+  .layout__persona-label {
     display: none;
   }
 
