@@ -102,8 +102,17 @@ systemd 单元在 `server/gateway/llm-gateway.service`。
 1. 在 pc1 的 `server/.env` 里填 `LLM_FALLBACK_API_KEY`，并把 `LLM_FALLBACK_ENABLED` 改成 `true`。
    `LLM_FALLBACK_BASE_URL` / `LLM_FALLBACK_MODEL` 默认指向 DeepSeek，换其它 OpenAI 兼容服务时一起改，
    其余超时、失败阈值、冷却用默认值即可。
-2. 重建后端容器（命令同上）。
-3. 生效判据：后端启动日志出现 `LLM 兜底已启用：主端点 qwen3-8b 不可用时改调 deepseek-chat`。
+2. **`LLM_FALLBACK_MODEL` 要写真实模型 id，`LLM_FALLBACK_MAX_TOKENS` 要放大到 8192**（2026-12-20 实测）：
+   - `deepseek-chat` 已被别名到 `deepseek-flash`（DeepSeek-V4.1-Flash），请求能成但返回的 `model` 是
+     `deepseek-flash`；直接写真实 id，别依赖别名。用 `GET /v1/models` 确认该 Key 到底开放哪些模型。
+   - V4.1-Flash 的 `effort` 默认 high，会先流式吐 `reasoning_content`，且**思考 token 计入 `max_tokens`**。
+     一道 408 RAG 题实测思考 1503~1888 token，`max_tokens=2048` 时 `finish_reason=length`、正文被截断；
+     改 8192 后 `finish_reason=stop`、正文完整收尾。`application.yml` 的兜底默认值仍是 2048，必须在 `.env` 里显式覆盖。
+   - 思考内容不会漏到界面上：`OpenAiSseParser` 只读 `delta.content`，`reasoning_content` 直接忽略。
+   - `chat_template_kwargs.enable_thinking` 对 DeepSeek 无效但也不会报错（实测原样忽略），不用为它改代码。
+   - 生成预算放大后，非流式整段生成更久，建议把 `LLM_FALLBACK_READ_TIMEOUT` 从 120 提到 300，与主端点对齐。
+3. 重建后端容器（命令同上）。
+4. 生效判据：后端启动日志出现 `LLM 兜底已启用：主端点 qwen3-8b 不可用时改调 deepseek-flash`。
    `enabled=true`、Key 非空、Base URL 非空三个条件缺一个就不会启用。
 
 ### 切换规则（`FallbackLlmClient`）
@@ -118,7 +127,15 @@ systemd 单元在 `server/gateway/llm-gateway.service`。
 ### 演练
 
 临时把 `server/.env` 的 `LLM_BASE_URL` 指到一个不存在的端口并重建后端，提问一次，日志应出现「切换兜底」
-且回答正常返回；改回原值再重建，冷却期满后自动回到主端点。
+且回答正常返回；改回原值再重建，冷却期满后自动回到主端点。2026-12-20 实测记录：
+
+- 切换日志：`LLM 主端点不可用，切换兜底 code=LLM_NETWORK_ERROR status=0 emitted=0 cooldownUntil=0`，
+  回答照常返回、`finish_reason=stop`、引用标注也在。
+- 看 SSE 时别被 `event:meta` 骗了：meta 在切换发生之前就发出，里面的 `model` 仍是主端点名（`qwen3-8b`）；
+  **`event:done` 的 `model` 才是真正服务的端点**（演练时为 `deepseek-flash`）。
+- 连续失败达到阈值后进冷却，冷却期内的请求约 2 秒返回、直接走兜底，不再探测主端点。
+- 不止「连不上」会触发：主端点在 `LLM_FALLBACK_FIRST_TOKEN_TIMEOUT`（45 秒）内没吐出首 token 同样会切，
+  日志是 `code=TimeoutException`。模型冷启动或网关失联时就是这条路径，用户侧仍能拿到完整回答。
 
 范围限制：只兜 LLM。embedding、Milvus、识图与转写都不做兜底，所以主端点挂掉时问答文字能出，
 知识库向量检索仍不可用。
