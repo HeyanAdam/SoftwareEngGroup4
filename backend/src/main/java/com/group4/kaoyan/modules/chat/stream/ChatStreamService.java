@@ -151,6 +151,9 @@ public class ChatStreamService {
                     }
                 }
                 String effectiveQuestion = resolveQuestion(question, recognition);
+                // 学生基于识别结果提出的问题：只在图片题里有意义，普通文字答疑忽略
+                String asked = ctx.imageTaskId() == null ? null : ctx.askedQuestion();
+                String messageContent = ChatQuestionContent.compose(effectiveQuestion, asked);
 
                 conversation = ctx.conversationId() != null
                         ? chatService.findOwned(ctx.userId(), ctx.conversationId())
@@ -159,10 +162,10 @@ public class ChatStreamService {
                 String history = chatService.recentHistory(conversation.getId());
                 // 带图片时消息与附件同一事务落库：附件失败不能留下“已发送但没有图”的消息
                 userMessage = imageTask == null
-                        ? chatService.saveUserMessage(conversation, ctx.userId(), effectiveQuestion,
+                        ? chatService.saveUserMessage(conversation, ctx.userId(), messageContent,
                         ctx.clientMessageId(), ChatMessage.STATUS_COMPLETED)
                         : chatAttachmentService.saveUserMessageWithAttachment(conversation, ctx.userId(),
-                        effectiveQuestion, ctx.clientMessageId(), ChatMessage.STATUS_COMPLETED,
+                        messageContent, ctx.clientMessageId(), ChatMessage.STATUS_COMPLETED,
                         imageTask.getId(), imageQuestionTaskService.fileIdOf(imageTask),
                         recognition.questionText());
                 lifecycle.onStarted(conversation, userMessage, ctx.streamId());
@@ -170,14 +173,17 @@ public class ChatStreamService {
 
                 // 第一跳：先查题库。命中就用人工核验过的题干/答案/解析，
                 // 不检索、不调模型；未命中才走后面的 RAG + 大模型。
-                Optional<QuestionBankMatch> bankMatch = lookupQuestionBank(effectiveQuestion);
+                // 学生带着具体问题来时不能走题库直出：那等于答整道题，忽略了他问的那一点。
+                Optional<QuestionBankMatch> bankMatch = asked == null
+                        ? lookupQuestionBank(effectiveQuestion)
+                        : Optional.empty();
 
                 emit(ChatStreamEvent.TYPE_META, ChatStreamEvent.payload(
                         "conversationId", conversation.getId(),
                         "userMessageId", userMessage == null ? null : userMessage.getId(),
                         "imageTaskId", ctx.imageTaskId(),
                         "model", bankMatch.isPresent()
-                                ? QuestionBankMatchService.MODEL : props.getLlm().getModel(),
+                                ? QuestionBankMatchService.MODEL : modelName(),
                         "answerSource", bankMatch.isPresent() ? "QUESTION_BANK" : "AI",
                         "questionCode", bankMatch.map(QuestionBankMatch::questionCode).orElse(null)));
 
@@ -197,9 +203,9 @@ public class ChatStreamService {
                 String prompt = recognition == null
                         ? promptTemplateLoader.render(context, history, effectiveQuestion, personaInstruction)
                         : questionTutorPromptLoader.render(context, history, effectiveQuestion,
-                        personaInstruction, recognition.questionText(), recognition.confidence());
+                        personaInstruction, recognition.questionText(), recognition.confidence(), asked);
                 List<LlmClient.Msg> messages = List.of(
-                        LlmClient.Msg.system(prompt), LlmClient.Msg.user(effectiveQuestion));
+                        LlmClient.Msg.system(prompt), LlmClient.Msg.user(messageContent));
 
                 subscription = llmClient.streamChat(messages).subscribe(
                         this::onDelta,
@@ -293,7 +299,13 @@ public class ChatStreamService {
         /** 落库时记录真实来源：题库直出记 question-bank，模型生成记配置的模型名。 */
         private String effectiveModel() {
             return answerModel == null || answerModel.isBlank()
-                    ? props.getLlm().getModel() : answerModel;
+                    ? modelName() : answerModel;
+        }
+
+        /** 兜底切换后要如实告诉前端实际用的是哪个模型。 */
+        private String modelName() {
+            String actual = llmClient.modelName();
+            return actual == null || actual.isBlank() ? props.getLlm().getModel() : actual;
         }
 
         private void onDelta(String delta) {
@@ -317,7 +329,7 @@ public class ChatStreamService {
             publishCompletedEvent(saved);
             Map<String, Object> data = new LinkedHashMap<>();
             data.put("messageId", saved == null ? null : saved.getId());
-            data.put("model", props.getLlm().getModel());
+            data.put("model", modelName());
             data.put("promptTokens", 0);
             data.put("completionTokens", 0);
             data.put("finishReason", "stop");
@@ -361,7 +373,7 @@ public class ChatStreamService {
                         ChatMessage.STATUS_CANCELLED, "用户主动停止生成");
                 Map<String, Object> data = new LinkedHashMap<>();
                 data.put("messageId", saved == null ? null : saved.getId());
-                data.put("model", props.getLlm().getModel());
+                data.put("model", modelName());
                 data.put("finishReason", "cancelled");
                 data.put("partialChars", answer.length());
                 ChatStreamEvent event = ChatStreamEvent.of(

@@ -79,11 +79,26 @@ public class MinioStorageService implements StorageService, InitializingBean {
                     .bucket(bucket())
                     .object(objectKey)
                     .stream(in, size, -1)
-                    .contentType(contentType == null ? "application/octet-stream" : contentType)
+                    .contentType(signedContentType(contentType))
                     .build());
         } catch (Exception e) {
+            log.warn("对象写入失败 bucket={} object={} contentType={}：{}",
+                    bucket(), objectKey, contentType, e.getMessage());
             throw new BizException(500, "文件存储失败：" + e.getMessage());
         }
+    }
+
+    /**
+     * 只签媒体类型、不带参数：minio-java 与 MinIO 对含逗号的头值（如录制产出的
+     * {@code video/webm;codecs=vp9,opus}）规范化不一致，带参数的 Content-Type 会稳定报
+     * SignatureDoesNotMatch。对象元数据用纯媒体类型不影响浏览器播放。
+     */
+    private static String signedContentType(String contentType) {
+        if (contentType == null || contentType.isBlank()) {
+            return "application/octet-stream";
+        }
+        int semicolon = contentType.indexOf(';');
+        return (semicolon < 0 ? contentType : contentType.substring(0, semicolon)).trim();
     }
 
     // [精读] 合并：sourceKeys 必须按分片序号 1..N 的顺序传入（FileService 按 partNumber 查库），MinIO 按列表顺序拼接；合成后分片对象不会自动删除。

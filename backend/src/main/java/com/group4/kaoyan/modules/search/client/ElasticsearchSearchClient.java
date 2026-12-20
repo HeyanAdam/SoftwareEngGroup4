@@ -121,6 +121,16 @@ public class ElasticsearchSearchClient {
                 toJson(body), true);
     }
 
+    /** 同 {@link #deleteByTerm}，但跳过另一个 term 命中的文档。 */
+    public void deleteByTermExcluding(String index, String field, Object value,
+                                      String excludeField, Object excludeValue) {
+        Map<String, Object> body = Map.of("query", Map.of("bool", Map.of(
+                "must", List.of(Map.of("term", Map.of(field, value))),
+                "must_not", List.of(Map.of("term", Map.of(excludeField, excludeValue))))));
+        requestRaw("POST", "/" + index + "/_delete_by_query?refresh=true&conflicts=proceed",
+                toJson(body), true);
+    }
+
     public Set<String> aliasIndices(String alias) {
         JsonNode node = request("GET", "/_alias/" + alias, null, true);
         Set<String> indices = new LinkedHashSet<>();

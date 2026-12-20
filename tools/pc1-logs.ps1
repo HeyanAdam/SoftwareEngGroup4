@@ -1,20 +1,23 @@
 <#
-查看 pc1（服务器）日志：网关 systemd、模型容器、Ollama、Milvus。
+查看 pc1（服务器）日志：网关 systemd、模型容器、Ollama、Milvus、迁入的中间件与后端。
 
 用法：
   pwsh -File tools\pc1-logs.ps1                              # 网关最近 100 行
   pwsh -File tools\pc1-logs.ps1 -Target llm-text             # 8B 文本模型容器
   pwsh -File tools\pc1-logs.ps1 -Target gateway -Follow      # 实时跟随（Ctrl+C 退出）
   pwsh -File tools\pc1-logs.ps1 -Target gateway -Since -10min
-  pwsh -File tools\pc1-logs.ps1 -Target llm-vl -ErrorsOnly   # 只看报错行
+  pwsh -File tools\pc1-logs.ps1 -Target backend -ErrorsOnly  # 只看报错行
+  pwsh -File tools\pc1-logs.ps1 -Target vision -Follow       # 识图 / 转写服务
 
 说明：
   - 走 ssh pc1 + wsl 跳板，只读，不改服务器状态。
   - 模型容器日志主要写在 stderr，脚本已把 stderr 合并输出。
   - -Since 的写法两种日志不同：journalctl 用 -10min/1h，docker 用 10m/1h。
+  - 识图已改用 PaddleOCR（kaoyan-vision），原 llm-vl 视觉模型已下线。
 #>
 param(
-    [ValidateSet('gateway', 'llm-text', 'llm-vl', 'embed', 'milvus')]
+    [ValidateSet('gateway', 'llm-text', 'embed', 'milvus',
+        'backend', 'vision', 'es', 'kafka', 'flink')]
     [string]$Target = 'gateway',
     [int]$Tail = 100,
     [string]$Since,
@@ -30,9 +33,13 @@ $distro  = 'Ubuntu-24.04'
 $targets = @{
     'gateway'  = @{ Kind = 'journal'; Unit = 'llm-gateway' }
     'llm-text' = @{ Kind = 'docker';  Container = 'llm-text' }
-    'llm-vl'   = @{ Kind = 'docker';  Container = 'llm-vl' }
     'embed'    = @{ Kind = 'docker';  Container = 'kaoyan-embed' }
     'milvus'   = @{ Kind = 'docker';  Container = 'milvus-standalone-1' }
+    'backend'  = @{ Kind = 'docker';  Container = 'kaoyan-backend' }
+    'vision'   = @{ Kind = 'docker';  Container = 'kaoyan-vision' }
+    'es'       = @{ Kind = 'docker';  Container = 'kaoyan-elasticsearch' }
+    'kafka'    = @{ Kind = 'docker';  Container = 'kaoyan-kafka' }
+    'flink'    = @{ Kind = 'docker';  Container = 'kaoyan-flink-jobmanager' }
 }
 
 $t = $targets[$Target]

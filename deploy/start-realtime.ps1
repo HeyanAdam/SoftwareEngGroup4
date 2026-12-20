@@ -2,6 +2,9 @@ param(
     [switch]$SkipBuild
 )
 
+# 【仅回滚用】本脚本针对 pc0 的 deploy\docker-compose.yml 全量栈。
+# 正式部署里 Flink 跑在服务器（pc1），用 server\scripts\submit-flink-job.ps1。
+
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $jobDir = Join-Path $repoRoot "stream-jobs\realtime-recommendation"

@@ -143,7 +143,8 @@ public class ChatService {
 
     /**
      * 幂等落用户消息：同一 (conversationId,userId,clientMessageId) 只建一条。
-     * 异步链路首次落库状态为 PENDING，回答完成后由 {@link #markUserMessageCompleted} 收口。
+     * 状态按调用方传入的落：同步链路（SSE / WebSocket）直接 COMPLETED；
+     * 异步链路先 PENDING，回答完成后由 {@link #markUserMessageCompleted} 收口。
      */
     public ChatMessage saveUserMessage(ChatConversation c, Long userId, String question,
                                        String clientMessageId, String status) {
@@ -153,7 +154,7 @@ public class ChatService {
                 return existing;
             }
             try {
-                return save(c, userId, "user", question, null, ChatMessage.STATUS_PENDING,
+                return save(c, userId, "user", question, null, status,
                         clientMessageId, null, null);
             } catch (DuplicateKeyException e) {
                 // 并发重复提交：唯一键兜底，回查胜出的那一条

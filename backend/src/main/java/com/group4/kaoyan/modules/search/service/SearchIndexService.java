@@ -49,7 +49,7 @@ public class SearchIndexService {
             return 0;
         }
         String index = properties.getMaterialWriteAlias();
-        client.deleteByTerm(index, "docId", docId);
+        deleteMaterialDocs(index, docId);
         List<SearchIndexDocumentFactory.IndexDoc> docs = factory.materialDocs(null, docId);
         if (docs.isEmpty()) {
             client.refresh(index);
@@ -94,7 +94,7 @@ public class SearchIndexService {
         if (docId == null) {
             return;
         }
-        client.deleteByTerm(properties.getMaterialWriteAlias(), "docId", docId);
+        deleteMaterialDocs(properties.getMaterialWriteAlias(), docId);
         client.refresh(properties.getMaterialWriteAlias());
     }
 
@@ -213,6 +213,12 @@ public class SearchIndexService {
                     .toList();
             client.bulk(index, batch, List.of());
         }
+    }
+
+    /** 院校文档的 docId 就是院校 id，与知识文档 id 撞号；按 docId 删资料时必须把院校文档排除掉。 */
+    private void deleteMaterialDocs(String index, Long docId) {
+        client.deleteByTermExcluding(index, "docId", docId,
+                "docType", SearchConstants.DOC_TYPE_SCHOOL);
     }
 
     private static String normalizeTarget(String target) {

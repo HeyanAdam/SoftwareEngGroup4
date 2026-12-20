@@ -50,6 +50,8 @@ export interface ChatSendCommand
     content: string
     /** 拍照搜题：识别任务 ID；普通文字答疑传 null */
     imageTaskId?: number | null
+    /** 拍照搜题：学生基于识别结果提出的问题；只讲解题目时传 null */
+    askedQuestion?: string | null
   }> {
   type: 'chat.send'
   clientMessageId: string
@@ -295,6 +297,10 @@ export interface ChatViewMessage {
   references?: ReferenceItem[]
   /** 拍照搜题：本条消息发送时携带的识别任务 */
   imageTaskId?: number
+  /** 拍照搜题：学生基于识别结果提出的问题（重试时要原样重发） */
+  askedQuestion?: string
+  /** 拍照搜题：未拼提问的题干，发送与重试都按它构造载荷 */
+  questionText?: string
   /** 拍照搜题：用户消息上的题目图片缩略图 */
   attachments?: ChatMessageAttachmentView[]
   createTime?: string
@@ -339,6 +345,8 @@ export interface ChatSendPayload {
   requestId: string
   /** 拍照搜题：识别任务 ID，非空时后端走引导式解题并写附件 */
   imageTaskId?: number
+  /** 拍照搜题：学生基于识别结果提出的问题；留空表示只让 AI 讲解题目 */
+  askedQuestion?: string
 }
 
 /**

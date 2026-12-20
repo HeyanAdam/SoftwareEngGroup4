@@ -4,6 +4,9 @@ param(
     [string]$SubjectCode = "MATH1"
 )
 
+# 【仅回滚用】本脚本针对 pc0 的 deploy\docker-compose.yml 全量栈。
+# 正式部署里 Kafka / Flink 跑在服务器（pc1），用 server\scripts\submit-flink-job.ps1。
+
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $composeFile = Join-Path $PSScriptRoot "docker-compose.yml"

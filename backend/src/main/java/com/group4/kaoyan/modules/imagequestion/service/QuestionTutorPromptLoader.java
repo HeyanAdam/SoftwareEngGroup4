@@ -29,13 +29,14 @@ public class QuestionTutorPromptLoader implements InitializingBean {
     }
 
     public String render(String context, String history, String question, String persona,
-                         String recognizedText, double confidence) {
+                         String recognizedText, double confidence, String asked) {
         String text = question == null || question.isBlank() ? recognizedText : question;
         return template
                 .replace("{context}", context == null ? "" : context)
                 .replace("{history}", history == null ? "" : history)
                 .replace("{question}", text == null ? "" : text)
                 .replace("{recognized}", recognizedText == null ? "" : recognizedText)
+                .replace("{asked}", asked == null || asked.isBlank() ? "（无）" : asked.trim())
                 .replace("{confidence}", String.format("%.2f", confidence))
                 .replace("{persona}", persona == null ? PersonaInstructionService.GENTLE_INSTRUCTION : persona);
     }

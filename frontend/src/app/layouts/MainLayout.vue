@@ -357,9 +357,9 @@ onMounted(() => {
 
   // 学生端主布局成为实时连接 owner：聊天页复用同一条连接，
   // notification.created 经 window 事件转发给通知 Store 与桌宠。
-  if (localStorage.getItem(TOKEN_STORAGE_KEY)) {
-    // MainLayout 比子路由先挂载：由这里创建并持有本会话唯一的实时端口，
-    // ChatPage 之后复用同一个对象，不重复建连。
+  if (localStorage.getItem(TOKEN_STORAGE_KEY) && getChatPort().kind !== 'realtime') {
+    // 子路由的 onMounted 先于父组件执行：聊天页可能已经建好端口并连上，
+    // 这里再换一个新端口会把它 dispose 掉，store 状态被置为已关闭、输入框永久禁用。
     setChatPort(createRealtimeChatClient())
   }
   const port = getChatPort()

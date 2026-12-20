@@ -1,0 +1,286 @@
+name: kaoyan-server
+
+# 服务器侧（pc1）编排：后端 + 全部中间件 + 识图，全部默认启动。
+# 参数沿用 deploy/docker-compose.yml 在 pc0 上跑通的那一套，不做降配。
+# 模型网关 / Ollama / Milvus 仍是 pc1 上原有的手工容器与 systemd，不在这里。
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: kaoyan-mysql
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_general_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123456}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-kaoyan_ai}
+      MYSQL_USER: ${MYSQL_USER:-kaoyan}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-kaoyan123}
+      TZ: Asia/Shanghai
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD:-root123456}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: kaoyan-redis
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
+    environment:
+      # 只给 healthcheck 用；redis-server 本身的口令来自上面的 command
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: kaoyan-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-kaoyan}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-kaoyan123}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit
+    container_name: kaoyan-mailpit
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    container_name: kaoyan-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    ports:
+      # 只对代理服务器开放（配合防火墙按 Tailscale 网段放行）；预签名地址由 MINIO_PUBLIC_ENDPOINT 决定
+      - "0.0.0.0:${SERVER_MINIO_PORT:-10000}:9000"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  elasticsearch:
+    image: kaoyan-elasticsearch:8.15.3-ik
+    build:
+      context: ../deploy/elasticsearch
+    container_name: kaoyan-elasticsearch
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: ${ES_JAVA_OPTS:--Xms1g -Xmx1g}
+      TZ: Asia/Shanghai
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200 >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  kafka:
+    image: apache/kafka:3.7.1
+    container_name: kaoyan-kafka
+    restart: unless-stopped
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:${KAFKA_PORT:-9092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: 3
+    ports:
+      # 后端走内网 kafka:29092；这个映射只给 WSL 内排障用
+      - "127.0.0.1:${KAFKA_PORT:-9092}:9092"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  flink-storage-init:
+    image: flink:1.19.1-scala_2.12-java17
+    container_name: kaoyan-flink-storage-init
+    restart: "no"
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        mkdir -p /opt/flink/checkpoints /opt/flink/savepoints &&
+        chown -R 9999:9999 /opt/flink/checkpoints /opt/flink/savepoints
+    volumes:
+      - flink_checkpoints:/opt/flink/checkpoints
+      - flink_savepoints:/opt/flink/savepoints
+
+  flink-jobmanager:
+    image: flink:1.19.1-scala_2.12-java17
+    container_name: kaoyan-flink-jobmanager
+    restart: unless-stopped
+    command: jobmanager
+    ports:
+      # Flink Web UI 只在 WSL 内可见，排障时用 ssh 隧道
+      - "127.0.0.1:${FLINK_WEB_PORT:-8081}:8081"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-kaoyan_ai}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: ${MYSQL_USER:-kaoyan}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-kaoyan123}
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        state.checkpoints.dir: file:///opt/flink/checkpoints
+        state.savepoints.dir: file:///opt/flink/savepoints
+        execution.checkpointing.interval: 30 s
+        execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION
+    volumes:
+      - flink_checkpoints:/opt/flink/checkpoints
+      - flink_savepoints:/opt/flink/savepoints
+    depends_on:
+      kafka:
+        condition: service_healthy
+      flink-storage-init:
+        condition: service_completed_successfully
+
+  flink-taskmanager:
+    image: flink:1.19.1-scala_2.12-java17
+    container_name: kaoyan-flink-taskmanager
+    restart: unless-stopped
+    command: taskmanager
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-kaoyan_ai}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: ${MYSQL_USER:-kaoyan}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-kaoyan123}
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        taskmanager.numberOfTaskSlots: 4
+        taskmanager.memory.process.size: 2048m
+        state.checkpoints.dir: file:///opt/flink/checkpoints
+        state.savepoints.dir: file:///opt/flink/savepoints
+    volumes:
+      - flink_checkpoints:/opt/flink/checkpoints
+      - flink_savepoints:/opt/flink/savepoints
+    depends_on:
+      flink-jobmanager:
+        condition: service_started
+      flink-storage-init:
+        condition: service_completed_successfully
+
+  # 识图（PaddleOCR，CPU + 系统内存，不占显存）
+  vision:
+    build:
+      context: ../vision-service
+      dockerfile: Dockerfile
+    container_name: kaoyan-vision
+    restart: unless-stopped
+    volumes:
+      - ${MODEL_DIR:-./models}:/models
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8300/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: docker/Dockerfile
+    container_name: kaoyan-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SERVER_PORT: "8080"
+      # 宿主机 → 容器网络：这几项必须覆盖 env_file 里的本机地址
+      DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-kaoyan_ai}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false&connectionCollation=utf8mb4_general_ci
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      RABBITMQ_HOST: rabbitmq
+      MAIL_HOST: mailpit
+      MINIO_ENDPOINT: http://minio:9000
+      AI_LOCAL_VISION_URL: http://vision:8300/recognize
+      AI_LOCAL_TRANSCRIBE_URL: http://vision:8300/transcribe
+      SEARCH_URIS: http://elasticsearch:9200
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      # ES / Kafka / Flink 默认开启
+      SEARCH_ENABLED: "true"
+      REALTIME_RECOMMENDATION_ENABLED: "true"
+      SEARCH_AUTO_INIT: "true"
+      # 后端在代理后面，本机自放行必须关掉，Origin 交给 X-Forwarded-Host 与白名单
+      NGINX_PORT: "0"
+      LOG_PATH: /var/log/kaoyan
+      JAVA_TOOL_OPTIONS: -Xmx1024m
+    ports:
+      # 只对代理服务器开放（配合防火墙按 Tailscale 网段放行）
+      - "0.0.0.0:${SERVER_API_PORT:-8080}:8080"
+    volumes:
+      - ./logs:/var/log/kaoyan
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      vision:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/v1/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+volumes:
+  mysql_data:
+  redis_data:
+  rabbitmq_data:
+  kafka_data:
+  flink_checkpoints:
+  flink_savepoints:
+  minio_data:
+  es_data:

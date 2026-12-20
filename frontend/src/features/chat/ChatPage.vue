@@ -333,6 +333,7 @@ function handleImageQuestionSend(payload: {
   imageTaskId: number
   fileId: number | null
   question: string
+  askedQuestion: string
   previewUrl: string | null
 }): void {
   if (chat.sending) return
@@ -342,6 +343,7 @@ function handleImageQuestionSend(payload: {
     imageTaskId: payload.imageTaskId,
     fileId: payload.fileId,
     previewUrl: payload.previewUrl,
+    askedQuestion: payload.askedQuestion,
   })
 }
 

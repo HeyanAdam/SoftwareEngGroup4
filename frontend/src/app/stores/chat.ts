@@ -10,6 +10,7 @@ import { defineStore } from 'pinia'
 import { buildSendPayload } from '../../features/chat/chat.api'
 import {
   applyServerMessage,
+  composeQuestionContent,
   createAssistantMessage,
   createUserMessage,
   markMessageCancelled,
@@ -219,11 +220,21 @@ export const useChatStore = defineStore('chat', {
     /** 发送新问题：本地先插用户消息和助手占位，再流式填充 */
     async send(
       content: string,
-      attachment?: { imageTaskId: number; fileId?: number | null; previewUrl: string | null },
+      attachment?: {
+        imageTaskId: number
+        fileId?: number | null
+        previewUrl: string | null
+        askedQuestion?: string
+      },
     ): Promise<void> {
       const text = content.trim()
       if (!text || this.sending) return
-      const userMessage = createUserMessage(text, this.activeConversationId, attachment)
+      const asked = attachment?.askedQuestion?.trim() || undefined
+      const userMessage = createUserMessage(
+        composeQuestionContent(text, asked),
+        this.activeConversationId,
+        attachment ? { ...attachment, askedQuestion: asked, questionText: text } : undefined,
+      )
       this.messages = [...this.messages, userMessage]
       await this.streamAnswer(userMessage)
     },
@@ -267,11 +278,12 @@ export const useChatStore = defineStore('chat', {
       this.errorMessage = ''
 
       const payload = buildSendPayload(
-        userMessage.content,
+        userMessage.questionText ?? userMessage.content,
         userMessage.clientMessageId,
         this.activeConversationId,
         this.selectedKbId,
         userMessage.imageTaskId,
+        userMessage.askedQuestion,
       )
 
       try {

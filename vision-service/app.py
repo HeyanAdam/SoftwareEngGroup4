@@ -109,27 +109,31 @@ DICTIONARY = load_dictionary()
 app = FastAPI(title="408 题目识别服务", version="1.0.0")
 
 _ocr_engine: Any = None
+_ocr_lock = threading.Lock()
 
 
 def get_ocr() -> Any:
     """PaddleOCR 首次加载约 5–10 秒，之后常驻内存；模型缓存在项目目录，不写系统盘。"""
     global _ocr_engine
     if _ocr_engine is None:
-        from paddleocr import PaddleOCR
+        with _ocr_lock:
+            if _ocr_engine is None:
+                from paddleocr import PaddleOCR
 
-        cache_dir = BASE_DIR / ".paddle-cache"
-        cache_dir.mkdir(exist_ok=True)
-        try:
-            _ocr_engine = PaddleOCR(
-                lang="ch",
-                use_doc_orientation_classify=False,
-                use_doc_unwarping=False,
-                use_textline_orientation=False,
-            )
-        except TypeError:
-            # 兼容 2.x 参数名
-            _ocr_engine = PaddleOCR(use_angle_cls=False, lang="ch", show_log=False)
-        log.info("PaddleOCR 初始化完成")
+                cache_dir = BASE_DIR / ".paddle-cache"
+                cache_dir.mkdir(exist_ok=True)
+                try:
+                    engine = PaddleOCR(
+                        lang="ch",
+                        use_doc_orientation_classify=False,
+                        use_doc_unwarping=False,
+                        use_textline_orientation=False,
+                    )
+                except TypeError:
+                    # 兼容 2.x 参数名
+                    engine = PaddleOCR(use_angle_cls=False, lang="ch", show_log=False)
+                _ocr_engine = engine
+                log.info("PaddleOCR 初始化完成")
     return _ocr_engine
 
 

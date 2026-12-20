@@ -31,6 +31,14 @@ public interface LlmClient {
     String chat(List<Msg> messages);
 
     /**
+     * 最近一次调用实际使用的模型名。兜底切换后与主端点配置不同，
+     * 实现返回 null 时由调用方回落到配置里的模型名。
+     */
+    default String modelName() {
+        return null;
+    }
+
+    /**
      * 结构化 JSON 输出：支持 JSON Schema 的 OpenAI 兼容服务会强制模型按 schema 生成，
      * 不支持的实现退化为普通 chat，由调用方继续做解析与校验。
      */

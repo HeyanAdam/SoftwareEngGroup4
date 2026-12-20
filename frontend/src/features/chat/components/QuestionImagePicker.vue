@@ -61,6 +61,16 @@
             data-test="recognized-text"
             placeholder="可修改识别出的题干，再发送给 AI"
           />
+          <el-input
+            v-if="state.stage === 'READY_TO_SEND'"
+            v-model="askedText"
+            type="textarea"
+            :autosize="{ minRows: 2, maxRows: 4 }"
+            maxlength="2000"
+            show-word-limit
+            data-test="asked-question"
+            placeholder="针对这道题你还想问什么？（可留空，留空则直接让 AI 讲解）"
+          />
         </div>
 
         <el-alert
@@ -142,7 +152,13 @@ const props = withDefaults(defineProps<Props>(), { disabled: false })
 const emit = defineEmits<{
   /** 用户确认并点击发送：题干与任务 ID 交给页面走聊天入口 */
   send: [
-    payload: { imageTaskId: number; fileId: number | null; question: string; previewUrl: string | null },
+    payload: {
+      imageTaskId: number
+      fileId: number | null
+      question: string
+      askedQuestion: string
+      previewUrl: string | null
+    },
   ]
   close: []
 }>()
@@ -152,6 +168,7 @@ const original = ref<Blob | null>(null)
 const rotated = ref<Blob | null>(null)
 const zoom = ref(1)
 const editedText = ref('')
+const askedText = ref('')
 const loading = ref(false)
 let disposed = false
 
@@ -207,6 +224,7 @@ async function acceptFile(file: File): Promise<void> {
     original.value = compressed.blob
     rotated.value = null
     zoom.value = 1
+    askedText.value = ''
     dispatch({ type: 'select', previewUrl: URL.createObjectURL(compressed.blob) })
   } catch (error) {
     dispatch({
@@ -311,9 +329,11 @@ function handleSend(): void {
     imageTaskId: taskId,
     fileId: state.value.fileId,
     question,
+    askedQuestion: askedText.value.trim(),
     previewUrl: state.value.previewUrl,
   })
   dispatch({ type: 'sent' })
+  askedText.value = ''
 }
 
 function reset(): void {
@@ -322,6 +342,7 @@ function reset(): void {
   rotated.value = null
   zoom.value = 1
   editedText.value = ''
+  askedText.value = ''
   emit('close')
 }
 

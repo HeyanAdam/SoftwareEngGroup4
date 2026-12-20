@@ -240,6 +240,23 @@ kaoyan:
     timeout-seconds: ${LLM_TIMEOUT:60}
     connect-timeout-seconds: ${LLM_CONNECT_TIMEOUT:10}
     read-timeout-seconds: ${LLM_READ_TIMEOUT:120}
+    # 主端点连不上/超时/上游异常时改调的兜底端点（见 FallbackLlmClient）。
+    # 默认关闭：没配 Key 时不会把请求发到外网，主端点失败照旧直接报错。
+    fallback:
+      enabled: ${LLM_FALLBACK_ENABLED:false}
+      base-url: ${LLM_FALLBACK_BASE_URL:https://api.deepseek.com/v1}
+      api-key: ${LLM_FALLBACK_API_KEY:}
+      model: ${LLM_FALLBACK_MODEL:deepseek-chat}
+      temperature: ${LLM_FALLBACK_TEMPERATURE:0.3}
+      max-tokens: ${LLM_FALLBACK_MAX_TOKENS:2048}
+      stream-enabled: ${LLM_FALLBACK_STREAM_ENABLED:true}
+      connect-timeout-seconds: ${LLM_FALLBACK_CONNECT_TIMEOUT:10}
+      read-timeout-seconds: ${LLM_FALLBACK_READ_TIMEOUT:120}
+      # 主端点多久没吐出第一个 token 就判定不可用
+      first-token-timeout-seconds: ${LLM_FALLBACK_FIRST_TOKEN_TIMEOUT:45}
+      # 连续多少次可兜底失败后进入冷却，冷却期内直接走兜底端点
+      failure-threshold: ${LLM_FALLBACK_FAILURE_THRESHOLD:2}
+      cooldown-seconds: ${LLM_FALLBACK_COOLDOWN_SECONDS:60}
   # 向量化：千问 Embedding（DashScope 的 OpenAI 兼容端点，见 OpenAiEmbeddingClient）
   # 只负责把文档/问题转向量，不直接生成回答；维度必须与 Milvus collection 一致
   embedding:

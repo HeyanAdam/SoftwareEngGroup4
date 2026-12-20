@@ -44,7 +44,13 @@ export function createClientMessageId(): string {
 export function createUserMessage(
   content: string,
   conversationId: number | null = null,
-  imageTask?: { imageTaskId: number; fileId?: number | null; previewUrl: string | null },
+  imageTask?: {
+    imageTaskId: number
+    fileId?: number | null
+    previewUrl: string | null
+    askedQuestion?: string
+    questionText?: string
+  },
 ): ChatViewMessage {
   return {
     localId: createLocalId('user'),
@@ -55,6 +61,8 @@ export function createUserMessage(
     status: 'queued',
     lastSequence: 0,
     imageTaskId: imageTask?.imageTaskId,
+    askedQuestion: imageTask?.askedQuestion,
+    questionText: imageTask?.questionText,
     attachments:
       imageTask && imageTask.previewUrl
         ? [
@@ -67,6 +75,15 @@ export function createUserMessage(
         : undefined,
     createTime: new Date().toISOString(),
   }
+}
+
+/**
+ * 图片题消息内容：题干在前，学生提问单独成段。
+ * 口径必须与后端 ChatQuestionContent.compose 一致，否则本地气泡和刷新后的历史对不上。
+ */
+export function composeQuestionContent(question: string, asked?: string): string {
+  const trimmed = asked?.trim()
+  return trimmed ? `${question}\n\n我的问题：${trimmed}` : question
 }
 
 /** 新建助手消息：一开始 streaming，由 delta 逐段填充 */

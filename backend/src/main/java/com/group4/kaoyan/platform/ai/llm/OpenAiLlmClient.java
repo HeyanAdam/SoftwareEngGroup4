@@ -8,6 +8,7 @@ import io.netty.channel.ChannelOption;
 import io.netty.handler.timeout.ReadTimeoutException;
 import io.netty.handler.timeout.ReadTimeoutHandler;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -43,14 +44,19 @@ import java.util.concurrent.TimeoutException;
 @ConditionalOnProperty(name = "kaoyan.ai.provider", havingValue = "openai", matchIfMissing = true)
 public class OpenAiLlmClient implements LlmClient {
 
-    private final AiProperties props;
     private final ObjectMapper objectMapper;
+    private final AiProperties.Llm cfg;
     private final WebClient webClient;
 
+    @Autowired
     public OpenAiLlmClient(AiProperties props, ObjectMapper objectMapper) {
-        this.props = props;
+        this(objectMapper, props.getLlm());
+    }
+
+    /** 同一套实现既能当主端点也能当兜底端点，差别只在传入哪一份配置。 */
+    OpenAiLlmClient(ObjectMapper objectMapper, AiProperties.Llm cfg) {
         this.objectMapper = objectMapper;
-        AiProperties.Llm cfg = props.getLlm();
+        this.cfg = cfg;
         int connectSeconds = Math.max(1, cfg.getConnectTimeoutSeconds());
         int readSeconds = Math.max(1, cfg.getReadTimeoutSeconds());
         HttpClient httpClient = HttpClient.create()
@@ -64,18 +70,22 @@ public class OpenAiLlmClient implements LlmClient {
                 .build();
     }
 
+    @Override
+    public String modelName() {
+        return cfg.getModel();
+    }
+
     private Map<String, Object> buildBody(List<Msg> messages, boolean stream) {
         return buildBody(messages, stream, null);
     }
 
     private Map<String, Object> buildBody(List<Msg> messages, boolean stream,
                                           Map<String, Object> responseFormat) {
-        return buildBody(messages, stream, responseFormat, props.getLlm().getTemperature());
+        return buildBody(messages, stream, responseFormat, cfg.getTemperature());
     }
 
     private Map<String, Object> buildBody(List<Msg> messages, boolean stream,
                                           Map<String, Object> responseFormat, double temperature) {
-        AiProperties.Llm cfg = props.getLlm();
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", cfg.getModel());
         List<Map<String, String>> msgs = new ArrayList<>();
@@ -97,7 +107,7 @@ public class OpenAiLlmClient implements LlmClient {
 
     @Override
     public Flux<String> streamChat(List<Msg> messages) {
-        if (!props.getLlm().isStreamEnabled()) {
+        if (!cfg.isStreamEnabled()) {
             // 兼容只提供非流式 /chat/completions 的 OpenAI 兼容服务：
             // 一次拿完整回答，再按自然段/标点切块，上层仍按 delta 处理。
             return Mono.fromCallable(() -> chat(messages))
@@ -144,7 +154,7 @@ public class OpenAiLlmClient implements LlmClient {
 
     @Override
     public String chatJson(List<Msg> messages, String schemaName, Map<String, Object> schema) {
-        return chatJson(messages, schemaName, schema, props.getLlm().getTemperature());
+        return chatJson(messages, schemaName, schema, cfg.getTemperature());
     }
 
     @Override
@@ -159,12 +169,11 @@ public class OpenAiLlmClient implements LlmClient {
     }
 
     private String chatInternal(List<Msg> messages, Map<String, Object> responseFormat) {
-        return chatInternal(messages, responseFormat, props.getLlm().getTemperature());
+        return chatInternal(messages, responseFormat, cfg.getTemperature());
     }
 
     private String chatInternal(List<Msg> messages, Map<String, Object> responseFormat,
                                 double temperature) {
-        AiProperties.Llm cfg = props.getLlm();
         String raw = webClient.post()
                 .uri("/chat/completions")
                 .contentType(MediaType.APPLICATION_JSON)

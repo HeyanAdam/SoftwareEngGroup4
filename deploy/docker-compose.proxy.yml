@@ -1,0 +1,28 @@
+name: kaoyan-proxy
+
+# 代理服务器（pc0）编排：只跑入口 nginx。
+# 后端与全部中间件在服务器（pc1）的 server/docker-compose.yml 里。
+# 站点配置走模板挂载：改上游地址或换证书都不需要重建镜像。
+
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: kaoyan-nginx
+    restart: unless-stopped
+    environment:
+      # 官方镜像的 envsubst 脚本只替换容器里已定义的环境变量，
+      # $host / $scheme / $http_host 这类 nginx 变量不会被误替换。
+      NGINX_ENVSUBST_TEMPLATE_DIR: /etc/nginx/templates
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
+      SERVER_HOST: ${SERVER_HOST:-100.79.66.54}
+      PROXY_HOST: ${PROXY_HOST:-100.97.249.103}
+      SERVER_API_PORT: ${SERVER_API_PORT:-8080}
+      SERVER_MINIO_PORT: ${SERVER_MINIO_PORT:-10000}
+    ports:
+      # 8180 明文保留作回滚通道；8443 是正式入口（宿主 443 常被别的程序占用）
+      - "${NGINX_PORT:-8180}:80"
+      - "${NGINX_HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/nginx.conf.template:ro
+      - ../frontend/dist:/usr/share/nginx/html:ro
+      - ./certs:/etc/nginx/certs:ro

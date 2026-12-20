@@ -1,6 +1,9 @@
 <#
 一键启动后端（邮件配置封装版）
 
+【仅回滚用】正式部署里后端跑在服务器（pc1）的容器中，用 server\scripts\start-server.ps1。
+本脚本是在 pc0 上以本地进程直接跑后端，只在回滚或本地开发时使用。
+
 用法：
   pwsh tools\start-backend.ps1                    # 首次运行会引导你选发件方式并生成 deploy\mail.env
   pwsh tools\start-backend.ps1 -Provider qq       # 临时切回 QQ 邮箱（会更新配置文件）

@@ -62,6 +62,8 @@ public class ChatAsyncService {
             }
         }
         String effectiveQuestion = resolveQuestion(question, recognition);
+        String asked = hasImage ? context.askedQuestion() : null;
+        String messageContent = ChatQuestionContent.compose(effectiveQuestion, asked);
 
         ChatConversation conversation = context.conversationId() != null
                 ? chatService.findOwned(context.userId(), context.conversationId())
@@ -69,11 +71,11 @@ public class ChatAsyncService {
 
         ChatMessage userMessage = hasImage
                 ? chatAttachmentService.saveUserMessageWithAttachment(conversation, context.userId(),
-                effectiveQuestion, context.clientMessageId(), ChatMessage.STATUS_PENDING,
+                messageContent, context.clientMessageId(), ChatMessage.STATUS_PENDING,
                 imageTask.getId(), imageQuestionTaskService.fileIdOf(imageTask),
                 recognition.questionText())
                 : chatService.saveUserMessage(conversation, context.userId(),
-                effectiveQuestion, context.clientMessageId(), ChatMessage.STATUS_PENDING);
+                messageContent, context.clientMessageId(), ChatMessage.STATUS_PENDING);
 
         AsyncTask existingTask = asyncTaskService.findChatTask(userMessage.getId());
         if (existingTask != null) {
@@ -100,6 +102,7 @@ public class ChatAsyncService {
         message.setRoles(context.roles() == null ? Set.of() : Set.copyOf(context.roles()));
         message.setUserMessageId(userMessage.getId());
         message.setImageTaskId(context.imageTaskId());
+        message.setAskedQuestion(asked);
 
         AsyncTask task = asyncTaskService.createAiChatTask(message);
         return new ChatSubmission(task.getId(), streamId, conversation.getId(),

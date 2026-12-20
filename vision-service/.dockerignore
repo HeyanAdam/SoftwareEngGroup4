@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+.paddle-cache/
+.whisper-cache/
+*.log
+sample-test.png
+doc-test.docx
+doc-test.txt
+recognize-result.json

@@ -58,6 +58,9 @@ public final class SearchConstants {
     public static final String RESULT_KNOWLEDGE_CARD = "KNOWLEDGE_CARD";
     public static final String RESULT_QUESTION = "QUESTION";
 
+    /** 院校文档与资料文档共用 material 索引与 docId 字段，靠 docType 区分。 */
+    public static final String DOC_TYPE_SCHOOL = "SCHOOL";
+
     public static final String KIND_KNOWLEDGE_POINT = "KNOWLEDGE_POINT";
     public static final String KIND_DOCUMENT = "DOCUMENT";
     public static final String KIND_CORRECTION = "CORRECTION";

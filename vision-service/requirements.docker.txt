@@ -1,0 +1,15 @@
+# vision-service 容器依赖（Linux / Python 3.13 CPU）
+# 与 requirements.txt 保持同一组版本，差别只在运行平台。
+
+fastapi==0.168.0
+uvicorn==0.56.0
+python-multipart==0.0.34
+httpx==0.29.0
+
+pillow==13.0.0
+numpy==2.3.5
+paddleocr==3.8.0
+paddlepaddle==3.3.1
+
+faster-whisper==1.2.1
+av==19.1.0

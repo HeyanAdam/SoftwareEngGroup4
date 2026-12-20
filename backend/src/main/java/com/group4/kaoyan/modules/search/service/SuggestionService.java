@@ -33,7 +33,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class SuggestionService {
 
-    /** 与索引里写入的 subject context 取值一致；新增科目时同步这里和 SearchConstants。 */
+    /** 内置兜底科目码；实际 context 取值以 {@link #indexedSubjectCodes()} 从索引聚合出来的为准。 */
     private static final List<String> SUBJECT_CODES =
             List.of(SearchConstants.SUBJECT_MATH1, SearchConstants.SUBJECT_CS408);
 
@@ -100,9 +100,9 @@ public class SuggestionService {
             completion.put("size", Math.max(limit * 2, limit));
             completion.put("skip_duplicates", true);
             // completion 定义了 context 后必须带上，否则 ES 报 Missing mandatory contexts；
-            // 不筛科目时把已知科目全部列上，筛科目时只留目标科目（过滤下沉到 ES）。
+            // 不筛科目时把索引里实际存在的科目码全部列上，筛科目时只留目标科目（过滤下沉到 ES）。
             List<String> subjects = SearchConstants.SUBJECT_ALL.equals(subjectCode)
-                    ? SUBJECT_CODES : List.of(subjectCode);
+                    ? indexedSubjectCodes() : List.of(subjectCode);
             completion.put("contexts", Map.of("subject", subjects));
 
             Map<String, Object> body = new LinkedHashMap<>();
@@ -141,6 +141,30 @@ public class SuggestionService {
 
     private String aliases() {
         return properties.getMaterialAlias() + "," + properties.getQuestionAlias();
+    }
+
+    /**
+     * 不筛科目时要列出全部 context：内置两个科目码打底，再从索引聚合出实际写入的 subjectCode。
+     * 科目扩展后 context 会出现「专业课」「数据结构」等新取值，只认内置两个会让这些科目的联想恒为空。
+     */
+    private List<String> indexedSubjectCodes() {
+        List<String> codes = new ArrayList<>(SUBJECT_CODES);
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("size", 0);
+            body.put("aggs", Map.of("subjects",
+                    Map.of("terms", Map.of("field", "subjectCode", "size", 50))));
+            JsonNode response = client.search(aliases(), body);
+            for (JsonNode bucket : response.path("aggregations").path("subjects").path("buckets")) {
+                String code = bucket.path("key").asText("");
+                if (!code.isBlank() && !codes.contains(code)) {
+                    codes.add(code);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("读取索引科目码失败，联想只按内置科目过滤：{}", e.getMessage());
+        }
+        return codes;
     }
 
     /** 联想接口不做参数校验，科目大小写/非法值在这里归一，避免 completion contexts 与纠错词表按错科目匹配。 */
