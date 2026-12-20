@@ -74,15 +74,23 @@ public class AuditLogService {
     }
 
     /**
+     * 按日志恢复的结果：回滚了哪张资源、哪一行、哪些列。
+     *
+     * <p>由 {@link #restore} 直接返回，调用方不必再按 id 查一次审计记录。</p>
+     */
+    public record RestoreOutcome(String resourceType, String resourceId, List<String> restoredColumns) {
+    }
+
+    /**
      * 按一条审计记录的 before_json 恢复目标行，并再写一条恢复审计。
      *
      * <p>恢复本身也是高危写操作，必须留痕：新记录的 action 为 RESTORE_BY_LOG，
      * after_json 记录实际回写的列，便于二次追溯「谁在什么时候按哪条日志回滚了什么」。</p>
      *
-     * @return 实际回写的列名
+     * @return 恢复结果（资源定位信息与实际回写的列名）
      */
     @Transactional(rollbackFor = Exception.class)
-    public List<String> restore(Long auditId, Long operatorId, String operatorIp, String requestId) {
+    public RestoreOutcome restore(Long auditId, Long operatorId, String operatorIp, String requestId) {
         AuditLogRecord source = findById(auditId);
         if (source == null) {
             throw new BizException(404, "审计记录不存在：" + auditId);
@@ -104,6 +112,6 @@ public class AuditLogService {
         ));
         trace.setCreateTime(LocalDateTime.now());
         auditLogMapper.insert(trace);
-        return restored;
+        return new RestoreOutcome(source.getResourceType(), source.getResourceId(), restored);
     }
 }

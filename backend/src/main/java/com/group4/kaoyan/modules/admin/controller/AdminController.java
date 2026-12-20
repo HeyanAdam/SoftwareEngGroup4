@@ -296,12 +296,9 @@ public class AdminController {
     @PostMapping("/audit-logs/{id}/restore")
     public R<AuditRestoreResult> restoreByAuditLog(@PathVariable Long id) {
         Long operatorId = StpUtil.getLoginIdAsLong();
-        List<String> columns = auditLogService.restore(id, operatorId,
+        AuditLogService.RestoreOutcome outcome = auditLogService.restore(id, operatorId,
                 RequestContext.clientIp(), RequestContext.requestId());
-        AuditLogRecord source = auditLogService.findById(id);
-        return R.ok(new AuditRestoreResult(id,
-                source == null ? null : source.getResourceType(),
-                source == null ? null : source.getResourceId(),
-                columns));
+        return R.ok(new AuditRestoreResult(id, outcome.resourceType(), outcome.resourceId(),
+                outcome.restoredColumns()));
     }
 }

@@ -18,7 +18,7 @@ public class AuditLogRecord {
     private String resourceId;
     private String requestId;
     private String ipAddress;
-    /** JSON 列：变更前快照（本版暂不采集，保留字段） */
+    /** JSON 列：变更前快照；仅 captureBefore 接口采集，用于按日志恢复 */
     private Object beforeJson;
     /** JSON 列：返回体摘要，截断 8KB */
     private Object afterJson;

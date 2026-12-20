@@ -46,9 +46,13 @@ class AuditLogServiceRestoreTest {
         when(mapper.selectById(101L)).thenReturn(recordWithBefore());
         when(snapshotService.restore(eq("USER"), eq("7"), any())).thenReturn(List.of("status"));
 
-        List<String> columns = service.restore(101L, 9L, "127.0.0.1", "req-1");
+        AuditLogService.RestoreOutcome outcome = service.restore(101L, 9L, "127.0.0.1", "req-1");
 
-        assertThat(columns).containsExactly("status");
+        assertThat(outcome.restoredColumns()).containsExactly("status");
+        assertThat(outcome.resourceType()).isEqualTo("USER");
+        assertThat(outcome.resourceId()).isEqualTo("7");
+        // 恢复结果由 restore 直接返回，调用方不需要再查一次审计记录
+        verify(mapper).selectById(101L);
         ArgumentCaptor<AuditLogRecord> captor = ArgumentCaptor.forClass(AuditLogRecord.class);
         verify(mapper).insert(captor.capture());
         AuditLogRecord trace = captor.getValue();
