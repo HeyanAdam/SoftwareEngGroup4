@@ -1,10 +1,19 @@
 <template>
-  <div class="dashboard-page" :class="{ 'dashboard-page--screen': screenMode }">
+  <div
+    class="dashboard-page"
+    :class="{
+      'dashboard-page--screen': screenMode,
+      'dashboard-page--expired': staleLevel === 'expired',
+    }"
+  >
     <header class="dashboard-page__head">
       <div class="dashboard-page__title-wrap">
         <h2 class="dashboard-page__title">{{ screenMode ? '平台数据大屏' : '运营概览' }}</h2>
         <p class="dashboard-page__sub">
           近 {{ days }} 天趋势 · 数据生成于 {{ generatedAtText }}
+          <span v-if="dataAgeSeconds !== null" class="dashboard-page__age">
+            · 最近一次成功刷新 {{ dataAgeSeconds }} 秒前
+          </span>
         </p>
       </div>
       <div class="dashboard-page__actions">
@@ -20,6 +29,17 @@
         />
       </div>
     </header>
+
+    <!-- 数据陈旧 / 断流显式提示：接口静默不回或长时间失败时，屏上仍是旧数据，
+         必须让看屏的人知道这不是实时值，避免"静默定格" -->
+    <el-alert
+      v-if="staleNotice"
+      class="dashboard-page__alert"
+      :title="staleNotice"
+      :type="staleLevel === 'expired' ? 'error' : 'warning'"
+      show-icon
+      :closable="false"
+    />
 
     <el-alert
       v-if="errorMessage"
@@ -102,7 +122,7 @@ import DashboardRefreshBar from './components/DashboardRefreshBar.vue'
 import { getDashboardSummary, replayDeadLetter } from './api/dashboard.api'
 import { useAdminAuthStore } from '../../../app/stores/adminAuth'
 import { PERMISSIONS } from '../../../shared/constants/permissions'
-import { formatBytes, formatDateTime } from './utils/format'
+import { formatBytes, formatClock, formatDateTime } from './utils/format'
 import type { AdminDashboardSummary, DashboardDays, KpiItem } from './types'
 
 /* ==========================================================================
@@ -117,6 +137,13 @@ import type { AdminDashboardSummary, DashboardDays, KpiItem } from './types'
 
 /** 轮询间隔：15 秒（与后端缓存 TTL 一致） */
 const REFRESH_MS = 15_000
+
+/**
+ * 陈旧判定阈值：两倍轮询周期仍未拿到成功数据即视为滞后，
+ * 四倍周期（60 秒）视为疑似断流。与 REFRESH_MS 绑定，改轮询间隔时自动跟着变。
+ */
+const STALE_WARN_MS = REFRESH_MS * 2
+const STALE_EXPIRED_MS = REFRESH_MS * 4
 
 /**
  * 图表组件含 ECharts，单独拆 chunk。
@@ -137,6 +164,36 @@ const canReplayMq = computed(() => adminAuthStore.hasPermission(PERMISSIONS.MQ_M
 let refreshTimer: ReturnType<typeof setInterval> | undefined
 /** 单飞标记：上一次请求未结束时不重复发起，避免并发打爆接口 */
 let inFlight = false
+
+/** 秒级时钟：只用于计算"数据已 N 秒未更新"，不参与请求 */
+const nowMs = ref(Date.now())
+let clockTimer: ReturnType<typeof setInterval> | undefined
+
+/** 距上次成功刷新的秒数；从未成功过则为 null（此时不报陈旧，避免首屏就告警） */
+const dataAgeSeconds = computed<number | null>(() => {
+  if (!lastSuccessAt.value) return null
+  const elapsed = nowMs.value - lastSuccessAt.value.getTime()
+  return elapsed < 0 ? 0 : Math.floor(elapsed / 1000)
+})
+
+const staleLevel = computed<'fresh' | 'stale' | 'expired'>(() => {
+  if (!lastSuccessAt.value || dataAgeSeconds.value === null) return 'fresh'
+  const elapsed = dataAgeSeconds.value * 1000
+  if (elapsed >= STALE_EXPIRED_MS) return 'expired'
+  if (elapsed >= STALE_WARN_MS) return 'stale'
+  return 'fresh'
+})
+
+/** 陈旧/断流提示文案：说明"是什么时候的数据"，而不是只说失败 */
+const staleNotice = computed<string>(() => {
+  if (!lastSuccessAt.value || dataAgeSeconds.value === null) return ''
+  if (staleLevel.value === 'fresh') return ''
+  const at = formatClock(lastSuccessAt.value)
+  if (staleLevel.value === 'expired') {
+    return `数据已 ${dataAgeSeconds.value} 秒未更新（最后成功 ${at}），疑似断流，屏上为历史数据，请检查后端与大屏所在网络`
+  }
+  return `数据已 ${dataAgeSeconds.value} 秒未更新（最后成功 ${at}），正在等待下一次刷新`
+})
 
 const trend = computed(() => summary.value?.trend ?? { dates: [], logins: [], uploads: [], chatMessages: [], practiceAttempts: [] })
 
@@ -278,12 +335,19 @@ onMounted(() => {
   void trendChart.load()
   void refresh()
   startTimer()
+  clockTimer = setInterval(() => {
+    nowMs.value = Date.now()
+  }, 1000)
   document.addEventListener('visibilitychange', handleVisibilityChange)
   window.addEventListener('keydown', handleScreenKeydown)
 })
 
 onUnmounted(() => {
   stopTimer()
+  if (clockTimer !== undefined) {
+    clearInterval(clockTimer)
+    clockTimer = undefined
+  }
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   window.removeEventListener('keydown', handleScreenKeydown)
   document.body.style.overflow = ''
@@ -321,6 +385,28 @@ onUnmounted(() => {
   background:
     radial-gradient(circle at 10% 10%, #e8f4e3 0, transparent 35%),
     #f7faf8;
+}
+
+.dashboard-page__age {
+  margin-left: 2px;
+}
+
+/* 确认断流时把数字区降饱和：一眼能看出"这不是实时值"，但不遮住具体内容 */
+.dashboard-page--expired .dashboard-page__kpis {
+  filter: grayscale(0.55);
+  opacity: 0.85;
+  transition: opacity 0.3s ease;
+}
+
+/* 投屏窄屏兜底：1366×768 及更小的投影仪上，双列会挤压折线图，
+   这里改成按可用宽度自动折叠，避免图表被压成一条线 */
+.dashboard-page--screen .dashboard-page__charts,
+.dashboard-page--screen .dashboard-page__panels {
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+}
+
+.dashboard-page--screen .dashboard-page__kpis {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 }
 
 .dashboard-page--screen .dashboard-page__title {

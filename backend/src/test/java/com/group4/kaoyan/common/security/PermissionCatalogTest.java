@@ -26,17 +26,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PermissionCatalogTest {
 
     /** 权限码总数：11 条 V6 已有 + 10 条业务/治理新增 + 4 条推荐/通知 (V14) + 2 条数字人 (V28)
-     *  + 10 条今日页与三条业务线 (V35)。 */
-    private static final int EXPECTED_PERMISSION_COUNT = 37;
+     *  + 10 条今日页与三条业务线 (V35) + 2 条操作审计 (V58)。 */
+    private static final int EXPECTED_PERMISSION_COUNT = 39;
 
     /** 权限码命名规范：module:action，小写、中划线分段，可多级（admin:user:list）。 */
     private static final Pattern CODE_PATTERN = Pattern.compile("^[a-z][a-z0-9-]*(:[a-z][a-z0-9-]*)+$");
 
     @Test
-    @DisplayName("权限码共 37 条：11 条 V6 沿用 + 10 条业务治理 + 4 条推荐通知 + 2 条数字人 + 10 条今日页与三条业务线")
+    @DisplayName("权限码共 39 条：11 条 V6 沿用 + 10 条业务治理 + 4 条推荐通知 + 2 条数字人 + 10 条今日页与三条业务线 + 2 条操作审计")
     void catalogHasExpectedSize() {
         assertEquals(EXPECTED_PERMISSION_COUNT, PermissionConstants.CATALOG.size(),
-                "权限码数量应为 11 条 V6 基线 + 9 条业务域 + 4 条推荐通知 + 2 条数字人 + 10 条今日页与三条业务线");
+                "权限码数量应为 11 条 V6 基线 + 9 条业务域 + 4 条推荐通知 + 2 条数字人 + 10 条今日页与三条业务线 + 2 条操作审计");
         assertEquals(EXPECTED_PERMISSION_COUNT, PermissionConstants.ALL_CODES.size(),
                 "ALL_CODES 必须与 CATALOG 条数一致");
     }
@@ -72,7 +72,7 @@ class PermissionCatalogTest {
     }
 
     @Test
-    @DisplayName("扩展的 26 条权限码：学习计划 4 + 推荐通知 4 + 题库 1 + 文件 4 + MQ 1 + 数字人 2 + 今日页与三条业务线 10")
+    @DisplayName("扩展的 28 条权限码：学习计划 4 + 推荐通知 4 + 题库 1 + 文件 4 + MQ 1 + 操作审计 2 + 数字人 2 + 今日页与三条业务线 10")
     void extendedCodesAreTheExpectedThirteen() {
         List<String> v6 = List.of(
                 "kb:view", "kb:create", "kb:delete",
@@ -91,13 +91,14 @@ class PermissionCatalogTest {
                 "question:view",
                 "file:view", "file:upload", "file:download", "file:delete",
                 "mq:manage",
+                "audit:view", "audit:restore",
                 "persona:view", "persona:update",
                 "today:view", "knowledge-state:view",
                 "mock:view", "mock:create",
                 "interview:view", "interview:create",
                 "school:view", "notice:view",
                 "school:manage", "notice:publish"), extended,
-                "新增的 26 条业务治理权限码必须是这 26 条，顺序与字典一致");
+                "新增的 28 条业务治理权限码必须是这 28 条，顺序与字典一致");
     }
 
     @Test
@@ -181,7 +182,7 @@ class PermissionCatalogTest {
     }
 
     @Test
-    @DisplayName("CONTENT_OPERATOR 与 DATA_AUDITOR 的授权数量与 V6 一致")
+    @DisplayName("CONTENT_OPERATOR 授权数量与 V6 一致；DATA_AUDITOR 在 V6 三条基础上增加 audit:view（不含 audit:restore）")
     void operatorAndAuditorGrantsMatchV6() {
         RoleConstants.RoleDef operator = RoleConstants.find(RoleConstants.CONTENT_OPERATOR).orElseThrow();
         assertEquals(6, operator.defaultPermissions().size(), "内容运营应为 6 条权限");
@@ -192,11 +193,14 @@ class PermissionCatalogTest {
         assertEquals(DataScope.ALL, operator.defaultDataScope());
 
         RoleConstants.RoleDef auditor = RoleConstants.find(RoleConstants.DATA_AUDITOR).orElseThrow();
-        assertEquals(3, auditor.defaultPermissions().size(), "数据审计员应为 3 条权限");
+        assertEquals(4, auditor.defaultPermissions().size(), "数据审计员应为 4 条权限（V6 三条 + audit:view）");
         assertTrue(auditor.defaultPermissions().containsAll(List.of(
                 PermissionConstants.KB_VIEW,
                 PermissionConstants.ADMIN_USER_LIST,
-                PermissionConstants.ADMIN_ROLE_LIST)), "数据审计员授权应符合 V6");
+                PermissionConstants.ADMIN_ROLE_LIST,
+                PermissionConstants.AUDIT_VIEW)), "数据审计员授权应为 V6 三条加 audit:view");
+        assertFalse(auditor.defaultPermissions().contains(PermissionConstants.AUDIT_RESTORE),
+                "数据审计员只能查审计，不能自行回滚数据");
         assertEquals(DataScope.MASKED, auditor.defaultDataScope(), "审计员只能看脱敏数据");
     }
 

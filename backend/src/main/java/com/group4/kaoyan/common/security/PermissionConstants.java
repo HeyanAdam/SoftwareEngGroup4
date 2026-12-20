@@ -113,6 +113,12 @@ public final class PermissionConstants {
     /** 死信队列重放：POST /api/v1/admin/mq/dlq/{queueKey}/replay */
     public static final String MQ_MANAGE = "mq:manage";
 
+    /** 操作审计查看：GET /api/v1/admin/audit-logs（含变更前/后快照） */
+    public static final String AUDIT_VIEW = "audit:view";
+
+    /** 按审计日志恢复数据：POST /api/v1/admin/audit-logs/{id}/restore（高危，单独授权） */
+    public static final String AUDIT_RESTORE = "audit:restore";
+
     // ==================== AI 数字人 ====================
 
     /** 查看数字人伴学：GET /api/v1/persona/settings、/overview、/checkins */
@@ -164,7 +170,7 @@ public final class PermissionConstants {
     public record PermissionDef(String code, String name, String module, int sort) {
     }
 
-    /** 权限字典：全量 37 个权限码，顺序即后台展示顺序。 */
+    /** 权限字典：全量 39 个权限码，顺序即后台展示顺序。 */
     public static final List<PermissionDef> CATALOG = List.of(
             new PermissionDef(STUDY_PLAN_VIEW, "查看学习计划", "督学陪伴", 1),
             new PermissionDef(STUDY_PLAN_CREATE, "管理学习计划", "督学陪伴", 2),
@@ -196,6 +202,8 @@ public final class PermissionConstants {
             new PermissionDef(ADMIN_ROLE_UPDATE, "后台角色与授权维护", "后台管理", 53),
             new PermissionDef(ADMIN_VECTOR_MANAGE, "向量库重建", "后台管理", 54),
             new PermissionDef(MQ_MANAGE, "死信队列重放", "后台管理", 55),
+            new PermissionDef(AUDIT_VIEW, "查看操作审计", "后台管理", 56),
+            new PermissionDef(AUDIT_RESTORE, "按审计日志恢复数据", "后台管理", 57),
 
             new PermissionDef(PERSONA_VIEW, "查看数字人伴学", "AI 数字人", 60),
             new PermissionDef(PERSONA_UPDATE, "设置数字人和打卡", "AI 数字人", 61),

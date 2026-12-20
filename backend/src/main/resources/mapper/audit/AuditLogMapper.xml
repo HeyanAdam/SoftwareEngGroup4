@@ -39,6 +39,9 @@
         <where>
             <if test="module != null and module != ''">AND module = #{module}</if>
             <if test="action != null and action != ''">AND action = #{action}</if>
+            <if test="resourceType != null and resourceType != ''">AND resource_type = #{resourceType}</if>
+            <if test="resourceId != null and resourceId != ''">AND resource_id = #{resourceId}</if>
+            <if test="requestId != null and requestId != ''">AND request_id = #{requestId}</if>
             <if test="from != null">AND create_time &gt;= #{from}</if>
             <if test="to != null">AND create_time &lt;= #{to}</if>
         </where>
@@ -52,8 +55,18 @@
         <where>
             <if test="module != null and module != ''">AND module = #{module}</if>
             <if test="action != null and action != ''">AND action = #{action}</if>
+            <if test="resourceType != null and resourceType != ''">AND resource_type = #{resourceType}</if>
+            <if test="resourceId != null and resourceId != ''">AND resource_id = #{resourceId}</if>
+            <if test="requestId != null and requestId != ''">AND request_id = #{requestId}</if>
             <if test="from != null">AND create_time &gt;= #{from}</if>
             <if test="to != null">AND create_time &lt;= #{to}</if>
         </where>
+    </select>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT id, user_id, module, action, resource_type, resource_id, request_id,
+               ip_address, before_json, after_json, create_time
+        FROM sys_audit_log
+        WHERE id = #{id}
     </select>
 </mapper>

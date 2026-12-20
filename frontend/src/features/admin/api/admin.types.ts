@@ -105,7 +105,11 @@ export interface AdminAuditLog {
   /** 与运行日志中的 requestId 一致，可用于跨「审计记录」与「文本日志」对照 */
   requestId?: string | null
   ipAddress?: string | null
-  /** 变更前快照，本版未采集，通常为 null */
+  /**
+   * 变更前快照：只有标注了 captureBefore 的接口（后台用户/角色/权限点的按主键更新）
+   * 才会采集，形如 { status: 1, nickname: "..." }；敏感列不入快照。
+   * 有值意味着这条记录可以用来「按日志恢复」。
+   */
   beforeJson?: unknown
   /** 返回体摘要，后端截断 8KB */
   afterJson?: unknown
@@ -117,8 +121,19 @@ export interface AdminAuditLog {
 export interface AdminAuditLogQuery {
   module?: string
   action?: string
+  resourceType?: string
+  resourceId?: string
+  requestId?: string
   page_num?: number
   page_size?: number
+}
+
+/** 按审计日志恢复的返回体：回滚了哪一行、哪些列 */
+export interface AdminAuditRestoreResult {
+  auditId: number
+  resourceType?: string | null
+  resourceId?: string | null
+  restoredColumns: string[]
 }
 
 /** 数据库驱动菜单节点。children 由当前用户的权限过滤后生成。 */

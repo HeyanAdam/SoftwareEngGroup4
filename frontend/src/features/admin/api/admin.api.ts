@@ -17,6 +17,7 @@ import type {
 import type {
   AdminAuditLog,
   AdminAuditLogQuery,
+  AdminAuditRestoreResult,
   AdminLoginLog,
   AdminLoginLogQuery,
   AdminRoleSummary,
@@ -174,16 +175,29 @@ export function listLoginLogs(query: AdminLoginLogQuery = {}): Promise<AdminLogi
   })
 }
 
-/** GET /admin/audit-logs 操作审计（按模块与动作过滤，分页） */
+/** GET /admin/audit-logs 操作审计（按模块、动作、资源、requestId 过滤，分页） */
 export function listAuditLogs(query: AdminAuditLogQuery = {}): Promise<PageData<AdminAuditLog>> {
   return adminGet<PageData<AdminAuditLog>>('/audit-logs', {
     params: {
       module: query.module || undefined,
       action: query.action || undefined,
+      resourceType: query.resourceType || undefined,
+      resourceId: query.resourceId || undefined,
+      requestId: query.requestId || undefined,
       page_num: query.page_num,
       page_size: query.page_size,
     },
   })
+}
+
+/**
+ * POST /admin/audit-logs/{id}/restore 按审计日志恢复数据。
+ *
+ * 后端取该条记录的 before_json 回写目标单行，并再写一条 RESTORE_BY_LOG 审计；
+ * 需要 audit:restore 权限（数据审计员只有 audit:view，调不动这个接口）。
+ */
+export function restoreAuditLog(id: number): Promise<AdminAuditRestoreResult> {
+  return adminPost<AdminAuditRestoreResult>(`/audit-logs/${id}/restore`, {})
 }
 
 /** 后台动态菜单管理。 */

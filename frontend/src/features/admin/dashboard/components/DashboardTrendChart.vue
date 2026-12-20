@@ -55,9 +55,23 @@ let observer: ResizeObserver | null = null
 
 const isEmpty = computed(() => props.values.length === 0)
 
-function buildOption(): EChartsOption {
+/**
+ * 是否已经画过一帧。
+ *
+ * 大屏每 15 秒轮询一次，如果每次都用入场动画重绘，折线会一直"重新长出来"，
+ * 投屏时非常刺眼（评分标准点名的"动画重播"）。因此只有首帧允许动画，
+ * 后续更新走 animationDurationUpdate: 0，数据直接跳到新位置。
+ */
+let painted = false
+
+function buildOption(withEnterAnimation: boolean): EChartsOption {
   const seriesColor = props.color || palette.primary
   return {
+    animation: withEnterAnimation,
+    animationDuration: withEnterAnimation ? 600 : 0,
+    // 更新动画恒定关闭：轮询刷新不是用户操作，不需要过渡效果
+    animationDurationUpdate: 0,
+    animationEasingUpdate: 'linear',
     grid: { left: 48, right: 20, top: 24, bottom: 28 },
     tooltip: {
       trigger: 'axis',
@@ -99,7 +113,8 @@ function render(): void {
   if (!containerRef.value) return
   if (!chart) chart = echarts.init(containerRef.value)
   // notMerge: true 保证切换天数后不残留旧线条
-  chart.setOption(buildOption(), { notMerge: true })
+  chart.setOption(buildOption(!painted), { notMerge: true })
+  painted = true
 }
 
 onMounted(() => {

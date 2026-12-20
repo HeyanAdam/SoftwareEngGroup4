@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import AppPageHeader from '../../../shared/components/AppPageHeader.vue'
 import AppSearchInput from '../../../shared/components/AppSearchInput.vue'
 import AppStatusTag from '../../../shared/components/AppStatusTag.vue'
 import AppEmptyState from '../../../shared/components/AppEmptyState.vue'
-import { listAuditLogs, listLoginLogs } from '../api/admin.api'
+import { listAuditLogs, listLoginLogs, restoreAuditLog } from '../api/admin.api'
 import type { AdminAuditLog, AdminLoginLog } from '../api/admin.types'
 import { ApiError } from '../../../shared/api/request'
+import { useAdminAuthStore } from '../../../app/stores/adminAuth'
+import { PERMISSIONS } from '../../../shared/constants/permissions'
 import { formatLoginTime, isLoginSuccess } from './logUtils'
 
 const ACCOUNT_MAX = 50
@@ -107,6 +109,51 @@ function handleAuditSizeChange(size: number): void {
   auditPageSize.value = size
   auditPageNum.value = 1
   void loadAuditLogs()
+}
+
+/* ==================== 按日志恢复 ==================== */
+
+const adminAuthStore = useAdminAuthStore()
+/** 恢复是高危写操作，只有持 audit:restore 的角色才看到按钮 */
+const canRestore = computed(() => adminAuthStore.hasPermission(PERMISSIONS.AUDIT_RESTORE))
+/** 正在恢复的记录 id，用于单行 loading 与防重复点击 */
+const restoringId = ref<number | null>(null)
+
+/** 只有采集到变更前快照的记录才能回滚；其余行按钮置灰 */
+function canRestoreRow(row: AdminAuditLog): boolean {
+  return canRestore.value && row.beforeJson !== null && row.beforeJson !== undefined
+}
+
+async function handleRestore(row: AdminAuditLog): Promise<void> {
+  if (restoringId.value !== null) return
+  const target = `${row.resourceType || '未知资源'} / ${row.resourceId || '未知主键'}`
+  const before = formatAuditPayload(row.beforeJson)
+  try {
+    await ElMessageBox.confirm(
+      `将把 ${target} 回滚到该操作执行前的状态。\n变更前快照：${before}\n恢复本身也会写入一条审计记录，确定继续？`,
+      '按日志恢复数据',
+      {
+        type: 'warning',
+        confirmButtonText: '确认恢复',
+        cancelButtonText: '取消',
+      },
+    )
+  } catch {
+    return
+  }
+  restoringId.value = row.id
+  try {
+    const result = await restoreAuditLog(row.id)
+    const columns = result.restoredColumns?.length ? result.restoredColumns.join('、') : '无'
+    ElMessage.success(
+      `已恢复 ${result.resourceType || '资源'} / ${result.resourceId || '—'}，回写字段：${columns}`,
+    )
+    await loadAuditLogs()
+  } catch (error) {
+    ElMessage.error(error instanceof ApiError ? error.message : '按日志恢复失败，请查看后端日志')
+  } finally {
+    restoringId.value = null
+  }
 }
 
 /** 刷新当前标签页的数据 */
@@ -318,6 +365,38 @@ onMounted(() => {
           <el-table-column label="结果摘要" min-width="220" show-overflow-tooltip>
             <template #default="{ row }">
               <span class="admin-logs__payload">{{ formatAuditPayload(row.afterJson) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="变更前快照" min-width="200" show-overflow-tooltip>
+            <template #default="{ row }">
+              <span class="admin-logs__payload">{{ formatAuditPayload(row.beforeJson) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="恢复" width="110" align="center">
+            <template #default="{ row }">
+              <el-tooltip
+                v-if="!canRestoreRow(row)"
+                :content="
+                  canRestore
+                    ? '该条记录没有变更前快照（新增/删除类操作不可回滚）'
+                    : '需要 audit:restore 权限'
+                "
+                placement="top"
+              >
+                <span>
+                  <el-button size="small" disabled>按日志恢复</el-button>
+                </span>
+              </el-tooltip>
+              <el-button
+                v-else
+                size="small"
+                type="warning"
+                plain
+                :loading="restoringId === row.id"
+                @click="handleRestore(row)"
+              >
+                按日志恢复
+              </el-button>
             </template>
           </el-table-column>
           <template #empty>

@@ -44,7 +44,7 @@ public class RbacSnapshotCache {
     private final Map<Long, Entry> cache = Collections.synchronizedMap(
             new LinkedHashMap<>(16, 0.75f, true) {
                 @Override
-                protected boolean removeEldestEntry(Map.Entry<Long, Entry> eldest) {
+                protected boolean removeEldestEntry(Map.Entry<Long, RbacSnapshotCache.Entry> eldest) {
                     return size() > CAPACITY;
                 }
             });

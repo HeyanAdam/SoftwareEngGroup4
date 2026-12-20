@@ -3,6 +3,8 @@ package com.group4.kaoyan.modules.admin.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.group4.kaoyan.common.R;
+import com.group4.kaoyan.common.security.PermissionConstants;
+import com.group4.kaoyan.common.web.RequestContext;
 import com.group4.kaoyan.modules.admin.dto.AdminUserVO;
 import com.group4.kaoyan.modules.admin.service.AdminService;
 import com.group4.kaoyan.modules.audit.annotation.AuditLog;
@@ -123,7 +125,7 @@ public class AdminController {
     }
 
     @SaCheckPermission("admin:user:update")
-    @AuditLog(module = "admin", action = "UPDATE_STATUS", resourceType = "USER")
+    @AuditLog(module = "admin", action = "UPDATE_STATUS", resourceType = "USER", captureBefore = true)
     @PutMapping("/users/{id}/status")
     public R<Void> updateStatus(@PathVariable Long id, @Valid @RequestBody StatusReq req) {
         adminService.updateStatus(id, req.status());
@@ -151,7 +153,7 @@ public class AdminController {
     }
 
     @SaCheckPermission("admin:role:update")
-    @AuditLog(module = "admin", action = "UPDATE_ROLE", resourceType = "ROLE")
+    @AuditLog(module = "admin", action = "UPDATE_ROLE", resourceType = "ROLE", captureBefore = true)
     @PutMapping("/roles/{id}")
     public R<SysRole> updateRole(@PathVariable Long id, @Valid @RequestBody RoleUpdateReq req) {
         return R.ok(adminService.updateRole(id, req.roleName(), req.description()));
@@ -205,7 +207,7 @@ public class AdminController {
 
     /** 编辑权限点：permCode 不可改。 */
     @SaCheckPermission("admin:role:update")
-    @AuditLog(module = "admin", action = "UPDATE_PERMISSION", resourceType = "PERMISSION")
+    @AuditLog(module = "admin", action = "UPDATE_PERMISSION", resourceType = "PERMISSION", captureBefore = true)
     @PutMapping("/permissions/{id}")
     public R<SysPermission> updatePermission(@PathVariable Long id, @Valid @RequestBody PermissionUpdateReq req) {
         return R.ok(adminService.updatePermission(id, req.permName(), req.permType(),
@@ -255,22 +257,48 @@ public class AdminController {
     }
 
     /**
-     * 操作审计查询入口：按模块与动作筛选，分页返回 sys_audit_log 记录。
+     * 操作审计查询入口：按模块、动作、资源、requestId 筛选，分页返回 sys_audit_log 记录。
      *
      * 数据来源为数据库表，与 logback 输出的运行日志文件相互独立：
-     * 前者记录「谁做了什么」，后者记录「程序执行过程」。
+     * 前者记录「谁做了什么」，后者记录「程序执行过程」，两者靠 requestId 对齐。
      *
-     * 权限沿用 admin:user:list，与登录日志保持一致，不额外引入权限字典迁移。
+     * 权限为 audit:view（审计侧只读权限），与用户管理权限分开授权。
      */
-    @SaCheckPermission("admin:user:list")
+    @SaCheckPermission(PermissionConstants.AUDIT_VIEW)
     @GetMapping("/audit-logs")
     public R<R.PageData<AuditLogRecord>> auditLogs(
             @RequestParam(required = false) String module,
             @RequestParam(required = false) String action,
+            @RequestParam(required = false) String resourceType,
+            @RequestParam(required = false) String resourceId,
+            @RequestParam(required = false) String requestId,
             @RequestParam(name = "page_num", defaultValue = "1") long pageNum,
             @RequestParam(name = "page_size", defaultValue = "20") long pageSize) {
-        long total = auditLogService.count(module, action, null, null);
-        List<AuditLogRecord> list = auditLogService.query(module, action, null, null, pageNum, pageSize);
+        long total = auditLogService.count(module, action, resourceType, resourceId, requestId, null, null);
+        List<AuditLogRecord> list = auditLogService.query(module, action, resourceType, resourceId, requestId,
+                null, null, pageNum, pageSize);
         return R.ok(R.PageData.of(total, list, pageNum, pageSize));
+    }
+
+    /** 按日志恢复的返回体：告诉页面回滚了哪一行、哪些列。 */
+    public record AuditRestoreResult(Long auditId, String resourceType, String resourceId,
+                                     List<String> restoredColumns) {
+    }
+
+    /**
+     * 按一条审计日志恢复数据：取该记录的 before_json，回写目标单行。
+     *
+     * <p>这是全系统唯一的数据回滚入口，单独用 audit:restore 授权（数据审计员只有 audit:view，
+     * 不能自己回滚）。恢复动作本身也会再写一条 action=RESTORE_BY_LOG 的审计，
+     * 保证「回滚」同样可追溯。</p>
+     */
+    @SaCheckPermission(PermissionConstants.AUDIT_RESTORE)
+    @PostMapping("/audit-logs/{id}/restore")
+    public R<AuditRestoreResult> restoreByAuditLog(@PathVariable Long id) {
+        Long operatorId = StpUtil.getLoginIdAsLong();
+        AuditLogService.RestoreOutcome outcome = auditLogService.restore(id, operatorId,
+                RequestContext.clientIp(), RequestContext.requestId());
+        return R.ok(new AuditRestoreResult(id, outcome.resourceType(), outcome.resourceId(),
+                outcome.restoredColumns()));
     }
 }

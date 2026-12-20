@@ -5,6 +5,7 @@
  * 2026-12 增量：按《数字人_数据表设计与建表规范》V28 新增 2 条数字人权限码（共 26 条）
  * 2026-12 增量：按《契约_今日页与三条业务线_V1.0》§8 新增 10 条今日页/三条业务线权限码（共 36 条）
  * 2026-12 运维增量：新增 mq:manage 死信重放权限（共 37 条）
+ * 2026-12 日志技术增量：新增 audit:view / audit:restore 操作审计与按日志恢复权限（共 39 条）
  * 规则：前端只允许用权限码判断显隐，禁止按角色名硬编码控制界面
  */
 
@@ -18,7 +19,7 @@ export const ROLES = {
 
 export type RoleCode = (typeof ROLES)[keyof typeof ROLES]
 
-/** 权限码（37 条，格式 module:action） */
+/** 权限码（39 条，格式 module:action） */
 export const PERMISSIONS = {
   PERSONA_VIEW: 'persona:view',
   PERSONA_UPDATE: 'persona:update',
@@ -57,6 +58,8 @@ export const PERMISSIONS = {
   ADMIN_ROLE_UPDATE: 'admin:role:update',
   ADMIN_VECTOR_MANAGE: 'admin:vector:manage',
   MQ_MANAGE: 'mq:manage',
+  AUDIT_VIEW: 'audit:view',
+  AUDIT_RESTORE: 'audit:restore',
 } as const
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]
