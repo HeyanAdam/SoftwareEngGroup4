@@ -101,9 +101,9 @@ public final class RoleConstants {
                     DataScope.ALL),
 
             new RoleDef(DATA_AUDITOR, "数据审计员",
-                    "只读查看用户、角色和知识库概览",
+                    "只读查看用户、角色、知识库概览与操作审计；不含按日志恢复",
                     false,
-                    List.of(KB_VIEW, ADMIN_USER_LIST, ADMIN_ROLE_LIST),
+                    List.of(KB_VIEW, ADMIN_USER_LIST, ADMIN_ROLE_LIST, AUDIT_VIEW),
                     DataScope.MASKED)
     );
 

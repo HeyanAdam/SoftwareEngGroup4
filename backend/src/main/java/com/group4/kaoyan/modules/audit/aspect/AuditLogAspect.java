@@ -6,6 +6,7 @@ import com.group4.kaoyan.common.web.RequestContext;
 import com.group4.kaoyan.modules.audit.annotation.AuditLog;
 import com.group4.kaoyan.modules.audit.entity.AuditLogRecord;
 import com.group4.kaoyan.modules.audit.service.AuditLogService;
+import com.group4.kaoyan.modules.audit.support.AuditSnapshotService;
 import com.group4.kaoyan.platform.security.privacy.SensitiveTexts;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,9 +35,16 @@ public class AuditLogAspect {
     private static final int RESOURCE_ID_MAX = 64;
 
     private final AuditLogService auditLogService;
+    private final AuditSnapshotService auditSnapshotService;
 
     @Around("@annotation(auditLog)")
     public Object around(ProceedingJoinPoint joinPoint, AuditLog auditLog) throws Throwable {
+        // 前像必须在业务执行前取，否则拿到的是已改过的值，回滚等于没做
+        String resourceId = resolveResourceId(joinPoint);
+        Object beforeJson = null;
+        if (auditLog.captureBefore()) {
+            beforeJson = captureBefore(auditLog.resourceType(), resourceId);
+        }
         Object result = joinPoint.proceed();
         try {
             AuditLogRecord record = new AuditLogRecord();
@@ -44,9 +52,10 @@ public class AuditLogAspect {
             record.setModule(RequestContext.truncate(auditLog.module(), 64));
             record.setAction(RequestContext.truncate(auditLog.action(), 64));
             record.setResourceType(RequestContext.truncate(auditLog.resourceType(), 64));
-            record.setResourceId(RequestContext.truncate(resolveResourceId(joinPoint), RESOURCE_ID_MAX));
+            record.setResourceId(RequestContext.truncate(resourceId, RESOURCE_ID_MAX));
             record.setRequestId(RequestContext.truncate(RequestContext.requestId(), 64));
             record.setIpAddress(RequestContext.clientIp());
+            record.setBeforeJson(beforeJson);
             record.setAfterJson(summarize(result));
             record.setCreateTime(LocalDateTime.now());
             auditLogService.save(record);
@@ -55,6 +64,16 @@ public class AuditLogAspect {
             log.warn("审计摘要采集失败，已忽略：{}", e.getMessage());
         }
         return result;
+    }
+
+    /** 快照失败一律返回 null：审计不能挡住业务，只是这一条失去可恢复能力。 */
+    private Object captureBefore(String resourceType, String resourceId) {
+        try {
+            return auditSnapshotService.snapshot(resourceType, resourceId);
+        } catch (Exception e) {
+            log.warn("变更前快照采集失败，本次操作不可按日志恢复：{}", e.getMessage());
+            return null;
+        }
     }
 
     private Long currentUserId() {
