@@ -1,6 +1,11 @@
 /**
  * 录制视频上传路径选择（复用 features/file 现有能力，禁止手写 XHR 分片）
  *
+ * 【精读】所属任务：文件分片与断点续传的前端业务接入点。
+ * 【精读】链路：复试录制结束得到 Blob → 包装成 File → ≤50MB 调 file.api.ts 的 uploadSmall（后端秒传/直传）；>50MB 新建 UploadEngine 走分片上传 → 成功后拿 FileObject.id 提交 POST /interview/sessions/{id}/media。
+ * 【精读】易混：返回的是 FileObject，字段名是 id（不是 fileId）；scene 固定传 'interview'（小写），后端 FileService.SCENES 里同时存在这个值。
+ * 【精读】答辩口径：复试上传是“前端 UploadEngine 分片续传”在业务里真正被使用的地方；一般 1~3 分钟 webm 通常 ≤50MB，所以走的是直传主路径，超阈值才自动切换到分片。
+ *
  * - Blob ≤ SMALL_FILE_MAX_SIZE（50MB，与后端 MAX_DIRECT_SIZE 一致）→ file.api.ts 小文件直传 uploadSmall；
  *   复试作答录制一般 1~3 分钟 webm（vp9/opus），远小于 50MB，直传是主路径；
  * - 超过阈值 → UploadEngine 分片上传引擎（SHA-256 秒传 / 断点续传由引擎负责），
@@ -45,7 +50,7 @@ export async function uploadRecording(
   return uploadViaEngine(file, onProgress)
 }
 
-/** 大文件走 UploadEngine：addFiles + start，onCompleted / onFailed 收敛成 Promise */
+/** 大文件走 UploadEngine：addFiles + start，onCompleted / onFailed 收敛成 Promise；结束后释放 hash worker */
 function uploadViaEngine(file: File, onProgress?: (percent: number) => void): Promise<FileObject> {
   return new Promise<FileObject>((resolve, reject) => {
     let settled = false
@@ -53,18 +58,28 @@ function uploadViaEngine(file: File, onProgress?: (percent: number) => void): Pr
       onCompleted: (_task, uploaded) => {
         if (settled) return
         settled = true
+        engine.dispose()
         resolve(uploaded)
       },
       onFailed: (_task, error) => {
         if (settled) return
         settled = true
+        engine.dispose()
         reject(error)
       },
       onProgress: (task) => {
         onProgress?.(task.progress)
       },
     })
-    engine.addFiles([file], INTERVIEW_UPLOAD_SCENE)
-    engine.start()
+    try {
+      engine.addFiles([file], INTERVIEW_UPLOAD_SCENE)
+      engine.start()
+    } catch (error) {
+      if (!settled) {
+        settled = true
+        engine.dispose()
+        reject(error)
+      }
+    }
   })
 }

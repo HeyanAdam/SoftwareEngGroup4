@@ -1,23 +1,25 @@
 ﻿/**
  * 文件接口封装
  *
+ * 【精读】所属任务：文件分片与断点续传（前端接口层）。
+ * 【精读】文件定位：前端访问 /api/v1/files 上传链路的唯一出口，覆盖直传、批量、会话、分片、合并、取消；UploadEngine 通过 FileApiPort 接口调用它，单测可注入假实现。
+ * 【精读】统一约定：全部经 mapError 抛 FileApiError（保留 httpStatus/retriable）；分片与小文件上传请求单独传 timeout: 120000，因为统一请求层默认 15 秒不够传大文件。
+ * 【精读】三个易忽略的协议点：initUploadSession 必须带 Idempotency-Key；uploadPart 的分片字段名是 part、哈希放请求头 X-Part-Hash；complete 的 scene 通过 query 传（不是 body）。
+ * 【精读】答辩提醒：前端不做本地过滤/切片校验，参数原样交给后端；列表/详情/下载/删除接口不在当前上传链路中。
+ *
  * 后端实现：`modules/file/controller/FileController.java`（前缀 /api/v1/files）
  * 请求统一走 `shared/api/request.ts`（自带 Token、X-Request-Id、401/403 处理），
  * 抛出的 ApiError 在这里统一归一化为 FileApiError，供上传引擎判断重试/停止。
  */
 
 import { del, get, post, put } from '../../shared/api/request'
-import { FileApiError, toFileApiError } from './file.error'
+import { toFileApiError } from './file.error'
 import type {
-  FileListQuery,
   FileObject,
-  FilePage,
   FileScene,
   InitUploadSessionRequest,
   UploadSession,
 } from './types'
-
-export { FileApiError }
 
 const FILES = '/files'
 
@@ -119,35 +121,4 @@ export function completeUploadSession(sessionId: number, scene: FileScene): Prom
 /** 取消会话 DELETE /files/upload-sessions/{sessionId} */
 export function cancelUploadSession(sessionId: number): Promise<void> {
   return mapError(del<void>(`${FILES}/upload-sessions/${sessionId}`))
-}
-
-/** 我的文件分页 GET /files?scene=&page=&size= */
-export function listFiles(query: FileListQuery = {}): Promise<FilePage> {
-  return mapError(
-    get<FilePage>(FILES, {
-      params: {
-        scene: query.scene,
-        page: query.page ?? 1,
-        size: query.size ?? 10,
-      },
-    }),
-  )
-}
-
-/** 文件详情 GET /files/{fileId} */
-export function getFile(fileId: number): Promise<FileObject> {
-  return mapError(get<FileObject>(`${FILES}/${fileId}`))
-}
-
-/** 删除文件 DELETE /files/{fileId}（后端逻辑删除 + 删 MinIO 对象） */
-export function deleteFile(fileId: number): Promise<void> {
-  return mapError(del<void>(`${FILES}/${fileId}`))
-}
-
-/** 60 分钟有效的预签名下载地址 GET /files/{fileId}/content */
-export async function getDownloadUrl(fileId: number): Promise<string> {
-  const data = await mapError(
-    get<{ url: string; expiresInMinutes: number }>(`${FILES}/${fileId}/content`),
-  )
-  return data?.url ?? ''
 }

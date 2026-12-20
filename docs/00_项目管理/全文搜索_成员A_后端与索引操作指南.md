@@ -1,5 +1,7 @@
 # 全文搜索：成员 A 后端与索引操作指南
 
+> **历史记录（2026-12-19）**：本文是全文搜索阶段的设计/操作记录，正文保留历史内容；**当前实现以代码与 [`三任务当前实现索引`](./三任务当前实现索引.md) 为准**。已过时项：前端 `search.mock.ts` 已删除，始终调用真实接口；联想去掉 `RECENT_SEARCH` / `HOT_SEARCH`，只保留 `KNOWLEDGE_POINT` / `DOCUMENT` / `CORRECTION`；`SearchProperties.hotSearchDays` 配置已移除，首页热词为前端静态常量 `HOT_SEARCH_KEYWORDS`；最近搜索仅存本地 `sa_search_recent`；结果抽屉只展示摘要，“开始练习”仅打开抽屉；“问 AI”跳转带的 `q` 当前尚未被 `ChatPage` 消费；旧 `/search` 重定向到 `/learn/docs` 对应路由并保留 query。
+
 > 项目：AI 考研导学系统  
 > 角色：全文搜索后端与 Elasticsearch 索引负责人  
 > 分支：`feat/search-backend`  

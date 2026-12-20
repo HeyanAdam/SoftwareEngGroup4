@@ -3,6 +3,8 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.group4.kaoyan.modules.persona.mapper.StudyCheckinMapper">
 
+    <!-- [精读] 所属任务：AI 数字人。四条查询都带 user_id 条件（用户隔离）；selectDatesBetween 只取 checkin_date 列给连续天数计算用，selectBetween 取整行给日历；insert 靠唯一键 uk_checkin_user_date 兜并发，updateById 不更新 checkin_date 和 create_time。 -->
+
     <resultMap id="BaseResultMap" type="com.group4.kaoyan.modules.persona.entity.StudyCheckin">
         <id column="id" property="id"/>
         <result column="user_id" property="userId"/>

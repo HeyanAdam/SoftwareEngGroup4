@@ -1,5 +1,7 @@
 # 人员 A：文件后端与 MinIO 操作指南
 
+> **历史记录（2026-12-19）**：本文是文件存储阶段的设计/操作记录，正文保留历史内容；**当前实现以代码与 [`三任务当前实现索引`](../00_项目管理/三任务当前实现索引.md) 为准**。已过时项：`file.http.ts`、`file.mock.ts`、`UploadTaskCenter.vue`、`FilePage.vue`、`UploadEntry.vue`、`FileTable.vue` 已删除；文件接口统一走 `shared/api/request.ts`，错误归一化在 `file.error.ts`；不再提供独立文件页面（`/learn/files` 重定向 `/learn/docs`），分片上传唯一业务入口是 `features/interview/lib/upload.ts`（复试录制）。
+
 > 读者：文件存储后端负责人 A、代码评审人和集成负责人
 > 目标：完成文件对象、上传会话、分片合并、下载和安全校验的后端闭环
 > 工作方式：使用 GitHub Issue 跟踪任务，使用功能分支开发，通过 Pull Request 合入集成分支

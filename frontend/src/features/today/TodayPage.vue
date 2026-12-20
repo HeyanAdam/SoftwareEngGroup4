@@ -1,5 +1,5 @@
 <template>
-  <div class="today-page" data-persona-avoid>
+  <div class="today-page">
     <AppPageHeader
       title="今日"
       :description="overview ? `已加载 · ${overview.serverTime}` : '你的今日学习主线'"

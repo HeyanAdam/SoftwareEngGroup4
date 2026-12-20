@@ -147,6 +147,47 @@ class SearchIndexDocumentFactoryTest {
     }
 
     @Test
+    @DisplayName("408 子科目与专业课统一映射为 CS408，未知科目保留原值")
+    void subjectCodeNormalizes408Aliases() {
+        QuestionKnowledgePoint relation = new QuestionKnowledgePoint();
+        relation.setQuestionId(9L);
+        relation.setKnowledgePointId(101L);
+        relation.setRelationType(KnowledgeConstants.RELATION_PRIMARY);
+        KnowledgePoint point = new KnowledgePoint();
+        point.setId(101L);
+        point.setName("栈");
+        when(questionKpMapper.selectList(any())).thenReturn(List.of(relation));
+        when(knowledgePointMapper.selectList(any())).thenReturn(List.of(point));
+
+        for (String subject : List.of("计算机 408", "408", "计算机组成原理", "计算机操作系统",
+                "计算机网络", "数据结构", "专业课")) {
+            Question question = new Question();
+            question.setId(9L);
+            question.setStem("题干");
+            question.setSubject(subject);
+            question.setReviewStatus(KnowledgeConstants.REVIEW_APPROVED);
+            question.setPublishStatus(KnowledgeConstants.PUBLISH_PUBLISHED);
+
+            var doc = factory.questionDoc(question);
+
+            assertNotNull(doc);
+            assertEquals("CS408", doc.source().get("subjectCode"), subject);
+            assertEquals("计算机 408", doc.source().get("subjectName"), subject);
+        }
+
+        Question unknown = new Question();
+        unknown.setId(10L);
+        unknown.setStem("题干");
+        unknown.setSubject("英语");
+        unknown.setReviewStatus(KnowledgeConstants.REVIEW_APPROVED);
+        unknown.setPublishStatus(KnowledgeConstants.PUBLISH_PUBLISHED);
+        var doc = factory.questionDoc(unknown);
+        assertNotNull(doc);
+        assertEquals("英语", doc.source().get("subjectCode"));
+        assertEquals("英语", doc.source().get("subjectName"));
+    }
+
+    @Test
     @DisplayName("未审核/未发布/无 PRIMARY 知识点的题目不进索引")
     void ineligibleQuestionReturnsNull() {
         Question question = new Question();

@@ -1,5 +1,7 @@
 # 文件存储 ABCD 协作顺序
 
+> **历史记录（2026-12-19）**：本文是文件存储阶段的设计/协作记录，正文保留历史内容；**当前实现以代码与 [`三任务当前实现索引`](../00_项目管理/三任务当前实现索引.md) 为准**。已过时项：`file.http.ts`、`file.mock.ts`、`UploadTaskCenter.vue`、`FilePage.vue`、`UploadEntry.vue`、`FileTable.vue` 已删除；文件接口统一走 `shared/api/request.ts`，错误归一化在 `file.error.ts`；不再提供独立文件页面（`/learn/files` 重定向 `/learn/docs`），分片上传唯一业务入口是 `features/interview/lib/upload.ts`（复试录制）。
+
 > 适用对象：A 后端负责人、B 上传引擎负责人、C 登录态负责人、D 集成负责人
 > 协作方式：群内同步接口，GitHub 功能分支开发，D 统一合并和验收
 >

@@ -31,6 +31,11 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+// [精读] 所属任务：全文检索（MySQL 业务数据 → ES 文档转换）。
+// [精读] 文件定位：索引的“数据来源边界”，只有通过这里校验的数据才会进 ES。
+// [精读] 资料规则 materialDocs：只取 publishStatus=PUBLISHED 且 activeContentVersion>0 的文档，按 activeContentVersion 取 chunk 切片；每片生成一条文档（id=docId:chunkId），resultType 按 docType 分为 LECTURE / KNOWLEDGE_CARD；knowledgePointIds = 文档级知识点 ∪ 切片级知识点；suggest 字段供 completion 联想。
+// [精读] 题目规则 questionDoc：必须 REVIEW_APPROVED + PUBLISHED 且有 PRIMARY 知识点，否则返回 null（消费方据此删除索引）；只写题干、难度、知识点，绝不写答案/解析。
+// [精读] 易混：materialId/questionId 生成的 ES 文档 _id 与业务主键不同（资料是 文档id:切片id 组合字符串）；subject 取值映射为 MATH1/CS408。
 /**
  * 把 MySQL 业务数据转成 ES 文档。
  *
@@ -51,6 +56,7 @@ public class SearchIndexDocumentFactory {
     public record IndexDoc(String id, Map<String, Object> source) {
     }
 
+    // [精读] 生成资料索引文档：每条切片一个 IndexDoc，id = docId:chunkId；chunk 只取当前 activeContentVersion 的，草稿/旧版本切片不会混入。
     public List<IndexDoc> materialDocs(Long kbId, Long docId) {
         List<KbDocument> docs = documentMapper.selectList(Wrappers.<KbDocument>lambdaQuery()
                 .eq(kbId != null, KbDocument::getKbId, kbId)
@@ -165,6 +171,7 @@ public class SearchIndexDocumentFactory {
                 ? trimmed : trimmed.substring(0, SUGGEST_INPUT_MAX);
     }
 
+    // [精读] 生成题目索引文档：三道门槛都要过（已审核、已发布、有 PRIMARY 知识点），任一不满足返回 null，调用方按“删除该题索引”处理。
     public IndexDoc questionDoc(Question question) {
         if (question == null
                 || !KnowledgeConstants.REVIEW_APPROVED.equals(question.getReviewStatus())
@@ -215,14 +222,6 @@ public class SearchIndexDocumentFactory {
         return questionId == null ? null : questionMapper.selectById(questionId);
     }
 
-    public List<KbDocument> publishedDocuments(Long kbId, Long docId) {
-        return documentMapper.selectList(Wrappers.<KbDocument>lambdaQuery()
-                .eq(kbId != null, KbDocument::getKbId, kbId)
-                .eq(docId != null, KbDocument::getId, docId)
-                .eq(KbDocument::getPublishStatus, KnowledgeConstants.PUBLISH_PUBLISHED)
-                .orderByAsc(KbDocument::getId));
-    }
-
     public static String documentTitle(KbDocument doc) {
         if (doc == null) {
             return "";
@@ -264,17 +263,18 @@ public class SearchIndexDocumentFactory {
     }
 
     private static String subjectName(String subject) {
-        if (KnowledgeConstants.SUBJECT_MATH1.equals(subject) || SearchConstants.SUBJECT_MATH1.equals(subject)) {
+        String code = SearchConstants.toSubjectCode(subject);
+        if (SearchConstants.SUBJECT_MATH1.equals(code)) {
             return "数学一";
+        }
+        if (SearchConstants.SUBJECT_CS408.equals(code)) {
+            return "计算机 408";
         }
         return subject == null ? "" : subject;
     }
 
     private static String subjectCode(String subject) {
-        if (KnowledgeConstants.SUBJECT_MATH1.equals(subject) || SearchConstants.SUBJECT_MATH1.equals(subject)) {
-            return SearchConstants.SUBJECT_MATH1;
-        }
-        return subject == null ? "" : subject;
+        return SearchConstants.toSubjectCode(subject);
     }
 
     private static int difficultyRank(String difficulty) {

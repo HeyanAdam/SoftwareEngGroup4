@@ -1,3 +1,6 @@
+// [精读] 所属任务：全文检索（学生搜索接口）。
+// [精读] 文件定位：GET /api/v1/search（关键词/类型/科目/知识点/排序/游标/size/autoCorrect）与 GET /api/v1/search/subjects；都要求 search:read 权限，用户 id 取登录态用于记录搜索历史。
+// [精读] 易混：q 为必填参数但允许空串（按科目浏览模式由 Service 判定）；autoCorrect 默认 true，传 false 时不做纠错。
 package com.group4.kaoyan.modules.search.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;

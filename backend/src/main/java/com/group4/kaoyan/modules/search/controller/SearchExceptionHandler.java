@@ -1,3 +1,5 @@
+// [精读] 所属任务：全文检索（搜索异常处理）。
+// [精读] 作用：只拦截 search 包内的 SearchUnavailableException，统一转 HTTP 503；前端 toSearchFailure 据此区分“索引未就绪/搜索暂不可用”并允许重试。
 package com.group4.kaoyan.modules.search.controller;
 
 import com.group4.kaoyan.common.R;

@@ -88,6 +88,12 @@
 </template>
 
 <script setup lang="ts">
+// [精读] 所属任务：AI 数字人（全局悬浮桌宠）。
+// [精读] 文件定位：挂在 MainLayout 的常驻组件；只做四件事：拖拽定位 + 点击开快捷面板 + 展示主动提醒气泡 + 跳转 /persona、/chat。
+// [精读] 核心链路：onPointerDown 记起点 → onPointerMove 位移 ≥5px 才判定拖动（夹在安全区 clampPoint）→ onPointerUp 若发生过拖动则设 300ms 点击抑制，否则 togglePanel；坐标存 localStorage(kaoyan.persona.pet.position.v1)，不进 Pinia。
+// [精读] 提醒链路：activeReminder 来自 personaStore；watch(..., { immediate: true }) 到新 id 统一走 scheduleReminderDismiss 起 15s 定时器自动 dismiss（挂载前已有提醒也走同一入口），点气泡 openReminder 会先 markRead 再按 isSafeActionPath 跳转，关闭时用 reminderSpeechToken 停掉正在念的那条。
+// [精读] 易混：复位/收起由 MainLayout 通过 defineExpose({ resetPosition, closePanel }) 调用；“暂时隐藏”写 personaStore.setPetHidden(true)（localStorage 持久化，不是本组件状态）。
+// [精读] 边界：自动巡游、边界避让已删除，简化后只固定在右下角起手；指针拖拽用 setPointerCapture，组件卸载 onBeforeUnmount 会移除 window/document 监听并把 userSelect 还原。
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import DigitalAvatar from './DigitalAvatar.vue'
@@ -300,6 +306,7 @@ function hidePet(): void {
 }
 
 /* ── 主动提醒气泡：默认停留 15 秒 ── */
+const REMINDER_VISIBLE_MS = 15_000
 let reminderTimer: number | null = null
 
 function clearReminderTimer(): void {
@@ -307,6 +314,16 @@ function clearReminderTimer(): void {
     window.clearTimeout(reminderTimer)
     reminderTimer = null
   }
+}
+
+// [精读] 15s 自动消失定时器唯一入口：先清旧定时器再按新 id 重挂，同一条提醒只保留一个定时器；id 为 null 表示当前没有提醒，只清理不复位。
+function scheduleReminderDismiss(id: number | null): void {
+  clearReminderTimer()
+  if (id === null) return
+  reminderTimer = window.setTimeout(() => {
+    reminderTimer = null
+    personaStore.dismissReminder(id)
+  }, REMINDER_VISIBLE_MS)
 }
 
 function dismissActiveReminder(): void {
@@ -326,16 +343,11 @@ function openReminder(): void {
   if (isSafeActionPath(target)) void router.push(target)
 }
 
+// immediate 覆盖“挂载前 Store 里已有提醒”的情况，与实时到达的提醒共用同一个入口和时长
 watch(
   () => activeReminder.value?.id ?? null,
-  (id) => {
-    clearReminderTimer()
-    if (id === null) return
-    reminderTimer = window.setTimeout(() => {
-      reminderTimer = null
-      personaStore.dismissReminder(id)
-    }, 15_000)
-  },
+  (id) => scheduleReminderDismiss(id),
+  { immediate: true },
 )
 
 /* ── 生命周期 ── */
@@ -355,14 +367,6 @@ onMounted(() => {
   window.addEventListener('resize', handleResize)
   window.addEventListener('orientationchange', handleResize)
   document.addEventListener('keydown', handleKeydown)
-
-  const initialReminderId = activeReminder.value?.id
-  if (initialReminderId !== undefined) {
-    reminderTimer = window.setTimeout(() => {
-      reminderTimer = null
-      personaStore.dismissReminder(initialReminderId)
-    }, 15_000)
-  }
 })
 
 onBeforeUnmount(() => {

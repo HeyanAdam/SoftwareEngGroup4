@@ -1,8 +1,12 @@
+// [精读] 所属任务：文件分片与断点续传（上传安全校验：魔数/文件头）。
+// [精读] 文件定位：纯工具类，被 FileService 在“直传写对象前”和“分片合并后”两处调用；只读文件前 16 字节判断内容是否与扩展名匹配。
+// [精读] 各类型判定：png/jpg/pdf/zip/docx/xlsx/pptx/doc/xls/ppt 看开头签名；webp/wav 看偏移 0 的 RIFF + 偏移 8 的 WEBP/WAVE；webm 看 EBML（1A 45 DF A3）；mp4/mov/m4a 看偏移 4 的 ftyp；txt/md 判“像不像 UTF-8 文本”（无 NUL 且不含替换符）。
+// [精读] 边界：OOXML（docx/xlsx/pptx）和 zip 文件头相同，这里只能确认“是 zip 容器”，包内宏/炸弹交给 ArchiveInspector；图片/PDF 内容漏洞利用查不出，需真实杀毒引擎（MalwareScanner 扩展点）。
+// [精读] 易混：looksLikeText 回退到完整 UTF-8 字符边界再解码，是为了避免 16 字节正好截断半个汉字而误判为二进制。
 package com.group4.kaoyan.platform.security.upload;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.Set;
 
 /**
  * 上传文件的"魔数"（文件头签名）校验——安全策略第 3 条"文件安全校验"的核心一环。
@@ -34,9 +38,6 @@ public final class FileSignatureValidator {
             (byte) 0xA1, (byte) 0xB1, 0x1A, (byte) 0xE1};
     private static final byte[] EBML = {0x1A, 0x45, (byte) 0xDF, (byte) 0xA3};
     private static final byte[] FTYP = {'f', 't', 'y', 'p'};
-
-    /** 纯文本类：没有魔数，只能检查"确实是文本"。 */
-    public static final Set<String> TEXT_EXTENSIONS = Set.of("txt", "md");
 
     private FileSignatureValidator() {
     }

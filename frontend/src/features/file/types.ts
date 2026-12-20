@@ -1,6 +1,10 @@
 ﻿/**
  * 文件模块类型定义（B：前端上传引擎）
  *
+ * 【精读】所属任务：文件分片与断点续传（前端类型契约）。
+ * 【精读】重点看四个类型：UploadTask 是给页面渲染的任务快照；TaskContext（在 uploader.ts）才是引擎内部状态；UploadSession 里的 uploadedParts/missingParts 是断点续传的权威依据；UploadStatus 是任务状态机的取值集合。
+ * 【精读】FileScene 对齐后端 FileService.SCENES；FileApiPort 是上传引擎依赖的最小接口，方便单元测试替换。
+ *
  * 字段名对齐后端：
  * - `com.group4.kaoyan.modules.file.entity.FileObject`
  * - `com.group4.kaoyan.modules.file.entity.FileUploadSession`
@@ -17,18 +21,6 @@ export type FileScene =
   | 'KNOWLEDGE_DOCUMENT'
   | 'CHAT_ATTACHMENT'
 
-/** 场景枚举（下拉框 / 校验用） */
-export const FILE_SCENES: readonly FileScene[] = [
-  'AVATAR',
-  'QUESTION_IMAGE',
-  'STUDY_MATERIAL',
-  'KNOWLEDGE_DOCUMENT',
-  'CHAT_ATTACHMENT',
-]
-
-/** 后端 @RequestParam 的默认场景 */
-export const DEFAULT_FILE_SCENE: FileScene = 'STUDY_MATERIAL'
-
 /** 上传任务状态（前端状态机，与后端会话状态分开看） */
 export type UploadStatus =
   | 'WAITING'
@@ -39,18 +31,6 @@ export type UploadStatus =
   | 'COMPLETED'
   | 'FAILED'
   | 'CANCELLED'
-
-/** 状态 -> 中文文案 */
-export const UPLOAD_STATUS_TEXT: Record<UploadStatus, string> = {
-  WAITING: '等待中',
-  HASHING: '计算校验值',
-  UPLOADING: '上传中',
-  PAUSED: '已暂停',
-  MERGING: '合并中',
-  COMPLETED: '已完成',
-  FAILED: '失败',
-  CANCELLED: '已取消',
-}
 
 /** 文件对象（后端 FileObject，只读元数据，不含 MinIO 内部地址） */
 export interface FileObject {
@@ -64,21 +44,6 @@ export interface FileObject {
   /** READY / FAILED */
   status: string
   createTime: string
-}
-
-/** 分页结构，对齐 R.PageData（snake_case） */
-export interface FilePage {
-  list: FileObject[]
-  total: number
-  page_num: number
-  page_size: number
-}
-
-/** 文件列表查询参数 */
-export interface FileListQuery {
-  scene?: FileScene
-  page?: number
-  size?: number
 }
 
 /** 上传会话状态，对齐 FileUploadSession 常量 */

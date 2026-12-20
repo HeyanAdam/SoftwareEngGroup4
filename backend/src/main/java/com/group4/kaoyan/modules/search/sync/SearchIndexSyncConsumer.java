@@ -15,6 +15,10 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 
+// [精读] 所属任务：全文检索（索引同步事件消费者）。
+// [精读] 文件定位：@RabbitListener 监听 SEARCH_INDEX_QUEUE；先写 ConsumeLog 做 messageId 幂等（DONE 直接 ack，IN_FLIGHT 跳过）；handle 分发给 SearchIndexService 的同步/删除/重建方法。
+// [精读] 重试策略：失败最多重试 3 次，投递到延迟重试队列（DLX_EXCHANGE + SEARCH_RETRY_ROUTING_KEY），超限标记死信并 basicReject；投递重试消息失败则 basicNack requeue。
+// [精读] 答辩要点：搜索索引最终一致——业务事务成功即返回，索引同步异步追平；同步失败不会回滚业务数据。
 /**
  * 搜索索引消费者：messageId 幂等；失败前 3 次进延迟重试队列，超限 reject 进死信。
  * 同步失败只影响索引，不回滚已成功的业务数据；重试成功后索引自然追平。
@@ -31,6 +35,7 @@ public class SearchIndexSyncConsumer {
     private final SearchIndexService indexService;
     private final RabbitTemplate rabbitTemplate;
 
+    // [精读] 消费主流程：幂等检查 → handle(event) 写 ES → 成功记日志并 ack；失败记日志后按 retryCount 决定投递重试队列或进死信。
     @RabbitListener(queues = RabbitTopologyConfig.SEARCH_INDEX_QUEUE)
     public void consume(SearchSyncEvent event, Message message, Channel channel) throws IOException {
         long deliveryTag = message.getMessageProperties().getDeliveryTag();
@@ -84,6 +89,7 @@ public class SearchIndexSyncConsumer {
         }
     }
 
+    // [精读] 事件分发：按 eventType 调 SearchIndexService 对应方法；未知事件类型抛异常进入重试/死信流程。
     private void handle(SearchSyncEvent event) {
         if (event == null || event.eventType() == null) {
             throw new IllegalArgumentException("搜索事件为空");

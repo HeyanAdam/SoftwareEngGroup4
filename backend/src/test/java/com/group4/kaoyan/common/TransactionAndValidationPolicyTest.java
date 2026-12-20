@@ -57,8 +57,10 @@ class TransactionAndValidationPolicyTest {
                 if (line.contains("@Valid @RequestBody")) {
                     continue;
                 }
-                // 文档注释和两个原始文本导入接口不走 DTO/Bean Validation。
-                if (line.trim().startsWith("*") || line.contains("@RequestBody String body")) {
+                // 文档注释、行注释和两个原始文本导入接口不走 DTO/Bean Validation。
+                String trimmed = line.trim();
+                if (trimmed.startsWith("*") || trimmed.startsWith("//")
+                        || line.contains("@RequestBody String body")) {
                     continue;
                 }
                 violations.add(file + " " + line.trim());

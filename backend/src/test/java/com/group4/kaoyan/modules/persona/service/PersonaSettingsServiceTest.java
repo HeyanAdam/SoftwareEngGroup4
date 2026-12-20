@@ -54,27 +54,25 @@ class PersonaSettingsServiceTest {
         assertEquals("GENTLE", vo.mode());
         assertEquals(Boolean.TRUE, vo.voiceEnabled());
         assertEquals(Boolean.TRUE, vo.autoRead());
-        assertEquals(Boolean.TRUE, vo.autoMoveEnabled(), "没有记录时 autoMoveEnabled 必须默认 true");
         assertEquals(0, new BigDecimal("0.95").compareTo(vo.speechRate()));
-        assertEquals("DEFAULT", vo.avatarStyle());
         verify(mapper, never()).insert(any());
     }
 
     @Test
-    @DisplayName("保存 autoMoveEnabled=false 后再次读取仍为 false")
-    void persistsFalseAutoMove() {
+    @DisplayName("保存 autoRead=false 后再次读取仍为 false")
+    void persistsFalseAutoRead() {
         when(mapper.selectByUserId(USER_ID)).thenReturn(null);
 
         service.saveSettings(USER_ID, new PersonaSettingsDTO(
-                null, null, null, Boolean.FALSE, null, null));
+                null, null, Boolean.FALSE, null));
 
         ArgumentCaptor<UserPersonaSetting> captor = ArgumentCaptor.forClass(UserPersonaSetting.class);
         verify(mapper).insert(captor.capture());
         UserPersonaSetting inserted = captor.getValue();
-        assertEquals(0, inserted.getAutoMoveEnabled());
+        assertEquals(0, inserted.getAutoRead());
 
         when(mapper.selectByUserId(USER_ID)).thenReturn(inserted);
-        assertEquals(Boolean.FALSE, service.getSettings(USER_ID).autoMoveEnabled());
+        assertEquals(Boolean.FALSE, service.getSettings(USER_ID).autoRead());
     }
 
     @Test
@@ -86,17 +84,15 @@ class PersonaSettingsServiceTest {
         row.setPersonaMode("GENTLE");
         row.setVoiceEnabled(1);
         row.setAutoRead(0);
-        row.setAutoMoveEnabled(0);
         row.setSpeechRate(new BigDecimal("0.80"));
-        row.setAvatarStyle("DEFAULT");
         when(mapper.selectByUserId(USER_ID)).thenReturn(row);
 
         PersonaSettingsVO vo = service.saveSettings(USER_ID, new PersonaSettingsDTO(
-                "STRICT", null, null, null, null, null));
+                "STRICT", null, null, null));
 
         assertEquals("STRICT", vo.mode());
+        assertEquals(Boolean.TRUE, vo.voiceEnabled());
         assertEquals(Boolean.FALSE, vo.autoRead());
-        assertEquals(Boolean.FALSE, vo.autoMoveEnabled());
         assertEquals(0, new BigDecimal("0.80").compareTo(vo.speechRate()));
         verify(mapper).updateByUserId(row);
         verify(mapper, never()).insert(any());
@@ -107,7 +103,7 @@ class PersonaSettingsServiceTest {
     void rejectsUnknownMode() {
         when(mapper.selectByUserId(anyLong())).thenReturn(null);
         BizException e = assertThrows(BizException.class, () -> service.saveSettings(USER_ID,
-                new PersonaSettingsDTO("HARD", null, null, null, null, null)));
+                new PersonaSettingsDTO("HARD", null, null, null)));
         assertEquals(ErrorCode.PARAM_INVALID, e.getCode());
     }
 
@@ -116,21 +112,12 @@ class PersonaSettingsServiceTest {
     void rejectsSpeechRateOutOfRange() {
         when(mapper.selectByUserId(anyLong())).thenReturn(null);
         BizException low = assertThrows(BizException.class, () -> service.saveSettings(USER_ID,
-                new PersonaSettingsDTO(null, null, null, null, new BigDecimal("0.50"), null)));
+                new PersonaSettingsDTO(null, null, null, new BigDecimal("0.50"))));
         assertEquals(ErrorCode.PARAM_INVALID, low.getCode());
 
         BizException high = assertThrows(BizException.class, () -> service.saveSettings(USER_ID,
-                new PersonaSettingsDTO(null, null, null, null, new BigDecimal("1.80"), null)));
+                new PersonaSettingsDTO(null, null, null, new BigDecimal("1.80"))));
         assertEquals(ErrorCode.PARAM_INVALID, high.getCode());
-    }
-
-    @Test
-    @DisplayName("MVP 阶段只允许 DEFAULT 样式，其余返回 400")
-    void rejectsUnsupportedAvatarStyle() {
-        when(mapper.selectByUserId(anyLong())).thenReturn(null);
-        BizException e = assertThrows(BizException.class, () -> service.saveSettings(USER_ID,
-                new PersonaSettingsDTO(null, null, null, null, null, "ANIME")));
-        assertEquals(ErrorCode.PARAM_INVALID, e.getCode());
     }
 
     @Test
@@ -139,6 +126,6 @@ class PersonaSettingsServiceTest {
         when(mapper.selectByUserId(USER_ID)).thenReturn(null);
         PersonaSettingsVO vo = service.saveSettings(USER_ID, null);
         assertEquals("GENTLE", vo.mode());
-        assertTrue(vo.autoMoveEnabled());
+        assertTrue(vo.autoRead());
     }
 }

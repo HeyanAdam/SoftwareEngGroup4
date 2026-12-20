@@ -118,6 +118,12 @@
 </template>
 
 <script setup lang="ts">
+// [精读] 所属任务：全文检索（前端搜索页，也就是侧栏「资料」/learn/docs 对应的真实页面）。
+// [精读] 页面职责：一个组件同时承担搜索首页与结果页；负责 URL query ↔ 页面状态同步、调用 /search、/search/suggestions、/search/subjects、游标翻页、筛选、结果抽屉。
+// [精读] 核心状态：activeQuery（已生效并写入 URL 的查询）、keyword（输入框草稿，不同步生效直到提交）、cursorStack（上一页游标栈，因为 search_after 只能向后翻）、spellSuggestion/autoCorrected（服务端纠错结果）。
+// [精读] 请求竞态处理：搜索与联想各用一个自增序号 + AbortController，响应回来若序号不是最新直接丢弃，避免慢请求覆盖新结果。
+// [精读] 易混：URL 才是查询条件的唯一来源（刷新/前进后退可恢复）；直接改 keyword 不会触发搜索，必须经 submitSearch → navigateQuery → URL 变化 → applyQuery → runSearch。
+// [精读] 边界：结果卡片点击只打开详情抽屉（抽屉内提示去知识库看全文）；“问 AI”只带 q/source 跳到 /learn/qa，当前 ChatPage 未读取该 query。
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppAsyncState from '../../shared/components/AppAsyncState.vue'
@@ -264,6 +270,7 @@ function resetResults(): void {
   cursorStack.value = []
 }
 
+// [精读] 搜索请求唯一入口：token 机制丢弃过期响应；自动纠错标记、纠错建议词都来自后端响应（suggestion/autoCorrected）；若后端报 cursor 非法，清空游标栈从第一页自动重查一次（retried 防死循环）。
 /** 请求一页结果；cursor 为空即首屏 */
 async function runSearch(cursor: string | null, retried = false): Promise<void> {
   const token = (searchSeq += 1)
@@ -306,6 +313,7 @@ async function runSearch(cursor: string | null, retried = false): Promise<void> 
   }
 }
 
+// [精读] URL → 页面状态：无关键词时回到落地页（按科目浏览除外），有关键词才发起搜索；翻页时 cursor 来自 URL。
 /** 把 URL 的 query 落到页面状态并触发请求 */
 function applyQuery(next: SearchQuery): void {
   activeQuery.value = next
@@ -317,6 +325,7 @@ function applyQuery(next: SearchQuery): void {
   void runSearch(next.cursor ?? null)
 }
 
+// [精读] 页面写 URL 的统一出口：条件没变时直接本地 applyQuery（watch 不会触发），变了才 router.push，之后由 watch(route.query) 驱动搜索。
 /** 写 URL；目标地址与当前一致时直接本地执行，避免 watch 不触发 */
 function navigateQuery(next: SearchQuery): void {
   const location = { path: '/search', query: buildSearchLocation(next) }
@@ -417,6 +426,7 @@ function handleClearRecent(): void {
   recent.value = clearRecentSearches()
 }
 
+// [精读] 下一页：把“当前页所依据的游标”压入 cursorStack，带上 nextCursor 写回 URL；因为 search_after 不能反向，只能靠栈回退。
 function goNext(): void {
   if (!hasMore.value || !nextCursor.value || loading.value) return
   cursorStack.value.push(activeQuery.value.cursor ?? null)
@@ -427,6 +437,7 @@ function goNext(): void {
   })
 }
 
+// [精读] 上一页：从 cursorStack 弹出上一页游标（空表示第 1 页），用它重新查；栈空时不可再回退。
 function goPrev(): void {
   if (loading.value || pageIndex.value <= 1) return
   const previousCursor = cursorStack.value.length ? cursorStack.value.pop() ?? null : null
@@ -446,6 +457,7 @@ function openDetail(item: SearchItem): void {
   drawerOpen.value = true
 }
 
+// [精读] 跳答疑：只传 query.q 与 source=search，不直接调用聊天接口；注意 ChatPage 目前未消费这两个参数，此按钮目前仅完成页面跳转。
 function askAi(item: SearchItem): void {
   void router.push({
     name: 'Chat',
@@ -476,6 +488,7 @@ async function loadSubjects(): Promise<void> {
   }
 }
 
+// [精读] 联想防抖：输入 <2 个字符不发请求；300ms 内连续输入只保留最后一次；token 机制与 AbortController 丢弃过期联想响应；纠错项由后端排在第一位，前端不再自造。
 /** 联想：300 ms 防抖 + 至少 2 个字符（契约 §5.2） */
 function scheduleSuggestions(value: string): void {
   if (suggestTimer) {
@@ -517,17 +530,18 @@ async function requestSuggestions(word: string): Promise<void> {
   }
 }
 
+// [精读] 点联想项：知识点联想会附带 knowledgePointId 直接变成筛选条件；非知识点联想（资料/纠错）不带知识点，清空旧知识点筛选避免条件残留；写入最近搜索（localStorage），清空游标栈后回到第 1 页。
 function handleSuggestionSelect(item: SuggestionItem): void {
   const pointId =
     item.kind === 'KNOWLEDGE_POINT' && item.knowledgePointId ? item.knowledgePointId : null
-  if (pointId) knowledgePointName.value = item.text
+  knowledgePointName.value = pointId ? item.text : ''
   recent.value = pushRecentSearch(item.text)
   cursorStack.value = []
   navigateQuery({
     ...activeQuery.value,
     q: item.text.trim(),
     autoCorrect: true,
-    knowledgePointId: pointId ?? activeQuery.value.knowledgePointId,
+    knowledgePointId: pointId,
     cursor: null,
     page: 1,
   })

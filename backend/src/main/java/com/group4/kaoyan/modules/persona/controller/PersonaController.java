@@ -1,3 +1,7 @@
+// [精读] 所属任务：AI 数字人（后端接口层）。
+// [精读] 文件定位：/api/v1/persona 下 5 个接口，只收参数、校验权限、取 SecurityUtils.currentUserId() 调 Service，不写 SQL、不拼文案、不算连签。
+// [精读] 接口清单：GET /settings（读，无记录返回默认值）| PUT /settings（PERSONA_UPDATE，空字段沿用原值）| GET /overview（页面唯一总请求：设置+问候+打卡+今日任务）| PUT /checkins/today（当天 upsert，天然幂等不用 Idempotency-Key）| GET /checkins（日历，缺省 30 天、最长 92 天）。
+// [精读] 易混：读接口要 persona:view，写接口要 persona:update；userId 永远取自登录态，不接受前端传；body 标 required=false 表示空 body 也走 Service 默认值逻辑，不是缺参数报错。
 package com.group4.kaoyan.modules.persona.controller;
 
 import jakarta.validation.Valid;

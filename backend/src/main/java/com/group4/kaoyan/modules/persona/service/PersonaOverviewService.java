@@ -16,6 +16,10 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 
+// [精读] 所属任务：AI 数字人（前端 /persona 页面的唯一总数据组装）。
+// [精读] 文件定位：把四块拼成一个 PersonaOverviewVO：设置（PersonaSettingsService）、今日任务汇总（StudyPlanService.today）、打卡统计（PersonaCheckinService.stats）、问候语（PersonaGreetingService）。
+// [精读] 核心链路：todayTasks=summary.totalTasks、completedTasks=summary.completedTasks；overdueCount 用 tasks 里 overdue=true 的数量；estimatedMinutes 排除 CANCELLED 任务后累加 estimatedMinutes（null 记 0）——这些数后端算好，前端只展示。
+// [精读] 易混：任务数据必须走 StudyPlanService.today 而不是直接查 StudyTaskMapper（模块间只通过 Service）；time 取 LocalTime.now(studyClock)，用于问候语时段判断。
 /**
  * 数字人总览 Service。契约 §4.4、§8.4。
  *

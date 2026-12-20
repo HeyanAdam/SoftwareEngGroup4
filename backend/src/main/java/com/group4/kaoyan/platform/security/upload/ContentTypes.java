@@ -1,3 +1,6 @@
+// [精读] 所属任务：文件分片与断点续传（上传安全校验：服务端 MIME 映射）。
+// [精读] 文件定位：扩展名 → 标准 Content-Type 的白名单表，FileService 写入 MinIO 和文件表时使用；未知扩展名落到 application/octet-stream（浏览器下载而不是内联渲染）。
+// [精读] 答辩要点：Content-Type 由服务端按扩展名决定，不信任客户端上传的声明值，防“真 PNG 声明 text/html 导致存储型 XSS”。
 package com.group4.kaoyan.platform.security.upload;
 
 /**

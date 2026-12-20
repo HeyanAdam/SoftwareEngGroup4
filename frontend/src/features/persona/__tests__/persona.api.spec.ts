@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   adaptCheckinResult,
   adaptOverview,
@@ -9,6 +9,10 @@ import {
   normalizeCheckinMood,
   normalizePersonaMode,
 } from '../api/persona.api'
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('枚举归一', () => {
   it('后端大写与文档写法都能接受，统一成小写', () => {
@@ -31,7 +35,7 @@ describe('枚举归一', () => {
 })
 
 describe('adaptSettings 字段归一', () => {
-  it('按 PersonaSettingsVO 的 camelCase 解析，忽略已废弃的巡游与形象字段', () => {
+  it('按 PersonaSettingsVO 的 camelCase 解析，忽略未声明的多余字段', () => {
     const settings = adaptSettings({
       mode: 'SCHOLAR',
       voiceEnabled: true,
@@ -58,7 +62,7 @@ describe('adaptSettings 字段归一', () => {
     expect(settings).toEqual({
       mode: 'gentle',
       voiceEnabled: true,
-      autoRead: false,
+      autoRead: true,
       speechRate: 0.95,
     })
   })
@@ -88,6 +92,14 @@ describe('adaptOverview / adaptCheckinResult', () => {
     expect(result.mood).toBe('low')
     expect(result.studyMinutes).toBe(75)
     expect(result.checkedIn).toBe(true)
+  })
+
+  it('打卡结果缺 checkinDate 时用本地日期，不用 UTC 日期', () => {
+    vi.useFakeTimers()
+    // 本地时间凌晨 1 点：UTC 日期仍是前一天
+    vi.setSystemTime(new Date(2026, 0, 2, 1, 0, 0))
+    const result = adaptCheckinResult({}, { mood: 'good' })
+    expect(result.checkinDate).toBe('2026-01-02')
   })
 })
 

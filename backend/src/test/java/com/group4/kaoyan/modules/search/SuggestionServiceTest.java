@@ -21,6 +21,7 @@ import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -93,6 +94,29 @@ class SuggestionServiceTest {
 
         assertEquals("<em>二重</em>积分的计算", response.items().get(0).highlight());
         assertEquals("二重积分的计算", response.items().get(0).text());
+    }
+
+    @Test
+    @DisplayName("科目参数大小写/空白先归一再用于 contexts 与纠错词表")
+    void subjectNormalizedBeforeQuery() throws Exception {
+        when(client.search(anyString(), anyMap()))
+                .thenReturn(objectMapper.readTree("{\"suggest\":{\"items\":[]}}"));
+
+        service.suggest(1L, "栈", "math1");
+        service.suggest(1L, "栈", "  ");
+
+        ArgumentCaptor<Map<String, Object>> body = ArgumentCaptor.forClass(Map.class);
+        verify(client, times(2)).search(anyString(), body.capture());
+        Map<?, ?> first = (Map<?, ?>) ((Map<?, ?>) body.getAllValues().get(0)
+                .get("suggest")).get("items");
+        assertEquals(List.of("MATH1"),
+                ((Map<?, ?>) ((Map<?, ?>) first.get("completion")).get("contexts")).get("subject"));
+        Map<?, ?> second = (Map<?, ?>) ((Map<?, ?>) body.getAllValues().get(1)
+                .get("suggest")).get("items");
+        assertEquals(List.of("MATH1", "CS408"),
+                ((Map<?, ?>) ((Map<?, ?>) second.get("completion")).get("contexts")).get("subject"));
+        verify(correctionService).correct("栈", "MATH1");
+        verify(correctionService).correct("栈", "ALL");
     }
 
     @Test

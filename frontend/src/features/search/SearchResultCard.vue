@@ -43,6 +43,9 @@
 </template>
 
 <script setup lang="ts">
+// [精读] 所属任务：全文检索（单条结果卡片）。
+// [精读] 展示：类型标签（讲义/知识卡/题目）、标题或 titleHighlight、snippet 摘要、知识点标签、题目难度；emit open（打开抽屉）、askAi（问 AI）、selectKnowledgePoint（点击知识点）。
+// [精读] 易混：卡片上的“开始练习”（题目）和“查看摘要”（资料）最终都调用 openDetail 打开同一个抽屉，并没有直接跳转到做题页；题目结果不包含答案/解析。
 import { computed } from 'vue'
 import AppStatusTag from '../../shared/components/AppStatusTag.vue'
 import HighlightText from './components/HighlightText.vue'

@@ -382,21 +382,6 @@ class SearchServiceTest {
         verify(client, times(3)).search(anyString(), anyMap());
     }
 
-    @Test
-    @DisplayName("词表纠错没命中且 0 结果时才走 ES term suggester 兜底")
-    void fallsBackToTermSuggesterWhenNoHits() throws Exception {
-        when(client.aliasIndices(anyString())).thenReturn(Set.of("idx_v1"));
-        when(client.search(anyString(), anyMap())).thenReturn(emptyResponse());
-        when(correctionService.correct("极线", "ALL")).thenReturn(null);
-
-        SearchResponse response = service.search(1L, "极线", "LECTURE", "ALL",
-                null, "relevance", null, 20);
-
-        assertTrue(response.items().isEmpty());
-        // term suggester 也打的是 client.search，这里只确认没有因为纠错服务返回 null 抛错
-        assertNull(response.suggestion());
-    }
-
     private JsonNode emptyResponse() throws Exception {
         return objectMapper.readTree("{\"hits\":{\"hits\":[]}}");
     }

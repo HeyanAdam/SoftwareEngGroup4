@@ -66,6 +66,9 @@
 </template>
 
 <script setup lang="ts">
+// [精读] 所属任务：全文检索（结果详情抽屉）。
+// [精读] 展示：命中片段（已清洗高亮）、科目/类型/更新时间/难度等元数据、可点击的知识点标签；底部主按钮“问 AI / 去 AI 答疑”emit askAi 给 SearchPage。
+// [精读] 边界：抽屉不展示资料全文，只提示“原资料正文请在知识库页面查看”；也不直接跳做题页。
 import { computed } from 'vue'
 import AppStatusTag from '../../../shared/components/AppStatusTag.vue'
 import HighlightText from './HighlightText.vue'

@@ -11,6 +11,10 @@ import org.springframework.stereotype.Service;
 
 import java.util.UUID;
 
+// [精读] 所属任务：全文检索（索引同步事件生产者）。
+// [精读] 文件定位：被 DocumentAdminService / QuestionAdminService / KnowledgeService 在业务写库的同一本地事务中调用；不直接发 MQ，而是写 sys_message_outbox，由 Outbox 定时任务投递到 RabbitMQ。
+// [精读] 方法：materialUpsert/materialDelete（资料文档）、questionUpsert/questionDelete（题目）、reindex（知识库/全量重建请求）；bizKey 以 MATERIAL:/QUESTION:/REINDEX: 开头，便于追踪与幂等。
+// [精读] 易混：这里“写 outbox”而不是“发消息”是保证业务与事件同事务（业务回滚事件一起回滚）；真正的 RabbitMQ 交换机/路由键配置见 RabbitTopologyConfig。
 /**
  * 搜索事件生产者：只写 sys_message_outbox，由 Outbox 定时任务统一投 RabbitMQ。
  *

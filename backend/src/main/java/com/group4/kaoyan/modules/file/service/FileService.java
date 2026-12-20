@@ -18,7 +18,7 @@ import com.group4.kaoyan.platform.storage.StorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -36,6 +36,12 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
+// [精读] 所属任务：文件分片与断点续传（后端核心业务）。
+// [精读] 文件定位：文件模块唯一业务实现，负责直传/秒传、分片会话、分片上传、合并、取消、过期清理、下载、删除。
+// [精读] 直传链路 upload：场景与 ≤50MB 校验 → 扩展名白名单 → 读前 16 字节魔数校验 → 压缩包/Office 查宏/压缩炸弹/zip slip → 算 SHA-256 → 秒传命中（同用户+同内容+同场景的 READY 文件）直接返回 → 服务端定 Content-Type → 先传 MinIO 再写 file_object（写库失败删对象）。秒传在校验之后，避免绕过本次类型校验或复用别的场景记录。
+// [精读] 分片链路：initSession 校验分片大小 1MB~100MB、片数 ≤10000，生成临时前缀 tmp/{scene}/{userId}/{uuid} 存入会话 object_key；uploadPart 每片存为独立对象 p{n} 并 upsert file_upload_part；complete 先 tryStartMerging 抢占合并权 → 校验缺片 → composeObject 合成正式对象 → 合并后再做一次魔数与压缩包校验（分片是绕过直传校验的通道）→ 事务内写 file_object + markCompleted（并检查返回值）→ 提交成功后删除分片对象与分片行。
+// [精读] 断点续传关键：init/get/uploadPart 都调用 applyPartProgress 把 uploadedParts 与 missingParts（不落库的响应字段）返回给前端，前端只补缺片。
+// [精读] 易混：秒传按 (ownerUserId, sha256, scene) 复用同场景已有 READY 文件（命中前仍会完成本次类型/内容校验）；partHash 只落库不校验；重复 complete 幂等返回已完成文件（且校验 scene 与初始化时一致）；取消与完成都会立即清理 MinIO 分片对象，失败会话保留分片可重试合并、过期后由定时清理兜底（selectExpired 覆盖 INIT/UPLOADING/FAILED）；删除文件先删对象再逻辑删除，避免删对象失败后重试 404。
 /**
  * 文件持久化：小文件直传、秒传、分片上传、下载与删除。
  *
@@ -85,11 +91,14 @@ public class FileService {
     private final UploadSessionMapper sessionMapper;
     private final UploadPartMapper partMapper;
     private final StorageService storageService;
+    /** 仅用于把「写 file_object + markCompleted」放进同一个本地事务；对象存储操作仍在事务外。 */
+    private final TransactionTemplate transactionTemplate;
     /** 病毒扫描扩展点：默认是空实现（available=false 时直接跳过，不白读文件）。 */
     private final MalwareScanner malwareScanner;
 
     // ============ 小文件直传 / 秒传 ============
 
+    // [精读] 直传入口：≤50MB 走这里（超限 413）；filename 只取末尾文件名并截断 255，防路径穿越；hash 算不出来（null）时跳过秒传但不阻断上传。
     public FileObject upload(Long userId, String scene, MultipartFile file) {
         requireScene(scene);
         if (file == null || file.isEmpty()) {
@@ -99,24 +108,25 @@ public class FileService {
             throw new BizException(413, "文件超过 50MB，请使用分片上传");
         }
         String filename = safeFilename(file.getOriginalFilename());
-        String hash = sha256Of(file);
-
-        // 秒传：同用户同内容已有 READY 文件，直接复用元数据，不再写对象
-        if (hash != null) {
-            FileObject existing = fileObjectMapper.selectByOwnerAndHash(userId, hash);
-            if (existing != null) {
-                log.info("秒传命中 userId={} fileId={}", userId, existing.getId());
-                return existing;
-            }
-        }
-
         String ext = extensionOf(filename);
+        // 先完成本次上传的类型与内容校验：秒传不能绕过扩展名白名单/魔数校验，也不能复用其他场景的记录
         requireAllowedExtension(scene, ext);
         // 安全策略第 3 条：扩展名只是"声明"，必须读文件头确认内容真是这个类型。
         // 否则把 shell.html 改名成 a.png 就能绕过上面的白名单。
         requireMatchingSignature(ext, file);
         // 安全策略第 3 条补充：压缩包/Office 文档还要看包里有没有宏、是不是压缩炸弹
         requireSafeArchiveContent(ext, file, filename);
+
+        // 秒传：同用户同内容同场景已有 READY 文件，直接复用元数据，不再写对象
+        String hash = sha256Of(file);
+        if (hash != null) {
+            FileObject existing = fileObjectMapper.selectByOwnerAndHash(userId, hash, scene);
+            if (existing != null) {
+                log.info("秒传命中 userId={} fileId={}", userId, existing.getId());
+                return existing;
+            }
+        }
+
         String objectKey = buildObjectKey(scene, userId, ext);
         // 安全策略第 3 条：Content-Type 由服务端按扩展名决定，不采信客户端声明值。
         // 客户端可声明 text/html 让浏览器把上传的图片当网页渲染（存储型 XSS）。
@@ -170,6 +180,7 @@ public class FileService {
                                      Integer partSize, String fileHash, String scene) {
     }
 
+    // [精读] 初始化会话：只校验并落库，不接收任何分片；partCount = ceil(fileSize/partSize)，会话有效期 24 小时；object_key 此时存的是临时前缀 tmp/...，合并成功后才替换成正式 key。
     public FileUploadSession initSession(Long userId, InitSessionCommand command) {
         if (command == null) {
             throw new BizException("初始化参数不能为空");
@@ -217,6 +228,7 @@ public class FileService {
         return applyPartProgress(session, partMapper.selectUploadedNumbers(sessionId));
     }
 
+    // [精读] 分片上传：只有 INIT/UPLOADING 状态可传；分片序号必须在 1..partCount；分片字节数必须严格等于期望值（前 n-1 片=partSize，最后一片=剩余字节）；上传失败/写库失败都会删除刚写入的分片对象，允许前端重传。
     public FileUploadSession uploadPart(Long userId, Long sessionId, Integer partNumber,
                                         MultipartFile part, String partHash) {
         FileUploadSession session = requireSession(userId, sessionId);
@@ -267,9 +279,14 @@ public class FileService {
         return applyPartProgress(session, uploadedParts);
     }
 
+    // [精读] 合并流程：⓪scene 必须与 initSession 时一致（tmp 前缀）且扩展名在白名单内；①已完成则按正式 object_key 幂等返回旧文件；②缺片返回 409 与缺失序号；③tryStartMerging 原子抢占合并权（允许 INIT/UPLOADING/FAILED，失败会话保留分片可重试）防并发重复合并；④MinIO composeObject 按序号合并分片；⑤合并后再次魔数+压缩包安全校验（失败删成品并置 FAILED）；⑥事务内写 file_object 与 markCompleted（检查返回值，失败同样删成品并置 FAILED）；⑦提交成功后清理分片对象与分片行。
     public FileObject complete(Long userId, Long sessionId, String scene) {
         FileUploadSession session = requireSession(userId, sessionId);
         requireScene(scene);
+        String ext = extensionOf(session.getOriginalFilename());
+        // 场景必须与 initSession 时一致（object_key 的 tmp/{scene}/{userId}/ 前缀就是初始化场景），防止换场景完成合并
+        requireSceneMatchesSession(session, scene, userId);
+        requireAllowedExtension(scene, ext);
         if (FileUploadSession.STATUS_COMPLETED.equals(session.getStatus())
                 && session.getObjectKey() != null && !session.getObjectKey().startsWith("tmp/")) {
             // 重复 complete：按已完成的对象键找回记录，不重复合并
@@ -289,7 +306,6 @@ public class FileService {
             throw new BizException(409, "会话正在合并或已完成，请勿重复提交");
         }
 
-        String ext = extensionOf(session.getOriginalFilename());
         String finalKey = buildObjectKey(scene, userId, ext);
         List<String> partKeys = new ArrayList<>();
         for (FileUploadPart part : partMapper.selectBySession(sessionId)) {
@@ -332,23 +348,37 @@ public class FileService {
         file.setDeleted(0);
         EntityTimestamps.fillOnInsert(file);
         try {
-            fileObjectMapper.insert(file);
-            sessionMapper.markCompleted(sessionId, finalKey);
+            // 两步写库要么都成功要么都回滚：避免「有 file_object 记录但会话未完成」的中间态
+            transactionTemplate.execute(status -> {
+                fileObjectMapper.insert(file);
+                if (sessionMapper.markCompleted(sessionId, finalKey) == 0) {
+                    // 会话状态被并发改变（正常流程下不会发生：tryStartMerging 已抢占 MERGING）
+                    throw new BizException(409, "会话状态已变化，合并结果已放弃");
+                }
+                return null;
+            });
+        } catch (BizException e) {
+            // 事务已回滚：删掉成品对象，不覆盖会话当前状态
+            deleteObjectQuietly(finalKey);
+            throw e;
         } catch (RuntimeException e) {
-            storageService.delete(finalKey);
+            deleteObjectQuietly(finalKey);
             sessionMapper.updateStatus(sessionId, FileUploadSession.STATUS_FAILED);
             throw new BizException(500, "文件记录写入失败：" + e.getMessage());
         }
+        // 合并成功后立即清理 tmp 前缀下的分片对象与分片行，避免长期占用对象存储
+        removePartsQuietly(sessionId);
         log.info("分片合并完成 sessionId={} fileId={} size={}", sessionId, file.getId(), file.getFileSize());
         return file;
     }
 
+    // [精读] 取消：只有 INIT/UPLOADING/FAILED 能取消成功（MERGING 正在合并，不允许取消），置 CANCELLED 后立即删除分片对象与分片记录行。
     public void cancelSession(Long userId, Long sessionId) {
         FileUploadSession session = requireSession(userId, sessionId);
         if (sessionMapper.cancel(sessionId) == 0) {
             throw new BizException(409, "当前会话状态不允许取消：" + session.getStatus());
         }
-        partMapper.deleteBySession(sessionId);
+        removePartsQuietly(sessionId);
     }
 
     // ============ 查询 / 下载 / 删除 ============
@@ -375,10 +405,11 @@ public class FileService {
 
     public void delete(Long userId, Long fileId) {
         FileObject file = requireReadyFile(userId, fileId);
+        // 先删对象再逻辑删除：删除对象失败时记录仍在可重试；MinIO 删除不存在的对象也返回成功，重试安全
+        storageService.delete(file.getObjectKey());
         if (fileObjectMapper.logicDelete(fileId, userId) == 0) {
             throw new BizException(404, "文件不存在");
         }
-        storageService.delete(file.getObjectKey());
     }
 
     public FileObject getOwned(Long userId, Long fileId) {
@@ -389,6 +420,7 @@ public class FileService {
         return file;
     }
 
+    // [精读] 过期清理（UploadCleanupJob 每 10 分钟触发）：查 INIT/UPLOADING/FAILED 且 expires_at 已过的会话，逐个删 MinIO 分片对象 → 删分片行 → cancel 会话；单条异常只 warn，下一轮重试。
     /**
      * 清理过期上传会话：取消会话并删除分片对象。
      * 按 id 逐条处理，重复执行无副作用（已取消/已完成的不再被选中）。
@@ -413,6 +445,37 @@ public class FileService {
         return handled;
     }
 
+    /**
+     * 尽力清理分片对象与分片记录行：单个对象删除失败只告警，不阻断取消/完成主流程。
+     * 分片对象在 tmp 前缀下，若残留不会被搜索/下载引用，但会占用对象存储。
+     */
+    private void removePartsQuietly(Long sessionId) {
+        try {
+            List<FileUploadPart> parts = partMapper.selectBySession(sessionId);
+            if (parts != null) {
+                for (FileUploadPart part : parts) {
+                    try {
+                        storageService.delete(part.getObjectKey());
+                    } catch (RuntimeException e) {
+                        log.warn("删除分片对象失败 sessionId={} key={}：{}",
+                                sessionId, part.getObjectKey(), e.getMessage());
+                    }
+                }
+            }
+            partMapper.deleteBySession(sessionId);
+        } catch (RuntimeException e) {
+            log.warn("清理上传分片失败 sessionId={}：{}", sessionId, e.getMessage());
+        }
+    }
+
+    private void deleteObjectQuietly(String objectKey) {
+        try {
+            storageService.delete(objectKey);
+        } catch (RuntimeException e) {
+            log.warn("删除合并成品对象失败 key={}：{}", objectKey, e.getMessage());
+        }
+    }
+
     private FileObject requireReadyFile(Long userId, Long fileId) {
         FileObject file = getOwned(userId, fileId);
         if (!"READY".equals(file.getStatus())) {
@@ -431,6 +494,7 @@ public class FileService {
 
     // ============ 内部工具 ============
 
+    // [精读] 断点续传响应协议：uploadedParts/missingParts 不是数据库列，只是返回给前端的临时字段，initSession / getSession / uploadPart 都经过这里计算。
     /**
      * 把数据库中的分片明细写到会话响应里。前端据此补传具体序号，
      * 不再依赖“数量相等”猜测缺哪一片。
@@ -443,6 +507,7 @@ public class FileService {
         return session;
     }
 
+    // [精读] 缺片 = [1..partCount] 减去已上传序号集合，返回完整差集（不止数量），前端按这些序号精确补片。
     private List<Integer> missingPartsOf(FileUploadSession session, List<Integer> uploadedParts) {
         Set<Integer> uploaded = Set.copyOf(uploadedParts);
         return IntStream.rangeClosed(1, session.getPartCount())
@@ -462,6 +527,17 @@ public class FileService {
     private void requireScene(String scene) {
         if (scene == null || !SCENES.contains(scene)) {
             throw new BizException(400, "文件场景非法：" + scene);
+        }
+    }
+
+    /** complete 传入的 scene 必须与初始化时一致：未完成会话看 tmp/{scene}/{userId}/ 前缀，已完成会话看正式键 {scene}/{userId}/ 前缀。 */
+    private static void requireSceneMatchesSession(FileUploadSession session, String scene, Long userId) {
+        String key = session.getObjectKey();
+        String prefix = FileUploadSession.STATUS_COMPLETED.equals(session.getStatus())
+                ? scene + "/" + userId + "/"
+                : "tmp/" + scene + "/" + userId + "/";
+        if (key == null || !key.startsWith(prefix)) {
+            throw new BizException(400, "上传场景与初始化时不一致");
         }
     }
 
@@ -565,6 +641,7 @@ public class FileService {
         }
     }
 
+    // [精读] 分片大小规则：非最后一片固定 partSize；最后一片 = fileSize - partSize*(partCount-1)，所以最后一片可以小于 partSize 但必须精确匹配。
     private long expectedPartSize(FileUploadSession session, int partNumber) {
         if (partNumber < session.getPartCount()) {
             return session.getPartSize();

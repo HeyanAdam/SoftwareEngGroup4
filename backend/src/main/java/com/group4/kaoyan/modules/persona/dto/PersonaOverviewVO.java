@@ -1,3 +1,6 @@
+// [精读] 所属任务：AI 数字人（DTO：GET /persona/overview 返回，前端唯一总数据）。
+// [精读] 字段来源：settings←PersonaSettingsService.getSettings；greeting←PersonaGreetingService；todayCheckedIn/currentStreakDays/weekCheckinCount←CheckinStatsVO；todayTaskCount/completedTaskCount/estimatedStudyMinutes←StudyPlanService.today().summary；overdueTaskCount 由 PersonaOverviewService 对 tasks 流过滤 overdue 统计。
+// [精读] 易混：与前端 types.ts 的 PersonaOverview 一一对应；settings 是嵌套的 PersonaSettingsVO，四个字段与前端 PersonaSettings 完全一致。
 package com.group4.kaoyan.modules.persona.dto;
 
 /**

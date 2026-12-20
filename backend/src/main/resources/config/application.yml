@@ -283,7 +283,6 @@ kaoyan:
     socket-timeout-ms: ${SEARCH_SOCKET_TIMEOUT_MS:3000}
     max-suggestions: 8
     max-snippet-fragments: 2
-    hot-search-days: ${SEARCH_HOT_SEARCH_DAYS:7}
     # 启动后读别名缺失时自动重建一次索引；ES 未就绪时在后台等待重试
     auto-init: ${SEARCH_AUTO_INIT:true}
     auto-init-retry-attempts: ${SEARCH_AUTO_INIT_RETRY_ATTEMPTS:60}
