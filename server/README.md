@@ -51,9 +51,9 @@ systemd 单元在 `server/gateway/llm-gateway.service`。
 1. 在 pc1 的 `/home/hyj/kaoyan/server/.env` 里改邮件段（键位与注释见 `server/.env.example`）：
    `MAIL_HOST` 换成服务商地址、`MAIL_PORT`、`MAIL_USERNAME`（发件邮箱）、`MAIL_PASSWORD`
    （Brevo / SMTP2GO 填 SMTP key，QQ 邮箱填授权码，都不是登录密码）、`MAIL_SMTP_AUTH=true`、
-   `MAIL_STARTTLS=true`、`MAIL_HELO_HOST`，`MAIL_FROM` 改成与 `MAIL_USERNAME` 一致且服务商后台
-   已验证的地址。服务商对照：Brevo `smtp-relay.brevo.com:587`｜SMTP2GO `mail.smtp2go.com:2525`｜
-   QQ 邮箱 `smtp.qq.com:587`。
+   `MAIL_STARTTLS=true`、`MAIL_HELO_HOST`（填服务商域名，QQ 用 `qq.com`），`MAIL_FROM` 改成与
+   `MAIL_USERNAME` 一致且服务商后台已验证的地址。服务商对照：Brevo `smtp-relay.brevo.com:587`｜
+   SMTP2GO `mail.smtp2go.com:2525`｜QQ 邮箱 `smtp.qq.com:587`。
 2. 重建后端容器（只改 `.env` 不重建不生效）：
 
    ```powershell
@@ -71,6 +71,24 @@ systemd 单元在 `server/gateway/llm-gateway.service`。
   `backend/`，`deploy/.env` 与 `deploy/mail.env` 都不会进容器，pc1 上只认 `server/.env`。
 - 密钥只写 pc1 的 `server/.env`（已被 `.gitignore` 忽略）。仓库是公开的，任何真实口令都不要进
   `.env.example`、文档或提交记录。
+- QQ 邮箱实测**只认 `AUTH LOGIN`，拒绝 `AUTH PLAIN`**（curl 复现 `curl: (67) Login denied`，
+  换 `--login-options AUTH=LOGIN` 后拿到 `235 Authentication successful`）。Jakarta Mail 默认会依次尝试
+  多种机制，所以在 `server/.env` 里再加一行钉住它：
+
+  ```dotenv
+  SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH_MECHANISMS=LOGIN
+  ```
+
+  这行走 Spring Boot 松散绑定，等价于 `spring.mail.properties.mail.smtp.auth.mechanisms`，
+  不用改 `application.yml`，也不用重建后端镜像。
+- 改完可以先不动后端，用 curl 单独验一次凭据（QQ 为例，`-K -` 让口令走 stdin、不进远端 argv）：
+
+  ```powershell
+  ssh pc1 "wsl -d Ubuntu-24.04 -e curl -sS -K -" < 本地的 curl 配置文件
+  ```
+
+  配置里写 `url = "smtp://smtp.qq.com:587"`、`ssl-reqd`、`user`、`login-options = "AUTH=LOGIN"`、
+  `mail-from` / `mail-rcpt`、`upload-file`（指向 pc1 上一个写好的 `.eml`）。看到 `235` 即凭据可用。
 - pc1 上的容器需要能出网到服务商端口（587 / 2525）。mailpit 在 pc1 没有发布端口，切真实发信后就闲置了。
 
 ## 兜底
