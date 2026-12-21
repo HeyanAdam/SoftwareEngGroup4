@@ -194,7 +194,7 @@ export function listAuditLogs(query: AdminAuditLogQuery = {}): Promise<PageData<
  * POST /admin/audit-logs/{id}/restore 按审计日志恢复数据。
  *
  * 后端取该条记录的 before_json 回写目标单行，并再写一条 RESTORE_BY_LOG 审计；
- * 需要 audit:restore 权限（数据审计员只有 audit:view，调不动这个接口）。
+ * 需要 audit:restore 权限，与只读的 audit:view 区分开（只读角色调不动这个接口）。
  */
 export function restoreAuditLog(id: number): Promise<AdminAuditRestoreResult> {
   return adminPost<AdminAuditRestoreResult>(`/audit-logs/${id}/restore`, {})

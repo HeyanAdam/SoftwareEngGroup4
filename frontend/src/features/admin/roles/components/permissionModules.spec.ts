@@ -211,16 +211,17 @@ describe('未保存判定', () => {
 })
 
 describe('角色元信息', () => {
-  it('4 个官方内置角色，旧角色码不算内置', () => {
+  it('2 个官方内置角色，旧角色码不算内置', () => {
     expect(isBuiltinRole('SYSTEM_ADMIN')).toBe(true)
-    expect(isBuiltinRole('DATA_AUDITOR')).toBe(true)
+    expect(isBuiltinRole('STUDENT')).toBe(true)
+    expect(isBuiltinRole('DATA_AUDITOR')).toBe(false)
     expect(isBuiltinRole('ADMIN')).toBe(false)
     expect(isBuiltinRole('DATA_VIEWER')).toBe(false)
   })
 
   it('只有 SYSTEM_ADMIN 走全权只读规则', () => {
     expect(isSystemAdminRole('SYSTEM_ADMIN')).toBe(true)
-    expect(isSystemAdminRole('DATA_AUDITOR')).toBe(false)
+    expect(isSystemAdminRole('STUDENT')).toBe(false)
   })
 
   it('模块顺序与后端权限码清单一致', () => {

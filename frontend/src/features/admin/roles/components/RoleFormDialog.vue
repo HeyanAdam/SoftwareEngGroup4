@@ -123,7 +123,7 @@ async function handleSubmit(): Promise<void> {
           v-model="form.roleCode"
           :disabled="!isCreate"
           maxlength="32"
-          placeholder="如 DATA_AUDITOR"
+          placeholder="如 COURSE_EDITOR"
           show-word-limit
         />
         <p class="role-form__hint">
@@ -132,7 +132,7 @@ async function handleSubmit(): Promise<void> {
       </el-form-item>
 
       <el-form-item label="角色名称" prop="roleName">
-        <el-input v-model="form.roleName" maxlength="30" placeholder="如 数据审计员" show-word-limit />
+        <el-input v-model="form.roleName" maxlength="30" placeholder="如 课程运营" show-word-limit />
       </el-form-item>
 
       <el-form-item label="描述" prop="description">

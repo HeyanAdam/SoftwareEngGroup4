@@ -40,9 +40,9 @@ import java.util.UUID;
  * 知识库与文档。
  *
  * 权限模型：
- * - 写（建库、上传、删除、重解析、重建向量）：SYSTEM_ADMIN / CONTENT_OPERATOR，
+ * - 写（建库、上传、删除、重解析、重建向量）：SYSTEM_ADMIN，
  *   接口层 @SaCheckPermission + 此处二次校验；
- * - 读（列表、详情、文档列表、原文）：SYSTEM_ADMIN / CONTENT_OPERATOR / DATA_AUDITOR。
+ * - 读（列表、详情、文档列表、原文）：SYSTEM_ADMIN。
  * 这样普通用户永远不会触达 Milvus 的写操作。
  */
 // [精读] 所属任务：全文检索（外部接入点：知识库/文档删除）。
@@ -86,7 +86,7 @@ public class KnowledgeService {
     /** 建库：管理员操作，默认公开，普通用户才能检索到 */
     @Transactional(rollbackFor = Exception.class)
     public KbKnowledgeBase create(String name, String subject, String description, Integer visibility) {
-        requireContentWrite("只有系统管理员或内容运营可以创建知识库");
+        requireContentWrite("只有系统管理员可以创建知识库");
         if (name == null || name.isBlank()) {
             throw new BizException("知识库名称不能为空");
         }
@@ -109,7 +109,7 @@ public class KnowledgeService {
     @Transactional(rollbackFor = Exception.class)
     public KbKnowledgeBase update(Long id, String name, String subject, String description,
                                   Integer visibility, String publishStatus) {
-        requireContentWrite("只有系统管理员或内容运营可以修改知识库");
+        requireContentWrite("只有系统管理员可以修改知识库");
         KbKnowledgeBase kb = requireKb(id);
         if (name != null && name.isBlank()) {
             throw new BizException("知识库名称不能为空");
@@ -143,7 +143,7 @@ public class KnowledgeService {
 
     @Transactional(rollbackFor = Exception.class)
     public void deleteKnowledgeBase(Long id) {
-        requireContentWrite("只有系统管理员或内容运营可以删除知识库");
+        requireContentWrite("只有系统管理员可以删除知识库");
         KbKnowledgeBase kb = requireKb(id);
         List<KbDocument> docs = documentMapper.selectList(Wrappers.<KbDocument>lambdaQuery()
                 .eq(KbDocument::getKbId, kb.getId()));
@@ -167,7 +167,7 @@ public class KnowledgeService {
     }
 
     public KbDocument upload(Long kbId, MultipartFile file, UploadMeta meta) {
-        requireContentWrite("只有系统管理员或内容运营可以上传文档");
+        requireContentWrite("只有系统管理员可以上传文档");
         KbKnowledgeBase kb = requireKb(kbId);
         if (file == null || file.isEmpty()) {
             throw new BizException("上传文件为空");
@@ -252,7 +252,7 @@ public class KnowledgeService {
 
     @Transactional(rollbackFor = Exception.class)
     public void deleteDocument(Long docId) {
-        requireContentWrite("只有系统管理员或内容运营可以删除文档");
+        requireContentWrite("只有系统管理员可以删除文档");
         KbDocument doc = getDocument(docId);
         cleanupService.enqueueVectorByDoc(docId);
         cleanupService.enqueueObject(doc.getObjectKey());
@@ -270,7 +270,7 @@ public class KnowledgeService {
      * 已发布文档在重试期间旧版本仍然可检索（契约 14）。</p>
      */
     public void reparse(Long docId) {
-        requireContentWrite("只有系统管理员或内容运营可以重建文档向量");
+        requireContentWrite("只有系统管理员可以重建文档向量");
         KbDocument doc = getDocument(docId);
         markPending(docId);
         submitDocParse(doc);
@@ -282,7 +282,7 @@ public class KnowledgeService {
      * 不加 @Transactional：任务要先于异步线程可见，否则异步线程可能读到未提交状态。
      */
     public int reindexKnowledgeBase(Long kbId) {
-        requireContentWrite("只有系统管理员或内容运营可以重建知识库向量");
+        requireContentWrite("只有系统管理员可以重建知识库向量");
         requireKb(kbId);
         List<KbDocument> docs = documentMapper.selectList(Wrappers.<KbDocument>lambdaQuery()
                 .eq(KbDocument::getKbId, kbId));
@@ -412,8 +412,7 @@ public class KnowledgeService {
     }
 
     private void requireContentWrite(String message) {
-        if (!StpUtil.hasRole(RoleConstants.SYSTEM_ADMIN)
-                && !StpUtil.hasRole(RoleConstants.CONTENT_OPERATOR)) {
+        if (!StpUtil.hasRole(RoleConstants.SYSTEM_ADMIN)) {
             throw new BizException(ErrorCode.NO_PERMISSION, message);
         }
     }
@@ -433,8 +432,6 @@ public class KnowledgeService {
     }
 
     private boolean hasAnyContentRole() {
-        return StpUtil.hasRole(RoleConstants.SYSTEM_ADMIN)
-                || StpUtil.hasRole(RoleConstants.CONTENT_OPERATOR)
-                || StpUtil.hasRole(RoleConstants.DATA_AUDITOR);
+        return StpUtil.hasRole(RoleConstants.SYSTEM_ADMIN);
     }
 }

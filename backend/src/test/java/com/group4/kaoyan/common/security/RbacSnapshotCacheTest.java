@@ -53,19 +53,19 @@ class RbacSnapshotCacheTest {
         RbacSnapshotCache cache = new RbacSnapshotCache(roleMapper, permissionMapper);
         assertEquals(1, cache.get(2L).permissions().size());
 
-        // 后台把该用户提成内容运营
-        givenUser(2, List.of("CONTENT_OPERATOR"), List.of("kb:view", "kb:create"));
+        // 后台把该用户提成系统管理员
+        givenUser(2, List.of("SYSTEM_ADMIN"), List.of("kb:view", "kb:create"));
         cache.evict(2L);
 
         assertEquals(2, cache.get(2L).permissions().size());
-        assertEquals(List.of("CONTENT_OPERATOR"), cache.get(2L).roles());
+        assertEquals(List.of("SYSTEM_ADMIN"), cache.get(2L).roles());
         verify(permissionMapper, times(2)).selectPermCodesByUserId(2L);
     }
 
     @Test
     @DisplayName("evictByRoleId：改角色授权后，角色下所有用户的快照都失效")
     void evictByRoleIdClearsItsUsers() {
-        givenUser(3, List.of("DATA_AUDITOR"), List.of("kb:view"));
+        givenUser(3, List.of("STUDENT"), List.of("kb:view"));
         when(roleMapper.selectUserIdsByRoleId(9L)).thenReturn(List.of(3L, 4L));
         RbacSnapshotCache cache = new RbacSnapshotCache(roleMapper, permissionMapper);
         cache.get(3L);

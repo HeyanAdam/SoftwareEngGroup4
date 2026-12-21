@@ -17,8 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * P2 任务 1 的守卫测试：权限码清单和角色矩阵必须自洽。
  *
- * <p>角色码、授权数量以 GitHub main 分支 {@code V6__seed_rbac_dictionary.sql} 为准：
- * SYSTEM_ADMIN=11（扩到 20）、CONTENT_OPERATOR=6、DATA_AUDITOR=3、STUDENT=1。</p>
+ * <p>角色码、授权口径以 {@code RoleConstants.BUILTIN_ROLES} 为准：
+ * 内置角色为 SYSTEM_ADMIN（全权）、STUDENT（学生侧权限）两个。</p>
  *
  * <p>这些断言不依赖 Spring 容器和数据库，{@code mvn -Dtest=PermissionCatalogTest test} 秒级跑完。</p>
  */
@@ -115,7 +115,7 @@ class PermissionCatalogTest {
     }
 
     @Test
-    @DisplayName("内置角色是官方 4 个，且不含已废弃的旧角色码")
+    @DisplayName("内置角色为官方 2 个：SYSTEM_ADMIN / STUDENT，且不含已废弃的旧角色码")
     void builtinRolesMatchOfficialDefinition() {
         Set<String> roleCodes = new HashSet<>();
         for (RoleConstants.RoleDef def : RoleConstants.BUILTIN_ROLES) {
@@ -123,13 +123,14 @@ class PermissionCatalogTest {
             assertNotNull(def.defaultDataScope(), "角色默认数据范围不能为空：" + def.code());
             assertTrue(def.name() != null && !def.name().isBlank(), "角色中文名不能为空：" + def.code());
         }
-        assertEquals(4, RoleConstants.BUILTIN_ROLES.size(), "官方内置角色为 4 个");
-        assertTrue(roleCodes.containsAll(List.of(
-                "SYSTEM_ADMIN", "STUDENT", "CONTENT_OPERATOR", "DATA_AUDITOR")), "缺少官方角色码");
+        assertEquals(2, RoleConstants.BUILTIN_ROLES.size(), "官方内置角色为 2 个");
+        assertTrue(roleCodes.containsAll(List.of("SYSTEM_ADMIN", "STUDENT")), "缺少官方角色码");
 
-        assertFalse(RoleConstants.isBuiltin("ADMIN"), "ADMIN 已被 V6 迁移为 SYSTEM_ADMIN，不能再当内置角色");
-        assertFalse(RoleConstants.isBuiltin("KB_ADMIN"), "KB_ADMIN 是自拟角色码，应使用 CONTENT_OPERATOR");
-        assertFalse(RoleConstants.isBuiltin("DATA_VIEWER"), "DATA_VIEWER 是自拟角色码，应使用 DATA_AUDITOR");
+        assertFalse(RoleConstants.isBuiltin("ADMIN"), "ADMIN 已被迁移为 SYSTEM_ADMIN，不能再当内置角色");
+        assertFalse(RoleConstants.isBuiltin("KB_ADMIN"), "KB_ADMIN 是已废弃的自拟角色码");
+        assertFalse(RoleConstants.isBuiltin("DATA_VIEWER"), "DATA_VIEWER 是已废弃的自拟角色码");
+        assertFalse(RoleConstants.isBuiltin("CONTENT_OPERATOR"), "内容运营已不再作为内置角色");
+        assertFalse(RoleConstants.isBuiltin("DATA_AUDITOR"), "数据审计员已不再作为内置角色");
     }
 
     @Test
@@ -179,29 +180,6 @@ class PermissionCatalogTest {
                 "院校维护只能管理员做");
         assertFalse(student.defaultPermissions().contains(PermissionConstants.NOTICE_PUBLISH),
                 "资讯发布只能管理员做");
-    }
-
-    @Test
-    @DisplayName("CONTENT_OPERATOR 授权数量与 V6 一致；DATA_AUDITOR 在 V6 三条基础上增加 audit:view（不含 audit:restore）")
-    void operatorAndAuditorGrantsMatchV6() {
-        RoleConstants.RoleDef operator = RoleConstants.find(RoleConstants.CONTENT_OPERATOR).orElseThrow();
-        assertEquals(6, operator.defaultPermissions().size(), "内容运营应为 6 条权限");
-        assertTrue(operator.defaultPermissions().containsAll(List.of(
-                PermissionConstants.KB_VIEW, PermissionConstants.KB_CREATE, PermissionConstants.KB_DELETE,
-                PermissionConstants.DOC_UPLOAD, PermissionConstants.DOC_DELETE,
-                PermissionConstants.ADMIN_VECTOR_MANAGE)), "内容运营授权应符合 V6");
-        assertEquals(DataScope.ALL, operator.defaultDataScope());
-
-        RoleConstants.RoleDef auditor = RoleConstants.find(RoleConstants.DATA_AUDITOR).orElseThrow();
-        assertEquals(4, auditor.defaultPermissions().size(), "数据审计员应为 4 条权限（V6 三条 + audit:view）");
-        assertTrue(auditor.defaultPermissions().containsAll(List.of(
-                PermissionConstants.KB_VIEW,
-                PermissionConstants.ADMIN_USER_LIST,
-                PermissionConstants.ADMIN_ROLE_LIST,
-                PermissionConstants.AUDIT_VIEW)), "数据审计员授权应为 V6 三条加 audit:view");
-        assertFalse(auditor.defaultPermissions().contains(PermissionConstants.AUDIT_RESTORE),
-                "数据审计员只能查审计，不能自行回滚数据");
-        assertEquals(DataScope.MASKED, auditor.defaultDataScope(), "审计员只能看脱敏数据");
     }
 
     @Test

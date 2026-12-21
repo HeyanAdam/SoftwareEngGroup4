@@ -288,8 +288,8 @@ public class AdminController {
     /**
      * 按一条审计日志恢复数据：取该记录的 before_json，回写目标单行。
      *
-     * <p>这是全系统唯一的数据回滚入口，单独用 audit:restore 授权（数据审计员只有 audit:view，
-     * 不能自己回滚）。恢复动作本身也会再写一条 action=RESTORE_BY_LOG 的审计，
+     * <p>这是全系统唯一的数据回滚入口，单独用 audit:restore 授权，与只读的 audit:view
+     * 区分开（只读角色不能自己回滚）。恢复动作本身也会再写一条 action=RESTORE_BY_LOG 的审计，
      * 保证「回滚」同样可追溯。</p>
      */
     @SaCheckPermission(PermissionConstants.AUDIT_RESTORE)

@@ -6,25 +6,20 @@ import java.util.Optional;
 import static com.group4.kaoyan.common.security.PermissionConstants.*;
 
 /**
- * 内置角色定义（P2 任务 1：角色权限矩阵的代码版本）。
+ * 内置角色定义（角色权限矩阵的代码版本）。
  *
- * <p>角色码与 GitHub main 分支 {@code V6__seed_rbac_dictionary.sql} 完全一致，
- * 不要再用自拟的 {@code ADMIN} / {@code KB_ADMIN} / {@code DATA_VIEWER}：</p>
+ * <p>系统精简为两个内置角色：{@link #SYSTEM_ADMIN} 系统管理员、{@link #STUDENT} 学生。
+ * 早期版本里的内容运营（CONTENT_OPERATOR）、数据审计员（DATA_AUDITOR）已不再作为内置角色，
+ * 其权限本就由系统管理员全权持有；如确需细粒度角色，可在后台自定义角色并按需授权。</p>
  *
  * <table border="1">
- *   <tr><th>角色码</th><th>中文名</th><th>数据范围</th><th>V6 授权数</th></tr>
- *   <tr><td>SYSTEM_ADMIN</td><td>系统管理员</td><td>ALL</td><td>11（全权，扩到 20）</td></tr>
- *   <tr><td>CONTENT_OPERATOR</td><td>内容运营</td><td>ALL</td><td>6</td></tr>
- *   <tr><td>DATA_AUDITOR</td><td>数据审计员</td><td>MASKED</td><td>3</td></tr>
- *   <tr><td>STUDENT</td><td>学生</td><td>SELF</td><td>1（chat:send）</td></tr>
+ *   <tr><th>角色码</th><th>中文名</th><th>数据范围</th><th>默认授权口径</th></tr>
+ *   <tr><td>SYSTEM_ADMIN</td><td>系统管理员</td><td>ALL</td><td>全权，启动时补齐全部权限码</td></tr>
+ *   <tr><td>STUDENT</td><td>学生</td><td>SELF</td><td>问答、本人文件与学习计划等学生侧权限</td></tr>
  * </table>
  *
- * <p>默认授权的口径以 V6 为准；新增的 9 条业务权限码（学习计划、题库、文件）
- * 属于待评审的"建议授权"，见 {@code docs/00_项目管理/角色权限矩阵.md} ◇ 列，
- * 评审通过后再补进本类并走 V7 迁移，代码和数据库不能各写各的。</p>
- *
  * <p>2026-12 D1 公共底座：按《契约_今日页与三条业务线_V1.0》§8 追加今日页与三条业务线
- * 的 8 条学生侧权限（today / knowledge-state / mock / interview / school / notice），
+ * 的学生侧权限（today / knowledge-state / mock / interview / school / notice），
  * 数据库侧由 {@code V35__today_module_permissions.sql} 给已存在的 STUDENT 角色补授权，
  * 两处必须同时改，否则新库和老库的学生看到的页面会不一致。</p>
  */
@@ -39,18 +34,8 @@ public final class RoleConstants {
     /** 学生：注册默认角色。 */
     public static final String STUDENT = "STUDENT";
 
-    /** 内容运营：维护知识库、文档与向量索引。 */
-    public static final String CONTENT_OPERATOR = "CONTENT_OPERATOR";
-
-    /** 数据审计员：只读查看用户、角色和知识库概览。 */
-    public static final String DATA_AUDITOR = "DATA_AUDITOR";
-
     /** 历史角色码：V6 已迁移为 SYSTEM_ADMIN 并删除，仅用于旧库兼容迁移。 */
     public static final String LEGACY_ADMIN = "ADMIN";
-    /** 历史角色码：对应 CONTENT_OPERATOR。 */
-    public static final String LEGACY_KB_ADMIN = "KB_ADMIN";
-    /** 历史角色码：对应 DATA_AUDITOR。 */
-    public static final String LEGACY_DATA_VIEWER = "DATA_VIEWER";
 
     /**
      * 角色元数据。
@@ -71,7 +56,7 @@ public final class RoleConstants {
     }
 
     /**
-     * 内置角色矩阵（与 main 分支 V6 种子一致）。
+     * 内置角色矩阵。
      *
      * <p>STUDENT 给 {@code chat:send} 与 4 条 {@code file:*}：接口文档第 10 章把上传/下载/删除文件
      * 定义为学生可用功能（10.1 权限列为 file:upload / file:view / file:download / file:delete），
@@ -92,19 +77,7 @@ public final class RoleConstants {
                             TODAY_VIEW, KNOWLEDGE_STATE_VIEW,
                             MOCK_VIEW, MOCK_CREATE, INTERVIEW_VIEW, INTERVIEW_CREATE,
                             SCHOOL_VIEW, NOTICE_VIEW),
-                    DataScope.SELF),
-
-            new RoleDef(CONTENT_OPERATOR, "内容运营",
-                    "维护知识库、文档和向量索引",
-                    false,
-                    List.of(KB_VIEW, KB_CREATE, KB_DELETE, DOC_UPLOAD, DOC_DELETE, ADMIN_VECTOR_MANAGE),
-                    DataScope.ALL),
-
-            new RoleDef(DATA_AUDITOR, "数据审计员",
-                    "只读查看用户、角色、知识库概览与操作审计；不含按日志恢复",
-                    false,
-                    List.of(KB_VIEW, ADMIN_USER_LIST, ADMIN_ROLE_LIST, AUDIT_VIEW),
-                    DataScope.MASKED)
+                    DataScope.SELF)
     );
 
     /** 按角色码查内置角色定义。 */

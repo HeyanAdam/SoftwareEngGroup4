@@ -21,8 +21,8 @@ import java.util.stream.Collectors;
  * <p>规则（与《接口设计文档 V1.1》1.4 节、角色矩阵一致）：</p>
  * <ul>
  *   <li>{@link DataScope#SELF}：只能看/改本人数据（学生默认）；</li>
- *   <li>{@link DataScope#ALL}：可看全部数据（系统管理员、内容运营）；</li>
- *   <li>{@link DataScope#MASKED}：可看汇总或脱敏结果，不含敏感明细（数据审计员）。</li>
+ *   <li>{@link DataScope#ALL}：可看全部数据（系统管理员）；</li>
+ *   <li>{@link DataScope#MASKED}：可看汇总或脱敏结果，不含敏感明细（保留给自定义角色映射）。</li>
  * </ul>
  *
  * <p>一个用户可能绑多个角色，取<b>最宽</b>的范围（ALL &gt; MASKED &gt; SELF）；
@@ -113,7 +113,7 @@ public class DataScopeService {
         return currentScope() == DataScope.ALL;
     }
 
-    /** 当前用户能否读脱敏/汇总数据（管理员与数据审计员）。 */
+    /** 当前用户能否读脱敏/汇总数据（ALL 全权或被映射为 MASKED 的角色）。 */
     public boolean canReadMasked() {
         DataScope current = currentScope();
         return current == DataScope.ALL || current == DataScope.MASKED;

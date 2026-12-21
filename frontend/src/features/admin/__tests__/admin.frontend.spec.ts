@@ -153,7 +153,7 @@ describe('路由准入', () => {
     expect(decision).toEqual({ type: 'forbidden', reason: 'scope' })
   })
 
-  it('DATA_AUDITOR 可进用户页，但没有修改权限', () => {
+  it('只读管理员可进用户页，但没有修改权限', () => {
     const permissions = ['admin:user:list', 'admin:role:list']
     expect(hasAdminScope(permissions)).toBe(true)
     expect(
@@ -254,9 +254,9 @@ describe('用户列表与状态开关', () => {
 
   it('角色码展示名优先用字典 roleName', () => {
     const roles: AdminRole[] = [
-      { id: 2, roleCode: 'DATA_AUDITOR', roleName: '数据审计员', description: null, status: 1 },
+      { id: 2, roleCode: 'EDITOR', roleName: '运营专员', description: null, status: 1 },
     ]
-    expect(roleLabel('DATA_AUDITOR', roles)).toBe('数据审计员')
+    expect(roleLabel('EDITOR', roles)).toBe('运营专员')
     expect(roleLabel('SYSTEM_ADMIN')).toBe('系统管理员')
     expect(roleLabel('CUSTOM_ROLE')).toBe('CUSTOM_ROLE')
   })

@@ -45,12 +45,12 @@ class StpInterfaceImplTest {
     @DisplayName("loginId 是字符串（Sa-Token 会话持久化后常见）也能正确解析")
     void parsesStringLoginId() {
         when(cache.get(42L)).thenReturn(new RbacSnapshotCache.Snapshot(
-                List.of("CONTENT_OPERATOR"),
+                List.of("SYSTEM_ADMIN"),
                 List.of("kb:view", "kb:create", "kb:delete",
                         "doc:upload", "doc:delete", "admin:vector:manage")));
 
         List<String> perms = stpInterface.getPermissionList(" 42 ", "login");
-        assertEquals(6, perms.size(), "内容运营应为 6 条权限");
+        assertEquals(6, perms.size(), "系统管理员快照应含这 6 条权限");
         assertTrue(perms.contains("kb:view") && perms.contains("admin:vector:manage"));
     }
 

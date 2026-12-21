@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 管理员运营大屏：一条请求返回首屏所需的全部统计数据。
  *
  * <p>权限沿用 {@code admin:user:list}：学生没有该权限码（403 + 10008），
- * {@code DATA_AUDITOR} 与 {@code SYSTEM_ADMIN} 默认可读。</p>
+ * {@code SYSTEM_ADMIN} 默认可读。</p>
  */
 @RestController
 @RequestMapping("/api/v1/admin/dashboard")

@@ -51,19 +51,10 @@ class DataScopeServiceTest {
     }
 
     @Test
-    @DisplayName("数据审计员：MASKED，但不能读全部")
-    void auditorIsMasked() {
-        givenRoles(3L, List.of(RoleConstants.DATA_AUDITOR));
-        assertEquals(DataScope.MASKED, service.scopeOf(3L));
-        assertTrue(service.hasDataScopeOf(3L, DataScope.MASKED));
-        assertFalse(service.hasDataScopeOf(3L, DataScope.ALL));
-    }
-
-    @Test
-    @DisplayName("多角色取最宽：STUDENT + DATA_AUDITOR = MASKED")
+    @DisplayName("多角色取最宽：STUDENT + SYSTEM_ADMIN = ALL")
     void widestScopeWins() {
-        givenRoles(4L, List.of(RoleConstants.STUDENT, RoleConstants.DATA_AUDITOR));
-        assertEquals(DataScope.MASKED, service.scopeOf(4L));
+        givenRoles(4L, List.of(RoleConstants.STUDENT, RoleConstants.SYSTEM_ADMIN));
+        assertEquals(DataScope.ALL, service.scopeOf(4L));
     }
 
     @Test
