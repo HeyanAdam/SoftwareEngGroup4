@@ -133,7 +133,9 @@ async function submit(): Promise<void> {
 
     adminAuthStore.setLoginResult(result)
 
-    const canEnter = result.permissions.some((code) => code.startsWith('admin:'))
+    // 后台准入以后端 admin_access 为准：任意 admin:* 权限，或任一后台菜单所需权限（如 kb:view）
+    const canEnter = result.admin_access === true
+      || result.permissions.some((code) => code.startsWith('admin:'))
     if (!canEnter) {
       adminAuthStore.clearAuth()
       ElMessage.warning('当前账号没有后台管理权限')
@@ -167,7 +169,7 @@ onMounted(() => {
         控制台
       </h1>
       <p class="admin-login__brand-sub">
-        用户、角色与权限的统一入口。仅具备任意 admin:* 权限的账号可进入后台，学生账号无权访问。
+        用户、角色与权限的统一入口。只要账号被授予任意后台能力（admin:* 或知识库、通知发布等后台菜单权限）即可进入，看到哪些页面由权限码决定。
       </p>
       <ul class="admin-login__brand-points">
         <li>用户状态与角色分配的集中管理</li>

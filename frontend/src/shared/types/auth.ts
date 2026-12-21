@@ -63,6 +63,8 @@ export interface LoginResult {
   nickname: string
   roles: string[]
   permissions: string[]
+  /** 是否可进入后台控制台：后端按「任意 admin:* 或任一后台菜单所需权限」判定 */
+  admin_access?: boolean
   has_profile: boolean
 }
 
@@ -74,6 +76,8 @@ export interface CurrentUser {
   email_masked: string
   roles: string[]
   permissions: string[]
+  /** 是否可进入后台控制台（口径同 LoginResult.admin_access） */
+  admin_access?: boolean
   has_profile: boolean
 }
 

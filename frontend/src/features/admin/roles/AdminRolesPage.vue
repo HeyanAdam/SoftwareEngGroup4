@@ -47,16 +47,10 @@ const editingRole = ref<AdminRoleSummary | null>(null)
 const roleFormDialog = createLazyComponent(() => import('./components/RoleFormDialog.vue'))
 
 const activeRole = computed(() => roles.value.find((role) => role.id === activeId.value) ?? null)
+/** 系统管理员只是「内置 + 首次全量授权」，授权本身可改；仅用于文案提示 */
 const isSystemAdmin = computed(() => isSystemAdminRole(activeRole.value?.roleCode ?? ''))
-const isReadonly = computed(() => !canUpdate.value || isSystemAdmin.value)
-const dirty = computed(
-  () => !isSystemAdmin.value && !isSameSelection(selectedIds.value, baselineIds.value),
-)
-
-/** 全部权限 ID（系统管理员全选展示用） */
-function allPermissionIds(): number[] {
-  return permissions.value.map((permission) => permission.id).sort((a, b) => a - b)
-}
+const isReadonly = computed(() => !canUpdate.value)
+const dirty = computed(() => !isSameSelection(selectedIds.value, baselineIds.value))
 
 /** 加载角色汇总 → 权限字典 → 第一个可读角色的权限码（顺序与任务文档一致） */
 async function loadAll(): Promise<void> {
@@ -120,10 +114,7 @@ async function selectRole(role: AdminRoleSummary, skipConfirm = false): Promise<
   }
 
   if (isSystemAdminRole(role.roleCode)) {
-    activeId.value = role.id
-    selectedIds.value = allPermissionIds()
-    baselineIds.value = [...selectedIds.value]
-    return
+    ElMessage.info('系统管理员是内置角色，授权同样可以调整；请至少保留 admin:role:update')
   }
 
   await fetchRolePermissions(role.id)
@@ -155,7 +146,7 @@ async function handleSave(): Promise<void> {
 
 /** 重置：重新拉取该角色权限码，恢复服务端当前选择 */
 async function handleReset(): Promise<void> {
-  if (!activeId.value || isSystemAdmin.value) return
+  if (!activeId.value) return
   const restored = await fetchRolePermissions(activeId.value)
   if (restored) ElMessage.success('已恢复为服务端当前授权')
 }
@@ -299,13 +290,14 @@ onMounted(() => {
               {{ activeRole.roleName }}
               <code class="admin-roles__matrix-code">{{ activeRole.roleCode }}</code>
             </h3>
-            <span v-if="isSystemAdmin" class="admin-roles__badge is-lock">只读 · 全权角色</span>
+            <span v-if="isSystemAdmin" class="admin-roles__badge is-lock">内置 · 可调整</span>
             <span v-else-if="!canUpdate" class="admin-roles__badge is-readonly">只读</span>
             <span v-else-if="dirty" class="admin-roles__badge is-dirty">有未保存修改</span>
           </div>
 
           <div v-if="isSystemAdmin" class="admin-roles__notice">
-            全权角色由系统自动补齐全部权限（共 {{ permissions.length }} 项），此处只读展示，不提供保存。
+            系统管理员首次创建时默认拥有全部权限（共 {{ permissions.length }} 项），之后和普通角色一样可增可减，
+            保存后立即生效；只有「admin:role:update（角色授权维护）」必须保留，否则后台将无法再调整授权。
           </div>
 
           <PermissionMatrix
@@ -346,10 +338,7 @@ onMounted(() => {
           </div>
         </dl>
 
-        <div v-if="isSystemAdmin" class="admin-roles__summary-tip">
-          系统管理员由系统自动补齐全部权限，任何修改都不会被写回，避免被误改。
-        </div>
-        <div v-else-if="!canUpdate" class="admin-roles__summary-tip">
+        <div v-if="!canUpdate" class="admin-roles__summary-tip">
           当前账号只有 admin:role:list，可查看角色与授权，保存和角色增删改已隐藏。
         </div>
         <div v-else class="admin-roles__summary-actions">

@@ -14,9 +14,14 @@ import static com.group4.kaoyan.common.security.PermissionConstants.*;
  *
  * <table border="1">
  *   <tr><th>角色码</th><th>中文名</th><th>数据范围</th><th>默认授权口径</th></tr>
- *   <tr><td>SYSTEM_ADMIN</td><td>系统管理员</td><td>ALL</td><td>全权，启动时补齐全部权限码</td></tr>
+ *   <tr><td>SYSTEM_ADMIN</td><td>系统管理员</td><td>ALL</td><td>首次创建时授予全部权限码；之后由后台自由增删</td></tr>
  *   <tr><td>STUDENT</td><td>学生</td><td>SELF</td><td>问答、本人文件与学习计划等学生侧权限</td></tr>
  * </table>
+ *
+ * <p><b>系统管理员不再是「锁死的全权角色」</b>：早前版本每次启动都把全部权限码补回 SYSTEM_ADMIN，
+ * 后台取消勾选重启后又会全选回来，等于改不动。现在只在角色首次创建时授予全部权限码，
+ * 之后 {@code sys_role_permission} 就是唯一事实来源，后台勾选什么就是什么；
+ * 代价是新增权限码上线后需要管理员自己去后台勾选（这是「可改」的必然结果）。</p>
  *
  * <p>2026-12 D1 公共底座：按《契约_今日页与三条业务线_V1.0》§8 追加今日页与三条业务线
  * 的学生侧权限（today / knowledge-state / mock / interview / school / notice），
@@ -28,7 +33,7 @@ public final class RoleConstants {
     private RoleConstants() {
     }
 
-    /** 系统管理员：内置全权角色。 */
+    /** 系统管理员：内置角色，首次创建即全量授权，之后授权可增可减（保持 admin:role:update）。 */
     public static final String SYSTEM_ADMIN = "SYSTEM_ADMIN";
 
     /** 学生：注册默认角色。 */
@@ -40,17 +45,15 @@ public final class RoleConstants {
     /**
      * 角色元数据。
      *
-     * @param code                 角色码（存 sys_role.role_code）
-     * @param name                 中文名称
-     * @param description          说明
-     * @param grantAllPermissions  true = 全权角色，启动时补齐全部权限码（只有 SYSTEM_ADMIN）
-     * @param defaultPermissions   首次创建角色时写入的默认权限
-     * @param defaultDataScope     默认数据范围，供 DataScopeService 按角色码映射
+     * @param code              角色码（存 sys_role.role_code）
+     * @param name              中文名称
+     * @param description       说明
+     * @param defaultPermissions 角色首次创建时写入的默认权限（已存在的角色不再干预）
+     * @param defaultDataScope  默认数据范围，供 DataScopeService 按角色码映射
      */
     public record RoleDef(String code,
                           String name,
                           String description,
-                          boolean grantAllPermissions,
                           List<String> defaultPermissions,
                           DataScope defaultDataScope) {
     }
@@ -65,12 +68,11 @@ public final class RoleConstants {
      */
     public static final List<RoleDef> BUILTIN_ROLES = List.of(
             new RoleDef(SYSTEM_ADMIN, "系统管理员",
-                    "拥有全部系统权限",
-                    true, List.of(), DataScope.ALL),
+                    "默认拥有全部系统权限，可在后台按需增删",
+                    ALL_CODES, DataScope.ALL),
 
             new RoleDef(STUDENT, "学生",
                     "默认注册角色，可问答、可管理本人文件、可查看学习计划与推荐",
-                    false,
                     List.of(CHAT_SEND, FILE_VIEW, FILE_UPLOAD, FILE_DOWNLOAD, FILE_DELETE,
                             STUDY_PLAN_VIEW, STUDY_PLAN_CREATE, STUDY_PLAN_UPDATE, STUDY_TASK_UPDATE,
                             RECOMMENDATION_VIEW, RECOMMENDATION_UPDATE, NOTIFICATION_VIEW, NOTIFICATION_UPDATE,

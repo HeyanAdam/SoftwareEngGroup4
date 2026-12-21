@@ -29,10 +29,11 @@ import java.util.Map;
  * <p>写入策略（P2 任务 1 的核心，答辩容易问）：</p>
  * <ol>
  *   <li><b>权限字典只补缺的</b>：sys_permission 里没有的权限码才插入，已存在的不改名、不改排序。</li>
- *   <li><b>普通角色只在首次创建时写默认授权</b>：已存在就完全沿用数据库里的 sys_role_permission，
+ *   <li><b>角色授权只在首次创建时写默认值</b>：角色已存在就完全沿用数据库里的 sys_role_permission，
  *       后台删掉的授权重启不会长回来。</li>
- *   <li><b>SYSTEM_ADMIN 例外：每次启动补齐全部权限码</b>（INSERT IGNORE，只增不删）。
- *       它是"内置全权角色"，新增权限码上线后老库的管理员不该突然 403。</li>
+ *   <li><b>SYSTEM_ADMIN 也遵循第 2 条</b>（2026-12 调整）：它的默认授权是「全部权限码」，
+ *       但只在角色首次创建时写入。之后管理员在后台取消勾选就真的取消了，
+ *       不再像以前那样每次启动被强行补齐——否则「管理员角色可改」只是表面功夫。</li>
  *   <li><b>旧角色码自动迁移</b>：ADMIN → SYSTEM_ADMIN，用户绑定随角色一起搬过去再删旧角色，
  *       保证升级后管理员不失权；权限按官方矩阵重建，不带入过渡期的临时授权。</li>
  *   <li><b>不创建管理员账号</b>：账号由注册/受控初始化流程产生，见 {@link AdminBootstrapInitializer}。</li>
@@ -61,7 +62,7 @@ public class RbacInitializer implements ApplicationRunner {
             }
         }
 
-        // 2) 内置角色：不存在才创建并写默认授权；SYSTEM_ADMIN 每次补齐全部权限码
+        // 2) 内置角色：不存在才创建并写默认授权；已存在则完全沿用数据库里的授权
         int createdRoles = 0;
         for (RoleConstants.RoleDef def : RoleConstants.BUILTIN_ROLES) {
             if (ensureRole(def, permIds)) {
@@ -120,9 +121,7 @@ public class RbacInitializer implements ApplicationRunner {
             role.setCreateTime(LocalDateTime.now());
             roleMapper.insert(role);
 
-            List<String> grants = def.grantAllPermissions()
-                    ? PermissionConstants.ALL_CODES
-                    : def.defaultPermissions();
+            List<String> grants = def.defaultPermissions();
             int bound = 0;
             for (String permCode : grants) {
                 Long pid = permIds.get(permCode);
@@ -141,16 +140,7 @@ public class RbacInitializer implements ApplicationRunner {
             log.warn("内置角色 {} 当前为禁用状态（status={}），其权限不会生效，请到后台确认",
                     def.code(), exist.getStatus());
         }
-        if (def.grantAllPermissions()) {
-            int added = 0;
-            for (Map.Entry<String, Long> entry : permIds.entrySet()) {
-                added += permissionMapper.bindRolePermission(exist.getId(), entry.getValue());
-            }
-            if (added > 0) {
-                log.info("内置全权角色 {} 补齐了 {} 个新增权限码（只增不删，保留后台自定义授权）",
-                        def.code(), added);
-            }
-        }
+        // 已存在的角色一律不动授权：后台调整过的授权重启后必须原样保留
         return false;
     }
 

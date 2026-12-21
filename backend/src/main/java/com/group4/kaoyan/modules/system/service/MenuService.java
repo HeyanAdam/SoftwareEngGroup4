@@ -27,6 +27,16 @@ public class MenuService {
     private static final Set<String> MENU_TYPES = Set.of("MENU", "GROUP");
     private static final Set<String> PROTECTED_KEYS = Set.of("admin-menus", "admin-dictionaries");
 
+    /**
+     * 后台入口哨兵权限码。
+     *
+     * <p>菜单的 {@code permission_codes} 里写 {@code admin:*} 表示「只要具备任意后台能力就可见」，
+     * 由 {@link #hasAdminConsoleAccess(java.util.Collection)} 统一解释，避免把后台入口写死成
+     * {@code admin:user:list,admin:role:list}——那种写法会让只被授予 {@code kb:view}
+     * 这类非 admin 前缀能力的角色永远看不到后台入口。</p>
+     */
+    public static final String ADMIN_CONSOLE_SENTINEL = "admin:*";
+
     private final SysMenuMapper menuMapper;
 
     /** 当前登录用户可见菜单：数据库决定树和路由，权限快照只负责过滤。 */
@@ -36,6 +46,7 @@ public class MenuService {
             throw new BizException(ErrorCode.PARAM_INVALID, "菜单范围只能是 USER 或 ADMIN");
         }
         Set<String> permissions = Set.copyOf(StpUtil.getPermissionList());
+        boolean consoleAccess = hasAdminConsoleAccess(permissions);
         List<SysMenu> rows = menuMapper.selectList(Wrappers.<SysMenu>lambdaQuery()
                 .eq(SysMenu::getScope, scope)
                 .eq(SysMenu::getVisible, 1)
@@ -43,7 +54,49 @@ public class MenuService {
                 .eq(SysMenu::getDeleted, 0)
                 .orderByAsc(SysMenu::getSortNo)
                 .orderByAsc(SysMenu::getId));
-        return buildTree(rows.stream().filter(menu -> allowed(menu, permissions)).toList());
+        return buildTree(rows.stream().filter(menu -> allowed(menu, permissions, consoleAccess)).toList());
+    }
+
+    /**
+     * 后台控制台准入判定：能否进入 /admin 域。
+     *
+     * <p>口径（任一命中即可）：</p>
+     * <ol>
+     *   <li>持有任意 {@code admin:*} 权限码（后台管理域的三段式权限）；</li>
+     *   <li>持有任意一条「ADMIN 范围菜单」所要求的权限码，例如 {@code kb:view}（知识库）、
+     *       {@code notice:publish}（通知发布）、{@code school:manage}。</li>
+     * </ol>
+     *
+     * <p>这样后台能力不再和「角色名」或「admin: 前缀」绑定：给普通角色补一条知识库权限，
+     * 该角色的用户就能进后台并只看到知识库页面，其余菜单仍由各自权限码过滤。</p>
+     */
+    public boolean hasAdminConsoleAccess(java.util.Collection<String> permissions) {
+        if (permissions == null || permissions.isEmpty()) {
+            return false;
+        }
+        if (permissions.stream().anyMatch(code -> code != null && code.startsWith("admin:"))) {
+            return true;
+        }
+        Set<String> consoleCodes = adminScopePermissionCodes();
+        return permissions.stream().anyMatch(consoleCodes::contains);
+    }
+
+    /** ADMIN 范围菜单声明过的权限码（不含哨兵），后台入口与准入判定共用这一份口径。 */
+    private Set<String> adminScopePermissionCodes() {
+        List<SysMenu> rows = menuMapper.selectList(Wrappers.<SysMenu>lambdaQuery()
+                .eq(SysMenu::getScope, "ADMIN")
+                .eq(SysMenu::getVisible, 1)
+                .eq(SysMenu::getStatus, 1)
+                .eq(SysMenu::getDeleted, 0));
+        Set<String> codes = new java.util.HashSet<>();
+        for (SysMenu row : rows) {
+            for (String code : splitCodes(row.getPermissionCodes())) {
+                if (!ADMIN_CONSOLE_SENTINEL.equals(code)) {
+                    codes.add(code);
+                }
+            }
+        }
+        return codes;
     }
 
     public List<SysMenu> listAll(String rawScope) {
@@ -165,15 +218,26 @@ public class MenuService {
         return node.withChildren(children);
     }
 
-    private static boolean allowed(SysMenu menu, Set<String> permissions) {
+    private static boolean allowed(SysMenu menu, Set<String> permissions, boolean consoleAccess) {
         String raw = menu.getPermissionCodes();
         if (raw == null || raw.isBlank()) {
             return true;
         }
+        return splitCodes(raw).stream()
+                .anyMatch(code -> ADMIN_CONSOLE_SENTINEL.equals(code)
+                        ? consoleAccess
+                        : permissions.contains(code));
+    }
+
+    /** 逗号分隔的权限码拆成集合（去空白、去空串）。 */
+    private static Set<String> splitCodes(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return Set.of();
+        }
         return Arrays.stream(raw.split(","))
                 .map(String::trim)
                 .filter(code -> !code.isEmpty())
-                .anyMatch(permissions::contains);
+                .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
     }
 
     private static String normalizePermissions(String raw) {

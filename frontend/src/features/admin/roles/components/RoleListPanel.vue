@@ -81,7 +81,7 @@ const systemAdminCount = computed(
             type="success"
             disable-transitions
           >
-            全权
+            内置
           </el-tag>
           <el-tag
             v-else-if="isBuiltinRole(role.roleCode)"
@@ -130,7 +130,7 @@ const systemAdminCount = computed(
     </div>
 
     <p v-if="systemAdminCount > 0" class="role-list__foot-tip">
-      内置角色不可删除；系统管理员由系统自动补齐全部权限。
+      内置角色不可删除；系统管理员的授权和普通角色一样可以调整（需保留 admin:role:update）。
     </p>
   </section>
 </template>

@@ -15,7 +15,7 @@ export function isBuiltinRole(roleCode: string): boolean {
   return BUILTIN_ROLE_SET.has(roleCode)
 }
 
-/** 系统管理员：全权角色，权限页只读、隐藏保存 */
+/** 系统管理员：内置角色，首次创建即全量授权，之后授权可增可减（仅不可删除） */
 export function isSystemAdminRole(roleCode: string): boolean {
   return roleCode === SYSTEM_ADMIN_ROLE_CODE
 }

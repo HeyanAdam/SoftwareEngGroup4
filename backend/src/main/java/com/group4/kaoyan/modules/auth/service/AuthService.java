@@ -26,6 +26,7 @@ import com.group4.kaoyan.modules.auth.support.PasswordPolicy;
 import com.group4.kaoyan.modules.auth.vo.CurrentUserVO;
 import com.group4.kaoyan.modules.auth.vo.LoginVO;
 import com.group4.kaoyan.modules.auth.vo.RegisterVO;
+import com.group4.kaoyan.modules.system.service.MenuService;
 import com.group4.kaoyan.modules.user.entity.SysUser;
 import com.group4.kaoyan.modules.user.mapper.UserMapper;
 import com.group4.kaoyan.modules.user.mapper.UserProfileMapper;
@@ -69,6 +70,8 @@ public class AuthService {
     private final RbacSnapshotCache rbacSnapshotCache;
     /** JWT 签发：登录会话之上生成自包含 HS256 三段式令牌 */
     private final JwtTokenService jwtTokenService;
+    /** 后台准入口径：与菜单过滤共用 MenuService.hasAdminConsoleAccess，避免前后端各猜一套 */
+    private final MenuService menuService;
     private final TransactionTemplate transactionTemplate;
 
     // ==================== 登录 ====================
@@ -152,6 +155,7 @@ public class AuthService {
         vo.setNickname(user.getNickname());
         vo.setRoles(snapshot.roles());
         vo.setPermissions(snapshot.permissions());
+        vo.setAdminAccess(menuService.hasAdminConsoleAccess(snapshot.permissions()));
         vo.setHasProfile(userProfileMapper.countByUserId(user.getId()) > 0);
 
         loginLogService.record(user.getId(), user.getUsername(), true, null);
@@ -291,6 +295,7 @@ public class AuthService {
         RbacSnapshotCache.Snapshot snapshot = rbacSnapshotCache.get(userId);
         vo.setRoles(snapshot.roles());
         vo.setPermissions(snapshot.permissions());
+        vo.setAdminAccess(menuService.hasAdminConsoleAccess(snapshot.permissions()));
         vo.setHasProfile(userProfileMapper.countByUserId(userId) > 0);
         return vo;
     }

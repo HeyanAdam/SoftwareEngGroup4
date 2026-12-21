@@ -9,10 +9,12 @@ interface AdminAuthState {
   nickname: string | null
   roles: string[]
   permissions: string[]
+  /** 后端判定：是否可进入后台控制台（任意 admin:* 或任一后台菜单所需权限，如 kb:view） */
+  adminAccess: boolean
 }
 
 /**
- * 后台登录态：与学生端 auth Store 完全隔离。
+ * 后台登录态：与学生端 auth Store 隔离（令牌分别存 sa_admin_token / sa_token）。
  * token 存 sa_admin_token，请求走 adminAuthGet / adminAuthPost（/api/v1/auth 前缀 + 后台 token）。
  */
 export const useAdminAuthStore = defineStore('adminAuth', {
@@ -23,6 +25,7 @@ export const useAdminAuthStore = defineStore('adminAuth', {
     nickname: null,
     roles: [],
     permissions: [],
+    adminAccess: false,
   }),
 
   actions: {
@@ -35,6 +38,7 @@ export const useAdminAuthStore = defineStore('adminAuth', {
       this.nickname = result.nickname
       this.roles = result.roles ?? []
       this.permissions = result.permissions ?? []
+      this.adminAccess = result.admin_access === true
     },
 
     /** 仅有 token 时先写入（后续 loadCurrentUser 补齐用户信息） */
@@ -57,6 +61,7 @@ export const useAdminAuthStore = defineStore('adminAuth', {
       this.nickname = user.nickname
       this.roles = user.roles ?? []
       this.permissions = user.permissions ?? []
+      this.adminAccess = user.admin_access === true
     },
 
     /** 退出后台：尽力调 /auth/logout，无论成败都清后台状态 */
@@ -80,6 +85,7 @@ export const useAdminAuthStore = defineStore('adminAuth', {
       this.nickname = null
       this.roles = []
       this.permissions = []
+      this.adminAccess = false
       localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY)
     },
 
@@ -88,9 +94,12 @@ export const useAdminAuthStore = defineStore('adminAuth', {
       return this.permissions.includes(permissionCode)
     },
 
-    /** 是否拥有任意 admin:* 权限：后台准入唯一口径，不按角色名判断 */
+    /**
+     * 是否能进后台：以后端下发的 admin_access 为准。
+     * 兼容兜底：旧后端没有该字段时退回「任意 admin:* 权限」判断。
+     */
     hasAnyAdminPermission(): boolean {
-      return this.permissions.some((code) => code.startsWith('admin:'))
+      return this.adminAccess || this.permissions.some((code) => code.startsWith('admin:'))
     },
   },
 })

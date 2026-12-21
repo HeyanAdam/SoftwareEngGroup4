@@ -145,10 +145,11 @@ class PermissionCatalogTest {
     }
 
     @Test
-    @DisplayName("SYSTEM_ADMIN 是内置全权角色，数据范围 ALL")
+    @DisplayName("SYSTEM_ADMIN 首次创建即全量授权，数据范围 ALL，但之后可在后台增删")
     void systemAdminHasAllPermissions() {
         RoleConstants.RoleDef admin = RoleConstants.find(RoleConstants.SYSTEM_ADMIN).orElseThrow();
-        assertTrue(admin.grantAllPermissions(), "SYSTEM_ADMIN 必须是全权角色");
+        assertEquals(PermissionConstants.ALL_CODES, admin.defaultPermissions(),
+                "SYSTEM_ADMIN 首次创建应写入全部权限码");
         assertEquals(DataScope.ALL, admin.defaultDataScope(), "SYSTEM_ADMIN 数据范围应为 ALL");
     }
 
