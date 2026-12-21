@@ -21,10 +21,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 启动时初始化 RBAC 基础数据（权限字典 + 4 个内置角色 + 旧角色码迁移）。
+ * 启动时初始化 RBAC 基础数据（权限字典 + 2 个内置角色 + 旧角色码迁移）。
  *
  * <p>数据来源只有两处：{@link PermissionConstants#CATALOG}（20 条权限码）和
- * {@link RoleConstants#BUILTIN_ROLES}（官方 4 个角色），本类只负责把它们幂等地写进 MySQL。</p>
+ * {@link RoleConstants#BUILTIN_ROLES}（官方 2 个角色），本类只负责把它们幂等地写进 MySQL。</p>
  *
  * <p>写入策略（P2 任务 1 的核心，答辩容易问）：</p>
  * <ol>
@@ -33,8 +33,7 @@ import java.util.Map;
  *       后台删掉的授权重启不会长回来。</li>
  *   <li><b>SYSTEM_ADMIN 例外：每次启动补齐全部权限码</b>（INSERT IGNORE，只增不删）。
  *       它是"内置全权角色"，新增权限码上线后老库的管理员不该突然 403。</li>
- *   <li><b>旧角色码自动迁移</b>：ADMIN → SYSTEM_ADMIN、KB_ADMIN → CONTENT_OPERATOR、
- *       DATA_VIEWER → DATA_AUDITOR，用户绑定随角色一起搬过去再删旧角色，
+ *   <li><b>旧角色码自动迁移</b>：ADMIN → SYSTEM_ADMIN，用户绑定随角色一起搬过去再删旧角色，
  *       保证升级后管理员不失权；权限按官方矩阵重建，不带入过渡期的临时授权。</li>
  *   <li><b>不创建管理员账号</b>：账号由注册/受控初始化流程产生，见 {@link AdminBootstrapInitializer}。</li>
  * </ol>
@@ -73,12 +72,6 @@ public class RbacInitializer implements ApplicationRunner {
         // 3) 旧角色码迁移（必须放在内置角色创建之后，否则目标角色还不存在）
         int migrated = 0;
         if (migrateLegacyRole(RoleConstants.LEGACY_ADMIN, RoleConstants.SYSTEM_ADMIN)) {
-            migrated++;
-        }
-        if (migrateLegacyRole(RoleConstants.LEGACY_KB_ADMIN, RoleConstants.CONTENT_OPERATOR)) {
-            migrated++;
-        }
-        if (migrateLegacyRole(RoleConstants.LEGACY_DATA_VIEWER, RoleConstants.DATA_AUDITOR)) {
             migrated++;
         }
 
@@ -164,8 +157,8 @@ public class RbacInitializer implements ApplicationRunner {
     /**
      * 旧角色码迁移：把用户绑定搬到目标角色，再删除旧角色。
      *
-     * <p>只搬用户、不搬权限绑定：ADMIN / KB_ADMIN / DATA_VIEWER 是本组过渡期的自拟角色码，
-     * 权限一律按官方矩阵重建（SYSTEM_ADMIN 全量补齐，CONTENT_OPERATOR 6 条，DATA_AUDITOR 3 条），
+     * <p>只搬用户、不搬权限绑定：ADMIN 是本组过渡期的自拟角色码，
+     * 权限一律按官方矩阵重建（SYSTEM_ADMIN 全量补齐），
      * 避免把过渡期的临时授权带进正式基线。</p>
      *
      * <p>幂等：旧角色不存在时直接返回 false；重复执行不会重复搬数据。</p>

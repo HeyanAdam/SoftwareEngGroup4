@@ -1,6 +1,6 @@
 /**
  * 角色与权限码常量
- * 来源：《权限表.md》（P2 交付，20 条权限码 / 4 个角色码）
+ * 来源：《权限表.md》（P2 交付，20 条权限码 / 2 个角色码）
  * 2026-11 增量：按《契约_学习计划推荐通知前后端共同契约》2.1 新增 4 条推荐/通知权限码（共 24 条）
  * 2026-12 增量：按《数字人_数据表设计与建表规范》V28 新增 2 条数字人权限码（共 26 条）
  * 2026-12 增量：按《契约_今日页与三条业务线_V1.0》§8 新增 10 条今日页/三条业务线权限码（共 36 条）
@@ -12,8 +12,6 @@
 /** 角色码（后端 sys_role.role_code，全大写） */
 export const ROLES = {
   SYSTEM_ADMIN: 'SYSTEM_ADMIN',
-  CONTENT_OPERATOR: 'CONTENT_OPERATOR',
-  DATA_AUDITOR: 'DATA_AUDITOR',
   STUDENT: 'STUDENT',
 } as const
 

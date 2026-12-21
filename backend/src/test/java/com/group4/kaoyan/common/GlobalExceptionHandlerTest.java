@@ -35,7 +35,7 @@ class GlobalExceptionHandlerTest {
     void saTokenPermissionDenied() {
         assertCode(handler.handleNotPermission(new NotPermissionException("kb:view")),
                 ErrorCode.NO_PERMISSION, HttpStatus.FORBIDDEN);
-        assertCode(handler.handleNotRole(new NotRoleException("CONTENT_OPERATOR")),
+        assertCode(handler.handleNotRole(new NotRoleException("SYSTEM_ADMIN")),
                 ErrorCode.NO_PERMISSION, HttpStatus.FORBIDDEN);
     }
 

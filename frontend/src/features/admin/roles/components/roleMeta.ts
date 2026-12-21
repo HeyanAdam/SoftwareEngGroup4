@@ -6,8 +6,6 @@ export const SYSTEM_ADMIN_ROLE_CODE = 'SYSTEM_ADMIN'
 export const BUILTIN_ROLE_CODES = [
   'SYSTEM_ADMIN',
   'STUDENT',
-  'CONTENT_OPERATOR',
-  'DATA_AUDITOR',
 ] as const
 
 const BUILTIN_ROLE_SET = new Set<string>(BUILTIN_ROLE_CODES)

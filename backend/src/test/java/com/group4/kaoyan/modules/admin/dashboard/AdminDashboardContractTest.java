@@ -93,7 +93,7 @@ class AdminDashboardContractTest {
     }
 
     @Test
-    @DisplayName("权限码与《数字大屏_甲》一致：admin:user:list（DATA_AUDITOR 可用，学生 403）")
+    @DisplayName("权限码与《数字大屏_甲》一致：admin:user:list（系统管理员可用，学生 403）")
     void summaryIsGuardedByAdminUserListPermission() throws Exception {
         SaCheckPermission annotation = AdminDashboardController.class
                 .getMethod("summary", int.class)

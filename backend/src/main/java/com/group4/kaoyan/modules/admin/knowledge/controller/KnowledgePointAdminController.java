@@ -3,7 +3,6 @@ package com.group4.kaoyan.modules.admin.knowledge.controller;
 import jakarta.validation.Valid;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaCheckRole;
-import cn.dev33.satoken.annotation.SaMode;
 import com.group4.kaoyan.common.R;
 import com.group4.kaoyan.modules.admin.knowledge.service.KnowledgePointAdminService;
 import com.group4.kaoyan.modules.audit.annotation.AuditLog;
@@ -27,7 +26,7 @@ import java.util.List;
  */
 @RestController
 @RequestMapping("/api/v1/admin/knowledge-points")
-@SaCheckRole(value = {"SYSTEM_ADMIN", "CONTENT_OPERATOR", "DATA_AUDITOR"}, mode = SaMode.OR)
+@SaCheckRole("SYSTEM_ADMIN")
 @RequiredArgsConstructor
 public class KnowledgePointAdminController {
 

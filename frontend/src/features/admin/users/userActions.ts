@@ -9,7 +9,6 @@ export const USER_STATUS = {
 /** 内置角色码 → 中文名兜底（后端 /roles 返回 roleName 时优先用后端的） */
 const ROLE_LABELS: Record<string, string> = {
   SYSTEM_ADMIN: '系统管理员',
-  DATA_AUDITOR: '数据审计员',
   STUDENT: '学生',
 }
 

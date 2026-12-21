@@ -77,8 +77,8 @@ describe('路由与权限', () => {
     expect(knowledge.meta.permission).toBe('kb:view')
   })
 
-  it('内容运营（kb:view + doc:upload + admin:vector:manage）可进入，缺 kb:view 判 forbidden', () => {
-    // 与后端 RoleConstants 的 CONTENT_OPERATOR 默认权限一致
+  it('知识库管理员（kb:view + doc:upload + admin:vector:manage）可进入，缺 kb:view 判 forbidden', () => {
+    // 系统管理员默认持有这些知识库/向量权限
     const allowed = decideAccess({
       scope: 'admin',
       token: 'admin-token',

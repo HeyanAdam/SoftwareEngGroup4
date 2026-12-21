@@ -18,7 +18,7 @@ export interface AdminUserVO {
   email: string
   /** 0=禁用，1=正常 */
   status: number
-  /** 角色码，如 SYSTEM_ADMIN / DATA_AUDITOR / STUDENT */
+  /** 角色码，如 SYSTEM_ADMIN / STUDENT */
   roles: string[]
 }
 
