@@ -333,6 +333,9 @@ kaoyan:
     allowed-origins: ${REALTIME_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
     # 对外页面端口（nginx）；大于 0 时本机地址 + 该端口的 Origin 自动放行
     public-port: ${NGINX_PORT:8088}
+    # 跨实例广播：多副本后端把服务端主动推送扇出到所有实例的在线连接，单实例保持关闭
+    cluster-enabled: ${REALTIME_CLUSTER_ENABLED:false}
+    cluster-channel: ${REALTIME_CLUSTER_CHANNEL:realtime:push:broadcast}
   realtime-recommendation:
     enabled: ${REALTIME_RECOMMENDATION_ENABLED:true}
     learning-topic: ${KAFKA_LEARNING_TOPIC:kaoyan.learning-events.v1}
