@@ -20,7 +20,7 @@ export function isSystemAdminRole(roleCode: string): boolean {
   return roleCode === SYSTEM_ADMIN_ROLE_CODE
 }
 
-/** 绑定人数展示：null 表示后端尚无汇总接口，不伪造数字 */
+/** 绑定人数展示：后端 /admin/roles/summary 直接给数字，这里只负责加单位 */
 export function formatUserCount(userCount: number | null | undefined): string {
-  return typeof userCount === 'number' ? `${userCount} 人` : '待接入'
+  return typeof userCount === 'number' ? `${userCount} 人` : '—'
 }

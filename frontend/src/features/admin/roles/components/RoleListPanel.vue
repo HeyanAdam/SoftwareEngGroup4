@@ -98,12 +98,7 @@ const systemAdminCount = computed(
         <div class="role-list__meta">
           <span>{{ role.permissionCount }} 项权限</span>
           <span class="role-list__divider">·</span>
-          <span
-            :class="{ 'is-unknown': role.userCount === null }"
-            :title="role.userCount === null ? '后端尚未提供 /admin/roles/summary，绑定人数待接入' : ''"
-          >
-            {{ formatUserCount(role.userCount) }}
-          </span>
+          <span>{{ formatUserCount(role.userCount) }}</span>
         </div>
 
         <div v-if="canUpdate" class="role-list__actions">
@@ -243,11 +238,6 @@ const systemAdminCount = computed(
 
 .role-list__divider {
   color: #c3cdc8;
-}
-
-.role-list__meta .is-unknown {
-  color: #9aa8a1;
-  border-bottom: 1px dotted #cbd4cf;
 }
 
 .role-list__actions {

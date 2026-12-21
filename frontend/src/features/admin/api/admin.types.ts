@@ -12,16 +12,12 @@ import type { AdminRole } from './types'
 /** 后端 SysRole 实体（id / roleCode / roleName / description / status） */
 export type SysRole = AdminRole
 
-/** 角色列表行：角色实体 + 汇总统计 */
+/** 角色列表行：角色实体 + 汇总统计（后端 GET /admin/roles/summary 一次返回） */
 export interface AdminRoleSummary extends AdminRole {
-  /** 已授权限数（SYSTEM_ADMIN 为全量 20） */
+  /** 已授权限数 */
   permissionCount: number
-  /**
-   * 绑定该角色的用户数。
-   * 后端尚未提供 `/admin/roles/summary` 时无法统计，前端用 null 表示「未知」，
-   * 不伪造 0，也不为每个角色额外翻页查用户。
-   */
-  userCount: number | null
+  /** 绑定该角色的用户数（distinct） */
+  userCount: number
 }
 
 /** 后端 SysPermission：权限字典一行 */

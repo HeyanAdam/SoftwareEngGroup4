@@ -18,6 +18,7 @@ import com.group4.kaoyan.modules.auth.entity.SysPermission;
 import com.group4.kaoyan.modules.auth.entity.SysRole;
 import com.group4.kaoyan.modules.auth.mapper.PermissionMapper;
 import com.group4.kaoyan.modules.auth.mapper.RoleMapper;
+import com.group4.kaoyan.modules.auth.vo.RoleSummaryVO;
 import com.group4.kaoyan.modules.user.entity.SysUser;
 import com.group4.kaoyan.modules.user.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
@@ -161,6 +162,16 @@ public class AdminService {
 
     public List<SysRole> listRoles() {
         return roleMapper.selectList(Wrappers.<SysRole>lambdaQuery().orderByAsc(SysRole::getId));
+    }
+
+    /**
+     * 角色卡片汇总：角色实体 + 已授权限数 + 绑定用户数。
+     *
+     * <p>一条聚合 SQL 出全部数据（见 {@code RoleMapper.selectRoleSummaries}），
+     * 不再按角色逐个查权限码，避免角色越多请求越多的 N+1。</p>
+     */
+    public List<RoleSummaryVO> listRoleSummaries() {
+        return roleMapper.selectRoleSummaries();
     }
 
     @Transactional(rollbackFor = Exception.class)
