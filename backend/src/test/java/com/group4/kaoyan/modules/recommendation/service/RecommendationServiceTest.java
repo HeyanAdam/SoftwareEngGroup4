@@ -6,6 +6,7 @@ import com.group4.kaoyan.common.ErrorCode;
 import com.group4.kaoyan.modules.chat.entity.ChatMessage;
 import com.group4.kaoyan.modules.chat.service.ChatService;
 import com.group4.kaoyan.modules.knowledge.entity.KnowledgePoint;
+import com.group4.kaoyan.modules.knowledge.entity.Question;
 import com.group4.kaoyan.modules.knowledge.mapper.KnowledgePointMapper;
 import com.group4.kaoyan.modules.knowledge.mapper.QuestionMapper;
 import com.group4.kaoyan.modules.learning.constant.ConfusionType;
@@ -158,6 +159,27 @@ class RecommendationServiceTest {
                 USER_ID, "REALTIME_PROFILE", NOW);
         verify(recommendationMapper, never()).selectActiveByUserSceneAndKnowledgePoint(
                 anyLong(), anyString(), anyLong(), any());
+    }
+
+    @Test
+    @DisplayName("已归档的历史 AI 题不会再作为实时推荐展示")
+    void realtimeListFiltersArchivedAiQuestion() {
+        UserRecommendation current = rec(10L, "ACTIVE", new BigDecimal("0.90"));
+        current.setScene("REALTIME_PROFILE");
+        current.setQuestionId(55L);
+        Question archived = new Question();
+        archived.setId(55L);
+        archived.setReviewStatus("APPROVED");
+        archived.setPublishStatus("ARCHIVED");
+        archived.setQuestionCode("Q_AI_65_mx44295k1b3e_3");
+        when(recommendationMapper.selectActiveByUserScene(
+                USER_ID, "REALTIME_PROFILE", NOW)).thenReturn(List.of(current));
+        when(questionMapper.selectById(55L)).thenReturn(archived);
+
+        RecommendationListVO result =
+                service.list(USER_ID, "REALTIME_PROFILE", null, null, 3);
+
+        assertTrue(result.items().isEmpty());
     }
 
     @Test

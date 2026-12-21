@@ -168,6 +168,7 @@ import {
   resetSpeechCoordinator,
 } from '../../features/persona/lib/speech'
 import { TOKEN_STORAGE_KEY } from '../../shared/api/request'
+import { RECOMMENDATION_REALTIME_EVENT } from '../../shared/realtime/recommendationEvents'
 import { getChatPort, setChatPort } from '../stores/chat'
 import { createRealtimeChatClient } from '../../features/chat/realtimeClient'
 import { isNotificationMockEnabled } from '../../features/notification/notification.mock'
@@ -451,8 +452,13 @@ onMounted(() => {
   const port = getChatPort()
   if (port.kind === 'realtime' && port.connect) {
     port.connect((message) => {
-      if (message.type !== 'notification.created') return
-      window.dispatchEvent(new CustomEvent(NOTIFICATION_REALTIME_EVENT, { detail: message }))
+      if (message.type === 'notification.created') {
+        window.dispatchEvent(new CustomEvent(NOTIFICATION_REALTIME_EVENT, { detail: message }))
+        return
+      }
+      if (message.type === 'recommendation.updated') {
+        window.dispatchEvent(new CustomEvent(RECOMMENDATION_REALTIME_EVENT, { detail: message }))
+      }
     })
   }
 

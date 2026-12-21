@@ -3,11 +3,13 @@ package com.group4.kaoyan.modules.recommendation.stream;
 import com.group4.kaoyan.modules.knowledge.entity.KnowledgePoint;
 import com.group4.kaoyan.modules.knowledge.mapper.KnowledgePointMapper;
 import com.group4.kaoyan.modules.learning.dto.RealtimeProfileView;
+import com.group4.kaoyan.modules.learning.event.WrongAnswerRecordedEvent;
 import com.group4.kaoyan.modules.recommendation.engine.RecommendationEngine;
 import com.group4.kaoyan.modules.recommendation.entity.UserRecommendation;
 import com.group4.kaoyan.modules.recommendation.service.RecommendationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -133,6 +135,51 @@ class RealtimeRecommendationServiceTest {
                 "2026-12-03T10:00:00+08:00", 200L, false);
         assertEquals(0, service.recommend(message));
         verifyNoInteractions(engine, recommendationService);
+    }
+
+    @Test
+    void committedWrongAnswerImmediatelyUsesBankRecommendation() {
+        KnowledgePoint point = new KnowledgePoint();
+        point.setId(18L);
+        point.setSubject("数学一");
+        point.setStatus(1);
+        when(pointMapper.selectById(18L)).thenReturn(point);
+        when(values.setIfAbsent(anyString(), eq("wrong-31"), any())).thenReturn(true);
+        UserRecommendation rec = new UserRecommendation();
+        rec.setId(101L);
+        when(engine.generateREALTIME(eq(7L), eq(point), any(), eq(3)))
+                .thenReturn(List.of(rec));
+        when(recommendationService.saveAndPushRealtime(
+                eq(7L), eq(point), any(), isNull(), eq(List.of(rec))))
+                .thenReturn(List.of(rec));
+
+        int count = service.recommendFromWrong(new WrongAnswerRecordedEvent(
+                7L, 18L, 31L, LocalDateTime.of(2026, 12, 3, 10, 0)));
+
+        assertEquals(1, count);
+        ArgumentCaptor<RealtimeProfileView> profileCaptor =
+                ArgumentCaptor.forClass(RealtimeProfileView.class);
+        verify(engine).generateREALTIME(eq(7L), eq(point), profileCaptor.capture(), eq(3));
+        assertEquals(1, profileCaptor.getValue().wrongCount30m());
+        assertEquals(new BigDecimal("0.25"), profileCaptor.getValue().confusionScore());
+        assertEquals("MATH1", profileCaptor.getValue().subjectCode());
+        verify(aiFallbackScheduler, never()).schedule(anyLong(), any(), any(), any());
+    }
+
+    @Test
+    void wrongDrivenProfileWithoutBankCandidateNeverGeneratesWithAi() {
+        ProfileUpdatedMessage message = message();
+        when(values.setIfAbsent(anyString(), eq("profile-1"), any())).thenReturn(true);
+        RealtimeProfileView profile = profile(0.0, 0.25, 0, 1);
+        when(repository.load(message)).thenReturn(profile);
+        KnowledgePoint point = new KnowledgePoint();
+        point.setId(18L);
+        point.setStatus(1);
+        when(pointMapper.selectById(18L)).thenReturn(point);
+        when(engine.generateREALTIME(7L, point, profile, 3)).thenReturn(List.of());
+
+        assertEquals(0, service.recommend(message));
+        verifyNoInteractions(aiFallbackScheduler);
     }
 
     private ProfileUpdatedMessage message() {

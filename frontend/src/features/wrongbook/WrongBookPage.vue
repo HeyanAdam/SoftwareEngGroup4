@@ -27,6 +27,59 @@
       empty-description="做错的题目会汇总到这里"
       @retry="reload"
     >
+      <section
+        v-if="recommendationSource"
+        class="wrongbook__recommendation"
+        data-test="wrongbook-recommendation"
+      >
+        <div class="wrongbook__recommendation-head">
+          <el-tag type="danger" effect="plain" size="small">错题强化</el-tag>
+          <strong>根据最近错题，从题库为你推荐</strong>
+        </div>
+        <p v-if="recommendationLoading" class="wrongbook__recommendation-note">
+          正在从已发布题库筛选同知识点备选题…
+        </p>
+        <p v-else-if="recommendationError" class="wrongbook__recommendation-note">
+          {{ recommendationError }}
+        </p>
+        <template v-else-if="wrongRecommendations.length">
+          <article
+            v-for="item in wrongRecommendations"
+            :key="item.id"
+            class="wrongbook__recommendation-item"
+          >
+            <div class="wrongbook__recommendation-title">{{ item.title }}</div>
+            <p class="wrongbook__recommendation-note">{{ item.reason }}</p>
+            <p v-if="item.question?.stemPreview" class="wrongbook__recommendation-stem">
+              {{ item.question.stemPreview }}
+            </p>
+            <div class="wrongbook__recommendation-foot">
+              <div class="wrongbook__recommendation-tags">
+                <el-tag
+                  v-for="tag in item.reasonTags.slice(0, 3)"
+                  :key="tag"
+                  size="small"
+                  effect="plain"
+                >
+                  {{ tag }}
+                </el-tag>
+              </div>
+              <el-button
+                type="primary"
+                size="small"
+                data-test="wrongbook-recommendation-practice"
+                @click="practiceRecommendation(item)"
+              >
+                做这道推荐题
+              </el-button>
+            </div>
+          </article>
+        </template>
+        <p v-else class="wrongbook__recommendation-note">
+          当前题库暂无该错题知识点的其他已发布备选题。
+        </p>
+      </section>
+
       <ul class="wrongbook__list">
         <li v-for="item in rows" :key="item.questionId" class="wrongbook__row">
           <div class="wrongbook__row-main">
@@ -73,7 +126,12 @@ import AppAsyncState from '../../shared/components/AppAsyncState.vue'
 import AppMathText from '../../shared/components/AppMathText.vue'
 import AppPageHeader from '../../shared/components/AppPageHeader.vue'
 import { resolveDeepLink } from '../../shared/deeplink'
-import { getWrongQuestions, markQuestionMastered } from './api/wrongQuestion.api'
+import type { ChatRecommendation } from '../chat/recommendation.types'
+import {
+  getWrongQuestionRecommendations,
+  getWrongQuestions,
+  markQuestionMastered,
+} from './api/wrongQuestion.api'
 import { difficultyLabel } from '../today/utils'
 import type { WrongQuestion } from './types'
 import { formatWrongAt } from './utils'
@@ -89,6 +147,11 @@ const loading = ref(false)
 const loaded = ref(false)
 const errorMessage = ref('')
 const masteringId = ref<number | null>(null)
+const recommendationSource = ref<WrongQuestion | null>(null)
+const wrongRecommendations = ref<ChatRecommendation[]>([])
+const recommendationLoading = ref(false)
+const recommendationError = ref('')
+let recommendationRequestSeq = 0
 
 async function load(): Promise<void> {
   loading.value = true
@@ -108,13 +171,64 @@ async function load(): Promise<void> {
       return
     }
     loaded.value = true
+    void loadWrongRecommendations(
+      rows.value.find((item) => item.knowledgePointId != null),
+    )
   } catch (err) {
     errorMessage.value = err instanceof Error ? err.message : '错题加载失败'
     rows.value = []
+    recommendationSource.value = null
+    wrongRecommendations.value = []
     loaded.value = true
   } finally {
     loading.value = false
   }
+}
+
+async function loadWrongRecommendations(item: WrongQuestion | undefined): Promise<void> {
+  const requestSeq = ++recommendationRequestSeq
+  if (!item?.knowledgePointId) {
+    recommendationSource.value = null
+    wrongRecommendations.value = []
+    recommendationLoading.value = false
+    recommendationError.value = ''
+    return
+  }
+  recommendationSource.value = item
+  recommendationLoading.value = true
+  recommendationError.value = ''
+  try {
+    const response = await getWrongQuestionRecommendations(item.questionId)
+    if (requestSeq !== recommendationRequestSeq) return
+    wrongRecommendations.value = response.items
+      .filter((recommendation) =>
+        recommendation.status === 'ACTIVE'
+        && recommendation.question
+        && recommendation.knowledgePoint?.id === item.knowledgePointId,
+      )
+      .slice(0, 2)
+  } catch (error) {
+    if (requestSeq !== recommendationRequestSeq) return
+    wrongRecommendations.value = []
+    recommendationError.value = error instanceof Error
+      ? error.message
+      : '错题推荐加载失败，请稍后重试'
+  } finally {
+    if (requestSeq === recommendationRequestSeq) {
+      recommendationLoading.value = false
+    }
+  }
+}
+
+function practiceRecommendation(item: ChatRecommendation): void {
+  if (!item.question?.id) return
+  const query: Record<string, string> = { recommendationId: String(item.id) }
+  if (item.subject) query.subject = item.subject
+  void router.push({
+    name: 'PracticeQuestion',
+    params: { questionId: item.question.id },
+    query,
+  })
 }
 
 function reload(): void {
@@ -207,6 +321,46 @@ onMounted(load)
   margin-top: var(--app-space-4);
   justify-content: flex-end;
 }
+.wrongbook__recommendation {
+  margin-bottom: var(--app-space-4);
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 28%, #fff);
+  border-radius: var(--app-radius-lg);
+  background: color-mix(in srgb, var(--el-color-primary-light-9) 45%, #fff);
+}
+.wrongbook__recommendation-head,
+.wrongbook__recommendation-foot,
+.wrongbook__recommendation-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.wrongbook__recommendation-item {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--app-color-border);
+  border-radius: var(--app-radius-md);
+  background: #fff;
+}
+.wrongbook__recommendation-title {
+  font-weight: 650;
+}
+.wrongbook__recommendation-note,
+.wrongbook__recommendation-stem {
+  margin: 8px 0;
+  line-height: 1.65;
+}
+.wrongbook__recommendation-note {
+  color: var(--app-color-text-muted);
+  font-size: 13px;
+}
+.wrongbook__recommendation-stem {
+  font-size: 14px;
+}
+.wrongbook__recommendation-foot {
+  justify-content: space-between;
+}
 
 @media (max-width: 600px) {
   .wrongbook__filters {
@@ -225,6 +379,11 @@ onMounted(load)
 
   .wrongbook__actions :deep(.el-button) {
     min-height: 44px;
+  }
+
+  .wrongbook__recommendation-foot {
+    align-items: stretch;
+    flex-direction: column;
   }
 }
 </style>

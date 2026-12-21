@@ -254,29 +254,37 @@ public class RecommendationEngine {
                 ? BigDecimal.ZERO : profile.confusionScore();
         int evidence = profile == null ? 1 : Math.max(1,
                 nvl(profile.questionCount5m()) + nvl(profile.wrongCount30m()));
+        int recentWrong = profile == null ? 0 : nvl(profile.wrongCount30m());
+        boolean wrongDriven = recentWrong > 0;
         KnowledgeStateView state = new KnowledgeStateView(mastery, confusion, evidence, null);
         List<QuestionRecommendationService.Candidate> candidates =
                 questionRecommendationService.findRealtimeCandidates(
-                        userId, kp, ConfusionType.CONCEPT_MISSING, state, limit);
+                        userId, kp, ConfusionType.CONCEPT_MISSING, state, limit, wrongDriven);
         if (candidates.isEmpty()) {
             return List.of();
         }
 
         LocalDateTime now = LocalDateTime.now(studyClock);
-        String reason = "近期学习画像显示：掌握度 "
+        String reason = wrongDriven
+                ? "最近 30 分钟内答错 " + recentWrong
+                + " 道题，系统已避开刚做过的原题，优先推荐「" + kp.getName()
+                + "」的同题型题库备选题；当前掌握度 "
+                + percent(profile.masteryScore()) + "，7 天正确率 "
+                + percent(profile.correctRate7d())
+                : "近期学习画像显示：掌握度 "
                 + percent(profile == null ? BigDecimal.ZERO : profile.masteryScore())
                 + "，困惑度 " + percent(profile == null ? BigDecimal.ZERO : profile.confusionScore())
                 + "，7 天答题正确率 "
                 + percent(profile == null ? BigDecimal.ZERO : profile.correctRate7d())
                 + "；最近 5 分钟提问 " + (profile == null ? 0 : nvl(profile.questionCount5m()))
-                + " 次、30 分钟内答错 " + (profile == null ? 0 : nvl(profile.wrongCount30m()))
                 + " 次，建议巩固「" + kp.getName() + "」";
         List<UserRecommendation> result = new ArrayList<>();
         for (QuestionRecommendationService.Candidate candidate : candidates) {
             Question q = candidate.question();
             int minutes = "EASY".equals(q.getDifficulty()) ? 5
                     : "HARD".equals(q.getDifficulty()) ? 12 : 8;
-            String title = "完成 1 道" + kp.getName() + typeName(q.getType());
+            String title = (wrongDriven ? "错题巩固：" : "")
+                    + "完成 1 道" + kp.getName() + typeName(q.getType());
             UserRecommendation rec = buildRec(userId, "REALTIME_PROFILE", "KNOWLEDGE_POINT", kp.getId(),
                     "QUESTION", title, reason, "CREATE_TASK", "加入今日计划", null,
                     candidate.score(), minutes, kp.getSubject(), kp.getName(),
