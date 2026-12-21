@@ -98,6 +98,60 @@
                 查看错题本
               </el-button>
             </div>
+
+            <div
+              v-if="!result.correct"
+              class="practice-question__recommendation"
+              data-test="wrong-recommendation"
+            >
+              <div class="practice-question__recommendation-head">
+                <el-tag type="danger" effect="plain" size="small">错题强化</el-tag>
+                <strong>根据这道错题，从题库为你推荐</strong>
+              </div>
+
+              <p v-if="recommendationLoading" class="practice-question__recommendation-note">
+                正在从已发布题库筛选同知识点备选题…
+              </p>
+              <p v-else-if="recommendationError" class="practice-question__recommendation-note">
+                {{ recommendationError }}
+              </p>
+              <template v-else-if="wrongRecommendations.length">
+                <article
+                  v-for="item in wrongRecommendations"
+                  :key="item.id"
+                  class="practice-question__recommendation-item"
+                >
+                  <div class="practice-question__recommendation-title">{{ item.title }}</div>
+                  <p class="practice-question__recommendation-note">{{ item.reason }}</p>
+                  <p v-if="item.question?.stemPreview" class="practice-question__recommendation-stem">
+                    {{ item.question.stemPreview }}
+                  </p>
+                  <div class="practice-question__recommendation-foot">
+                    <div class="practice-question__recommendation-tags">
+                      <el-tag
+                        v-for="tag in item.reasonTags.slice(0, 3)"
+                        :key="tag"
+                        size="small"
+                        effect="plain"
+                      >
+                        {{ tag }}
+                      </el-tag>
+                    </div>
+                    <el-button
+                      type="primary"
+                      size="small"
+                      data-test="practice-wrong-recommendation"
+                      @click="openRecommendedQuestion(item)"
+                    >
+                      做这道推荐题
+                    </el-button>
+                  </div>
+                </article>
+              </template>
+              <p v-else class="practice-question__recommendation-note">
+                当前题库暂无该知识点的其他已发布备选题，已为你保留在错题本中。
+              </p>
+            </div>
           </section>
         </template>
       </AppAsyncState>
@@ -106,11 +160,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppAsyncState from '../../shared/components/AppAsyncState.vue'
 import AppPageHeader from '../../shared/components/AppPageHeader.vue'
 import AppSectionCard from '../../shared/components/AppSectionCard.vue'
+import { RECOMMENDATION_REALTIME_EVENT } from '../../shared/realtime/recommendationEvents'
+import { fetchRealtimeRecommendations } from '../chat/recommendation.api'
+import type { ChatRecommendation } from '../chat/recommendation.types'
 import {
   fetchPracticeBank,
   fetchPracticeQuestion,
@@ -133,6 +190,10 @@ const singleAnswer = ref('')
 const multipleAnswers = ref<string[]>([])
 const trueFalseAnswer = ref('')
 const textAnswer = ref('')
+const wrongRecommendations = ref<ChatRecommendation[]>([])
+const recommendationLoading = ref(false)
+const recommendationError = ref('')
+let recommendationRequestSeq = 0
 const subject = computed(() => String(route.query.subject ?? ''))
 
 const questionTitle = computed(() => {
@@ -178,6 +239,10 @@ function resetAnswer(): void {
   textAnswer.value = ''
   result.value = null
   attemptError.value = ''
+  wrongRecommendations.value = []
+  recommendationError.value = ''
+  recommendationLoading.value = false
+  recommendationRequestSeq += 1
 }
 
 async function loadQuestion(): Promise<void> {
@@ -194,7 +259,11 @@ async function loadQuestion(): Promise<void> {
   try {
     question.value = await fetchPracticeQuestion(id)
     try {
-      attemptId.value = (await startPracticeAttempt(id)).attemptId
+      const recommendationId = Number(route.query.recommendationId)
+      attemptId.value = (await startPracticeAttempt(
+        id,
+        Number.isInteger(recommendationId) && recommendationId > 0 ? recommendationId : null,
+      )).attemptId
     } catch (error) {
       attemptError.value = error instanceof Error ? error.message : '答题记录创建失败'
     }
@@ -216,6 +285,54 @@ async function refreshBank(): Promise<void> {
   } catch {
     // 题库进度失败不阻塞当前题作答；点下一题时会再次读取。
     bank.value = null
+  }
+}
+
+async function loadWrongRecommendations(): Promise<void> {
+  if (!result.value || result.value.correct) return
+  const requestSeq = ++recommendationRequestSeq
+  recommendationLoading.value = true
+  recommendationError.value = ''
+  try {
+    const response = await fetchRealtimeRecommendations(3)
+    if (requestSeq !== recommendationRequestSeq) return
+    const currentPointId = result.value.knowledgePointState?.knowledgePointId
+      ?? question.value?.knowledgePoints?.[0]?.id
+      ?? null
+    wrongRecommendations.value = response.items
+      .filter((item) =>
+        item.status === 'ACTIVE'
+        && item.question
+        && (currentPointId === null || item.knowledgePoint?.id === currentPointId),
+      )
+      .slice(0, 2)
+  } catch (error) {
+    if (requestSeq !== recommendationRequestSeq) return
+    recommendationError.value = error instanceof Error
+      ? error.message
+      : '错题推荐加载失败，请稍后刷新重试'
+  } finally {
+    if (requestSeq === recommendationRequestSeq) {
+      recommendationLoading.value = false
+    }
+  }
+}
+
+async function openRecommendedQuestion(item: ChatRecommendation): Promise<void> {
+  if (!item.question?.id) return
+  const query: Record<string, string> = { recommendationId: String(item.id) }
+  if (subject.value) query.subject = subject.value
+  await router.replace({
+    name: 'PracticeQuestion',
+    params: { questionId: item.question.id },
+    query,
+  })
+}
+
+function handleRecommendationUpdated(event: Event): void {
+  const detail = (event as CustomEvent<{ type?: string }>).detail
+  if (detail?.type === 'recommendation.updated' && result.value && !result.value.correct) {
+    void loadWrongRecommendations()
   }
 }
 
@@ -246,7 +363,11 @@ async function submitAnswer(): Promise<void> {
       attemptId.value = (await startPracticeAttempt(question.value.id)).attemptId
     }
     result.value = await submitPracticeAttempt(attemptId.value, answer)
-    await refreshBank()
+    if (result.value.correct) {
+      await refreshBank()
+    } else {
+      await Promise.all([refreshBank(), loadWrongRecommendations()])
+    }
   } catch (error) {
     attemptError.value = error instanceof Error ? error.message : '提交失败，请重试'
   } finally {
@@ -262,6 +383,15 @@ watch(
   },
   { immediate: true },
 )
+
+onMounted(() => window.addEventListener(
+  RECOMMENDATION_REALTIME_EVENT,
+  handleRecommendationUpdated,
+))
+onBeforeUnmount(() => window.removeEventListener(
+  RECOMMENDATION_REALTIME_EVENT,
+  handleRecommendationUpdated,
+))
 </script>
 
 <style scoped>
@@ -326,10 +456,66 @@ watch(
   line-height: 1.75;
 }
 
+.practice-question__recommendation {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 28%, #fff);
+  border-radius: var(--app-radius-lg);
+  background: var(--el-color-white);
+}
+
+.practice-question__recommendation-head,
+.practice-question__recommendation-foot,
+.practice-question__recommendation-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.practice-question__recommendation-item {
+  margin-top: 12px;
+  padding: 13px;
+  border: 1px solid var(--app-color-border);
+  border-radius: var(--app-radius-md);
+  background: color-mix(in srgb, var(--el-color-primary-light-9) 55%, #fff);
+}
+
+.practice-question__recommendation-title {
+  color: var(--app-color-text);
+  font-weight: 650;
+}
+
+.practice-question__recommendation-note,
+.practice-question__recommendation-stem {
+  margin: 8px 0;
+  line-height: 1.65;
+}
+
+.practice-question__recommendation-note {
+  color: var(--app-color-text-muted);
+  font-size: 13px;
+}
+
+.practice-question__recommendation-stem {
+  color: var(--app-color-text);
+  font-size: 14px;
+}
+
+.practice-question__recommendation-foot {
+  justify-content: space-between;
+  margin-top: 10px;
+}
+
 @media (max-width: 600px) {
   .practice-question__options :deep(.el-radio),
   .practice-question__options :deep(.el-checkbox) {
     min-height: 52px;
+  }
+
+  .practice-question__recommendation-foot {
+    align-items: stretch;
+    flex-direction: column;
   }
 }
 </style>

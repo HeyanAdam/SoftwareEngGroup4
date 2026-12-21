@@ -92,7 +92,8 @@ public class LearningProfileProcessFunction
         LearningEvent latest = new LearningEvent();
         latest.setUserId(ctx.getCurrentKey() == null ? null : parseUserId(ctx.getCurrentKey()));
         latest.setKnowledgePointId(parseKpId(ctx.getCurrentKey()));
-        latest.setSubjectCode("MATH1");
+        // 定时补发仍使用该用户/知识点画像保存的真实科目，不能把 408 画像写回成数学一。
+        latest.setSubjectCode(state.getSubjectCode());
         out.collect(toProfile(latest, state, timestamp));
         state.setLastOutputAt(timestamp);
         state.setPendingRecommendationChange(false);

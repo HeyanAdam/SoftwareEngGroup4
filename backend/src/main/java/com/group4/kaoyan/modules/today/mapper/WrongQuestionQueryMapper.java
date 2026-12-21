@@ -93,6 +93,16 @@ public interface WrongQuestionQueryMapper {
     long countWrongByUserAndQuestion(@Param("userId") Long userId,
                                      @Param("questionId") Long questionId);
 
+    /** 未掌握错题的主知识点；没有未掌握记录时返回 null。 */
+    @Select("SELECT qkp.knowledge_point_id FROM question_attempt a "
+            + "JOIN question_knowledge_point qkp ON qkp.question_id = a.question_id "
+            + "AND qkp.relation_type = 'PRIMARY' "
+            + "WHERE a.user_id = #{userId} AND a.question_id = #{questionId} "
+            + "AND a.correct = 0 AND a.mastered = 0 "
+            + "ORDER BY qkp.weight DESC, qkp.id ASC LIMIT 1")
+    Long selectUnmasteredKnowledgePointId(@Param("userId") Long userId,
+                                          @Param("questionId") Long questionId);
+
     /** 全站对该题是否有答题记录（判断「题存在但属于别人」→ 403）。 */
     @Select("SELECT COUNT(*) FROM question_attempt WHERE question_id = #{questionId}")
     long countByQuestion(@Param("questionId") Long questionId);

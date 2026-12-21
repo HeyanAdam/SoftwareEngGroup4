@@ -37,6 +37,7 @@ public class QuestionRecommendationService {
     private static final BigDecimal W_DIFFICULTY = new BigDecimal("0.15");
     private static final BigDecimal W_NOVELTY = new BigDecimal("0.10");
     private static final BigDecimal W_HISTORY = new BigDecimal("0.10");
+    private static final BigDecimal W_RECENT_WRONG = new BigDecimal("0.15");
 
     private final QuestionMapper questionMapper;
     private final QuestionKnowledgePointMapper questionKpMapper;
@@ -50,7 +51,7 @@ public class QuestionRecommendationService {
 
     public List<Candidate> findCandidates(Long userId, KnowledgePoint kp, ConfusionType confusion,
                                           KnowledgeStateView state, int limit) {
-        return findCandidates(userId, kp, confusion, state, limit, null);
+        return findCandidates(userId, kp, confusion, state, limit, null, false);
     }
 
     /**
@@ -59,11 +60,24 @@ public class QuestionRecommendationService {
     public List<Candidate> findRealtimeCandidates(Long userId, KnowledgePoint kp,
                                                   ConfusionType confusion,
                                                   KnowledgeStateView state, int limit) {
-        return findCandidates(userId, kp, confusion, state, limit, "REALTIME_PROFILE");
+        return findRealtimeCandidates(userId, kp, confusion, state, limit, false);
+    }
+
+    /**
+     * 错题驱动的实时推荐：在常规知识点、难度和历史表现权重之外，额外优先
+     * 与最近错题题型一致的变式题，避开 7 天内已经做过的原题。
+     */
+    public List<Candidate> findRealtimeCandidates(Long userId, KnowledgePoint kp,
+                                                  ConfusionType confusion,
+                                                  KnowledgeStateView state, int limit,
+                                                  boolean recentWrong) {
+        return findCandidates(userId, kp, confusion, state, limit,
+                "REALTIME_PROFILE", recentWrong);
     }
 
     private List<Candidate> findCandidates(Long userId, KnowledgePoint kp, ConfusionType confusion,
-                                           KnowledgeStateView state, int limit, String scene) {
+                                           KnowledgeStateView state, int limit, String scene,
+                                           boolean recentWrong) {
         if (kp == null || kp.getId() == null || kp.getSubject() == null) {
             return List.of();
         }
@@ -95,6 +109,9 @@ public class QuestionRecommendationService {
 
         List<QuestionAttempt> recent30 = attemptMapper.selectRecentByUser(userId, now.minusDays(30));
         BigDecimal historyFactor = historyFactor(recent30, linked);
+        List<Question> published = questionMapper.selectPublishedBySubject(kp.getSubject());
+        Question recentWrongQuestion = recentWrong
+                ? latestWrongQuestion(recent30, linked, published) : null;
 
         boolean lowMastery = state == null
                 || state.masteryScore() == null
@@ -104,8 +121,13 @@ public class QuestionRecommendationService {
         boolean lastTwoCorrect = lastTwoCorrect(recent30, linked);
 
         List<Candidate> candidates = new ArrayList<>();
-        for (Question q : questionMapper.selectPublishedBySubject(kp.getSubject())) {
+        for (Question q : published) {
             if (q == null || q.getId() == null || !linked.contains(q.getId())) {
+                continue;
+            }
+            // 科目字段可能被历史 AI 出题错误写成原知识点科目；题号族是正式题库的硬边界。
+            // 例如数学一题只认 Q_MATH1，408 只认 Q_408，避免“数学知识点匹配到数据结构题”。
+            if (!curatedForSubject(q, kp.getSubject())) {
                 continue;
             }
             if (done7d.contains(q.getId()) || recommended24h.contains(q.getId())) {
@@ -122,12 +144,23 @@ public class QuestionRecommendationService {
                     .add(W_DIFFICULTY.multiply(difficultyScore))
                     .add(W_NOVELTY.multiply(novelty))
                     .add(W_HISTORY.multiply(historyFactor))
+                    .add(recentWrong
+                            ? W_RECENT_WRONG.multiply(wrongTypeMatch(q, recentWrongQuestion))
+                            : BigDecimal.ZERO)
                     .setScale(4, RoundingMode.HALF_UP);
 
-            String reasonCode = confusion == null || confusion == ConfusionType.UNKNOWN
+            String reasonCode = recentWrong
+                    ? "RECENT_WRONG"
+                    : confusion == null || confusion == ConfusionType.UNKNOWN
                     ? "KNOWLEDGE_PRACTICE" : confusion.name();
 
             List<String> tags = new ArrayList<>();
+            if (recentWrong) {
+                tags.add("错题强化");
+                if (sameQuestionType(q, recentWrongQuestion)) {
+                    tags.add("同题型备选");
+                }
+            }
             if (confusion == ConfusionType.CONDITION_CONFUSED) {
                 tags.add("条件混淆");
             } else if (confusion == ConfusionType.METHOD_UNKNOWN
@@ -154,6 +187,67 @@ public class QuestionRecommendationService {
                         .thenComparing(c -> c.question().getId()))
                 .limit(realLimit)
                 .toList();
+    }
+
+    private boolean curatedForSubject(Question question, String subject) {
+        String code = question == null || question.getQuestionCode() == null
+                ? "" : question.getQuestionCode().trim();
+        if (code.startsWith("Q_AI_")) {
+            return false;
+        }
+        if (subject == null) {
+            return false;
+        }
+        if (subject.contains("数学一") || "MATH1".equalsIgnoreCase(subject)) {
+            return code.startsWith("Q_MATH1_");
+        }
+        if (subject.contains("408") || "CS408".equalsIgnoreCase(subject)) {
+            return code.startsWith("Q_408_");
+        }
+        if ("专业课".equals(subject)) {
+            return code.startsWith("Q_DS_");
+        }
+        return !code.isBlank();
+    }
+
+    /**
+     * 最近错题只从仍然有效且与当前知识点关联的已发布题目中选取。
+     * attemptMapper 已按开始时间倒序返回，遇到的第一条未掌握错题即最近错题。
+     */
+    private Question latestWrongQuestion(List<QuestionAttempt> attempts, Set<Long> linked,
+                                         List<Question> published) {
+        if (attempts == null || attempts.isEmpty() || published == null || published.isEmpty()) {
+            return null;
+        }
+        java.util.Map<Long, Question> byId = new java.util.HashMap<>();
+        for (Question question : published) {
+            if (question != null && question.getId() != null) {
+                byId.put(question.getId(), question);
+            }
+        }
+        for (QuestionAttempt attempt : attempts) {
+            if (attempt != null && Boolean.FALSE.equals(attempt.getCorrect())
+                    && attempt.getQuestionId() != null
+                    && linked.contains(attempt.getQuestionId())
+                    && !Boolean.TRUE.equals(attempt.getMastered())) {
+                return byId.get(attempt.getQuestionId());
+            }
+        }
+        return null;
+    }
+
+    private BigDecimal wrongTypeMatch(Question candidate, Question recentWrongQuestion) {
+        if (recentWrongQuestion == null) {
+            return new BigDecimal("0.50");
+        }
+        return sameQuestionType(candidate, recentWrongQuestion)
+                ? BigDecimal.ONE : new BigDecimal("0.30");
+    }
+
+    private boolean sameQuestionType(Question candidate, Question recentWrongQuestion) {
+        return candidate != null && recentWrongQuestion != null
+                && candidate.getType() != null
+                && candidate.getType().equals(recentWrongQuestion.getType());
     }
 
     private Set<Long> questionIds(List<QuestionAttempt> attempts) {

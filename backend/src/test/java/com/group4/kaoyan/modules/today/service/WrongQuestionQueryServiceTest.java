@@ -148,6 +148,27 @@ class WrongQuestionQueryServiceTest {
         verifyNoInteractions(mapper);
     }
 
+    @Test
+    @DisplayName("只有当前用户的未掌握错题才能获取推荐知识点")
+    void returnsKnowledgePointForOwnUnmasteredWrongQuestion() {
+        when(mapper.selectUnmasteredKnowledgePointId(USER_ID, QUESTION_ID)).thenReturn(8L);
+
+        assertEquals(8L, service.requireRecommendableKnowledgePointId(USER_ID, QUESTION_ID));
+        verify(mapper, never()).countByUserAndQuestion(anyLong(), anyLong());
+    }
+
+    @Test
+    @DisplayName("已掌握错题不再生成强化推荐")
+    void rejectsMasteredWrongQuestionForRecommendation() {
+        when(mapper.selectUnmasteredKnowledgePointId(USER_ID, QUESTION_ID)).thenReturn(null);
+        when(mapper.countByUserAndQuestion(USER_ID, QUESTION_ID)).thenReturn(1L);
+        when(mapper.countWrongByUserAndQuestion(USER_ID, QUESTION_ID)).thenReturn(1L);
+
+        BizException e = assertThrows(BizException.class,
+                () -> service.requireRecommendableKnowledgePointId(USER_ID, QUESTION_ID));
+        assertEquals(409, e.getCode());
+    }
+
     private WrongQuestionRow row() {
         WrongQuestionRow row = new WrongQuestionRow();
         row.setQuestionId(QUESTION_ID);

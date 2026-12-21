@@ -83,6 +83,47 @@ public class RecommendationService {
         return list(userId, scene, contextType, contextId, limit, false);
     }
 
+    /** 错题本只读取当前错题知识点对应的有效实时推荐，避免展示其他知识点的旧卡片。 */
+    public RecommendationListVO listRealtimeByKnowledgePoint(Long userId, Long knowledgePointId,
+                                                             Integer limit) {
+        if (knowledgePointId == null || knowledgePointId <= 0) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "knowledgePointId 必须为正整数");
+        }
+        int realLimit = limit == null ? 3 : Math.max(1, Math.min(limit, 10));
+        LocalDateTime now = LocalDateTime.now(studyClock);
+        List<UserRecommendation> active = recommendationMapper
+                .selectActiveByUserSceneAndKnowledgePoint(
+                        userId, "REALTIME_PROFILE", knowledgePointId, now);
+        List<RecommendationVO> items = active.stream()
+                .filter(this::displayableRealtimeQuestion)
+                .sorted((a, b) -> {
+                    int cmp = b.getScore().compareTo(a.getScore());
+                    return cmp != 0 ? cmp : Long.compare(b.getId(), a.getId());
+                })
+                .limit(realLimit)
+                .map(this::toVO)
+                .toList();
+        return new RecommendationListVO(items, StudyTimeUtils.toOffset(now));
+    }
+
+    /** 实时推荐卡只能展示仍然已发布、且不是历史 AI 污染题的题目。 */
+    private boolean displayableRealtimeQuestion(UserRecommendation recommendation) {
+        if (recommendation == null) {
+            return false;
+        }
+        if (recommendation.getQuestionId() == null) {
+            return true;
+        }
+        Question question = questionMapper.selectById(recommendation.getQuestionId());
+        if (question == null
+                || !"APPROVED".equals(question.getReviewStatus())
+                || !"PUBLISHED".equals(question.getPublishStatus())) {
+            return false;
+        }
+        String code = question.getQuestionCode();
+        return code == null || !code.startsWith("Q_AI_");
+    }
+
     /**
      * 查询推荐；refresh=true 时作废当前上下文的旧推荐并重新生成一批（“换一批”）。
      */
@@ -116,6 +157,9 @@ public class RecommendationService {
                 ? recommendationMapper.selectActiveByUserSceneAndContext(
                         userId, scene, normalizedContextType, contextId, now)
                 : recommendationMapper.selectActiveByUserScene(userId, scene, now);
+        if (realtimeProfile) {
+            existing = existing.stream().filter(this::displayableRealtimeQuestion).toList();
+        }
 
         // “换一批”：作废当前上下文的旧主动推荐，再重新生成一批
         if (refresh && scoped && !existing.isEmpty()) {

@@ -64,6 +64,27 @@ public class WrongQuestionQueryService {
                 .toList();
     }
 
+    /** 为错题本推荐校验资源归属并返回主知识点。 */
+    public Long requireRecommendableKnowledgePointId(Long userId, Long questionId) {
+        if (questionId == null || questionId <= 0) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "questionId 必须为正整数");
+        }
+        Long knowledgePointId = mapper.selectUnmasteredKnowledgePointId(userId, questionId);
+        if (knowledgePointId != null) {
+            return knowledgePointId;
+        }
+        if (mapper.countByUserAndQuestion(userId, questionId) == 0) {
+            if (mapper.countByQuestion(questionId) > 0) {
+                throw new BizException(ErrorCode.NO_DATA_ACCESS, "无权访问该题目的错题记录");
+            }
+            throw new BizException(404, "错题不存在");
+        }
+        if (mapper.countWrongByUserAndQuestion(userId, questionId) == 0) {
+            throw new BizException(404, "该题没有错题记录");
+        }
+        throw new BizException(409, "该错题已标记为掌握，无需继续强化推荐");
+    }
+
     /**
      * 标记已掌握。不删除历史 {@code question_attempt}；重复标记幂等。
      *

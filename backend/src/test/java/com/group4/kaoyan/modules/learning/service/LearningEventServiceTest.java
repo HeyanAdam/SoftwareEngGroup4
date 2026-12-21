@@ -7,10 +7,12 @@ import com.group4.kaoyan.modules.learning.constant.LearningEventType;
 import com.group4.kaoyan.modules.learning.constant.LearningSourceType;
 import com.group4.kaoyan.modules.learning.dto.LearningEventCommand;
 import com.group4.kaoyan.modules.learning.entity.LearningEvent;
+import com.group4.kaoyan.modules.learning.event.WrongAnswerRecordedEvent;
 import com.group4.kaoyan.modules.learning.mapper.LearningEventMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.Clock;
@@ -30,14 +32,17 @@ class LearningEventServiceTest {
 
     private LearningEventMapper mapper;
     private LearningStreamEventPublisher publisher;
+    private ApplicationEventPublisher eventPublisher;
     private LearningEventService service;
 
     @BeforeEach
     void setUp() {
         mapper = mock(LearningEventMapper.class);
         publisher = mock(LearningStreamEventPublisher.class);
+        eventPublisher = mock(ApplicationEventPublisher.class);
         Clock clock = Clock.fixed(NOW.toInstant(ZoneOffset.ofHours(8)), ZoneOffset.ofHours(8));
-        service = new LearningEventService(mapper, publisher, new ObjectMapper(), clock);
+        service = new LearningEventService(
+                mapper, publisher, new ObjectMapper(), clock, eventPublisher);
     }
 
     @Test
@@ -74,6 +79,26 @@ class LearningEventServiceTest {
         assertEquals(NOW, result.event().getOccurredAt());
         verify(mapper).insert(any(LearningEvent.class));
         verify(publisher).publish(any(LearningEvent.class), any());
+    }
+
+    @Test
+    @DisplayName("首次写入答错事件 → 发布事务后即时推荐领域事件")
+    void publishesWrongAnswerEvent() {
+        when(mapper.selectByIdempotencyKey("wrong-1")).thenReturn(null);
+        when(mapper.insert(any(LearningEvent.class))).thenReturn(1);
+        LearningEventCommand command = new LearningEventCommand(
+                USER_ID, LearningEventType.EXERCISE_WRONG.name(),
+                LearningSourceType.ATTEMPT.name(), 88L, null, KP_ID,
+                "MEDIUM", null, null, "wrong-1", NOW);
+
+        service.record(command);
+
+        verify(eventPublisher).publishEvent(argThat((Object value) ->
+                value instanceof WrongAnswerRecordedEvent event
+                        && USER_ID.equals(event.userId())
+                        && KP_ID.equals(event.knowledgePointId())
+                        && event.attemptId().equals(88L)
+                        && NOW.equals(event.occurredAt())));
     }
 
     @Test

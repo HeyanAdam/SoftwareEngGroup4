@@ -126,6 +126,43 @@ class QuestionRecommendationServiceTest {
         verify(recommendationMapper, never()).countRecentByKnowledgePoint(anyLong(), anyLong(), any());
     }
 
+    @Test
+    @DisplayName("最近答错后直接从题库优先推荐同题型变式题")
+    void recentWrongPrioritizesSameQuestionTypeFromBank() {
+        QuestionAttempt wrong = new QuestionAttempt();
+        wrong.setQuestionId(32L);
+        wrong.setCorrect(false);
+        wrong.setMastered(false);
+        when(attemptMapper.selectRecentByUser(anyLong(), any())).thenReturn(List.of(wrong));
+
+        List<QuestionRecommendationService.Candidate> candidates =
+                service.findRealtimeCandidates(
+                        USER_ID, kp, ConfusionType.CONCEPT_MISSING, state(), 3, true);
+
+        assertEquals(33L, candidates.get(0).question().getId());
+        assertEquals("RECENT_WRONG", candidates.get(0).reasonCode());
+        assertTrue(candidates.get(0).reasonTags().contains("错题强化"));
+        assertTrue(candidates.get(0).reasonTags().contains("同题型备选"));
+        assertTrue(candidates.stream().noneMatch(c -> c.question().getId().equals(32L)));
+    }
+
+    @Test
+    @DisplayName("AI 污染题即使被错标为数学一也不得进入推荐")
+    void excludesContaminatedAiQuestion() {
+        Question contaminated = q(34L, "SINGLE_CHOICE", "EASY");
+        contaminated.setQuestionCode("Q_AI_65_mx44295k1b3e_3");
+        when(questionKpMapper.selectQuestionIdsByKp(5L)).thenReturn(List.of(31L, 32L, 33L, 34L));
+        when(questionMapper.selectPublishedBySubject("数学一"))
+                .thenReturn(List.of(contaminated, q(31L, "TRUE_FALSE", "EASY"),
+                        q(32L, "SINGLE_CHOICE", "MEDIUM"), q(33L, "SINGLE_CHOICE", "EASY")));
+
+        List<QuestionRecommendationService.Candidate> candidates =
+                service.findRealtimeCandidates(
+                        USER_ID, kp, ConfusionType.CONCEPT_MISSING, state(), 3, true);
+
+        assertTrue(candidates.stream().noneMatch(c -> c.question().getId().equals(34L)));
+    }
+
     private KnowledgeStateView state() {
         return new KnowledgeStateView(new BigDecimal("0.20"), new BigDecimal("0.30"), 1, null);
     }
@@ -133,6 +170,7 @@ class QuestionRecommendationServiceTest {
     private Question q(Long id, String type, String difficulty) {
         Question q = new Question();
         q.setId(id);
+        q.setQuestionCode("Q_MATH1_CALC_011_" + String.format("%03d", id));
         q.setSubject("数学一");
         q.setType(type);
         q.setDifficulty(difficulty);

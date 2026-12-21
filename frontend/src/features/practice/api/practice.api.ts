@@ -26,8 +26,14 @@ export function fetchPracticeQuestion(questionId: number): Promise<PracticeQuest
   return get<PracticeQuestion>(PRACTICE_PATHS.question(questionId))
 }
 
-export function startPracticeAttempt(questionId: number): Promise<StartPracticeResult> {
-  return post<StartPracticeResult>(PRACTICE_PATHS.start, { questionId })
+export function startPracticeAttempt(
+  questionId: number,
+  recommendationId?: number | null,
+): Promise<StartPracticeResult> {
+  return post<StartPracticeResult>(PRACTICE_PATHS.start, {
+    questionId,
+    recommendationId: recommendationId ?? null,
+  })
 }
 
 export function submitPracticeAttempt(

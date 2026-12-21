@@ -3,12 +3,15 @@ package com.group4.kaoyan.modules.learning.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.common.ErrorCode;
+import com.group4.kaoyan.modules.learning.constant.LearningEventType;
 import com.group4.kaoyan.modules.learning.dto.LearningEventCommand;
 import com.group4.kaoyan.modules.learning.dto.LearningStreamContext;
 import com.group4.kaoyan.modules.learning.entity.LearningEvent;
+import com.group4.kaoyan.modules.learning.event.WrongAnswerRecordedEvent;
 import com.group4.kaoyan.modules.learning.mapper.LearningEventMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +33,7 @@ public class LearningEventService {
     private final LearningStreamEventPublisher streamEventPublisher;
     private final ObjectMapper objectMapper;
     private final Clock studyClock;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     /** event 是最终落库（或已存在）的事件；created 表示本次是否真正插入。 */
     public record RecordResult(LearningEvent event, boolean created) {
@@ -73,6 +77,7 @@ public class LearningEventService {
         try {
             learningEventMapper.insert(event);
             streamEventPublisher.publish(event, context);
+            publishWrongAnswerAfterCommit(event);
             return new RecordResult(event, true);
         } catch (DataIntegrityViolationException e) {
             // 并发重复写入：唯一键兜底，回查胜出的那一条
@@ -82,6 +87,20 @@ public class LearningEventService {
             }
             throw e;
         }
+    }
+
+    /**
+     * 错题即时推荐在事务提交后触发：此时 question_attempt、learning_event 和 Outbox
+     * 均已提交，推荐侧可以安全读取刚产生的错题；若事务回滚则不会产生推荐。
+     */
+    private void publishWrongAnswerAfterCommit(LearningEvent event) {
+        if (!LearningEventType.EXERCISE_WRONG.name().equals(event.getEventType())
+                || event.getKnowledgePointId() == null) {
+            return;
+        }
+        applicationEventPublisher.publishEvent(new WrongAnswerRecordedEvent(
+                event.getUserId(), event.getKnowledgePointId(), event.getSourceId(),
+                event.getOccurredAt()));
     }
 
     private void validate(LearningEventCommand cmd) {
