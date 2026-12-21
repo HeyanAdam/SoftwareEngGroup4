@@ -38,6 +38,16 @@ systemd 单元在 `server/gateway/llm-gateway.service`。
 | 体检（内存余量、容器、网关） | `server/scripts/health-server.ps1` |
 | 代理入口 | `deploy/start-proxy.ps1`（pc0） |
 
+## 扩到双实例（可选）
+
+pc1 当前是**单后端**，`REALTIME_CLUSTER_ENABLED` 保持 `false` 即可，行为与之前完全一致。
+要跑两个后端副本时（参考 `deploy/docker-compose.yml` 的 `backend-1` / `backend-2`）：
+
+1. 两个实例连同一个 Redis，`REALTIME_CLUSTER_ENABLED=true`、`REALTIME_CLUSTER_CHANNEL` 两边一致。
+2. 打开后服务端主动推送（通知、推荐、学习计划）会经 Redis Pub/Sub 扇出到所有实例的在线连接，
+   每个实例只投自己注册表里的连接，自环由帧里的 `origin` 过滤；聊天 token 流不参与广播。
+3. 定时任务仍需自行确认幂等：`@SchedulerLock` 目前只覆盖平台侧 5 个任务。
+
 ## 资源占用（2026-12-19 实测）
 
 - pc1 原有容器 ≈ 1.15 GiB；迁入组件 ≈ 8.6 GiB（中间件 4.29 + 后端 1.0 + 识图峰值 3.3）。

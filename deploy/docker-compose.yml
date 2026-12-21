@@ -34,6 +34,9 @@ x-backend-service: &backend-service
     AI_LOCAL_VISION_URL: http://host.docker.internal:8300/recognize
     AI_LOCAL_TRANSCRIBE_URL: http://host.docker.internal:8300/transcribe
     REALTIME_ALLOWED_ORIGINS: "http://localhost:${NGINX_PORT:-8088},http://127.0.0.1:${NGINX_PORT:-8088}"
+    # 两副本后端：服务端主动推送只会落到连接所在实例，默认开启跨实例广播把它们串起来
+    REALTIME_CLUSTER_ENABLED: ${REALTIME_CLUSTER_ENABLED:-true}
+    REALTIME_CLUSTER_CHANNEL: ${REALTIME_CLUSTER_CHANNEL:-realtime:push:broadcast}
   extra_hosts:
     - "host.docker.internal:host-gateway"
   depends_on:

@@ -74,4 +74,13 @@ public class RealtimeProperties {
 
     /** 空闲扫描间隔：默认 10 秒扫一次，不需要很精确。 */
     private long idleSweepIntervalMs = 10_000L;
+
+    /**
+     * 跨实例广播开关。多副本部署时打开：本机投完再把消息广播给其它实例，
+     * 由持有连接的实例落自己的注册表。单实例保持关闭，不产生额外 Redis 调用。
+     */
+    private boolean clusterEnabled = false;
+
+    /** 广播频道名，所有实例订阅同一个频道。 */
+    private String clusterChannel = "realtime:push:broadcast";
 }
