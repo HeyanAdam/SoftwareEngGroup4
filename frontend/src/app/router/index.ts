@@ -8,7 +8,6 @@ import type { MenuNode } from '../../features/admin/api/admin.types'
 import { registerDynamicMenuRoutes } from './dynamicRoutes'
 import {
   decideAccess,
-  hasAdminScope,
   INTERVIEW_PERMISSION,
   MOCK_PERMISSION,
   resolveLandingPath,
@@ -84,7 +83,9 @@ const routes: RouteRecordRaw[] = [
     children: [
       {
         path: '',
-        redirect: '/admin/dashboard',
+        // 不写死 /admin/dashboard：按当前账号有权的后台菜单挑落地页，
+        // 否则只有 kb:view 的角色点「管理后台」会被守卫拦在门口。
+        component: () => import('../../features/admin/layout/AdminEntryRedirect.vue'),
       },
     ],
   },
@@ -234,7 +235,8 @@ const router = createRouter({
 /**
  * 全局路由守卫：按 adminScope 分流到后台 / 学生端 Store。
  * - 未登录跳对应登录页；刷新时对应 loadCurrentUser 恢复权限快照。
- * - 后台只校验具体权限码，准入要求任意 admin:* 权限，不硬编码 SYSTEM_ADMIN。
+ * - 后台准入以后端下发的 admin_access 为准（任意 admin:* 权限，或任一后台菜单所需权限，
+ *   例如 kb:view）；已有学生会话且具备后台能力时复用同一令牌，不再强制二次登录。
  */
 router.beforeEach(async (to) => {
   const isAdminPath = to.path === '/admin' || to.path.startsWith('/admin/')
@@ -248,18 +250,27 @@ router.beforeEach(async (to) => {
   const adminStore = isAdminScope ? useAdminAuthStore() : null
   const userStore = useAuthStore()
 
-  if (isAdminScope) {
-    if (!adminStore?.token) {
-      // 学生误闯后台 → 403；若学生账号本身带 admin:* 权限，引导去后台登录页换后台令牌
+  if (isAdminScope && adminStore) {
+    if (!adminStore.token) {
       if (userStore.token) {
         if (!userStore.userId) {
           await userStore.loadCurrentUser().catch(() => undefined)
         }
-        if (hasAdminScope(userStore.permissions)) {
-          return { name: 'AdminLogin', query: { redirect: to.fullPath } }
+        // 学生端已登录且后端判定其有后台能力（admin:* 或 kb:view 这类后台菜单权限）：
+        // 直接复用自己的会话令牌进后台，不强制再登一次后台登录页。
+        if (userStore.adminAccess) {
+          adminStore.setToken(userStore.token)
+        } else {
+          return { name: 'Forbidden' }
         }
-        return { name: 'Forbidden' }
+      } else {
+        return { name: 'AdminLogin', query: { redirect: to.fullPath } }
       }
+    }
+
+    // 走到这里 adminStore.token 一定存在；取局部常量让类型收窄，避免每次使用都带 ?
+    const adminToken = adminStore.token
+    if (!adminToken) {
       return { name: 'AdminLogin', query: { redirect: to.fullPath } }
     }
 
@@ -267,7 +278,7 @@ router.beforeEach(async (to) => {
       if (!adminStore.userId) {
         await adminStore.loadCurrentUser()
       }
-      await ensureAdminMenus(adminStore.token)
+      await ensureAdminMenus(adminToken)
     } catch {
       adminStore.clearAuth()
       return { name: 'AdminLogin', query: { redirect: to.fullPath } }
@@ -283,9 +294,10 @@ router.beforeEach(async (to) => {
 
     const decision = decideAccess({
       scope: 'admin',
-      token: adminStore.token,
+      token: adminToken,
       loaded: adminStore.userId !== null,
       permissions: adminStore.permissions,
+      adminAccess: adminStore.hasAnyAdminPermission(),
       requiredPermission: to.meta.permission,
     })
 

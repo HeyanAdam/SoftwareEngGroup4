@@ -13,6 +13,8 @@ export interface AccessInput {
   /** 是否已拉取到用户信息（userId 非空视为已恢复） */
   loaded: boolean
   permissions: string[]
+  /** 后端下发的后台准入标记（/auth/me、登录返回的 admin_access） */
+  adminAccess?: boolean
   /** 当前用户角色码（仅学生端 meta.roles 使用） */
   roles?: string[]
   /** 路由 meta.permission，数组为「或」 */
@@ -62,9 +64,12 @@ export function resolveLandingPath(permissions: string[]): string {
   return '/403'
 }
 
-/** 任意 admin:* 权限：后台唯一准入口径，不看角色名 */
-export function hasAdminScope(permissions: string[]): boolean {
-  return permissions.some((code) => code.startsWith('admin:'))
+/**
+ * 后台准入：任意 admin:* 权限，或后端判定的 adminAccess（持有任一后台菜单所需权限，如 kb:view）。
+ * 不再只看 admin: 前缀——否则「给学生角色加一条知识库权限」永远进不了后台。
+ */
+export function hasAdminScope(permissions: string[], adminAccess = false): boolean {
+  return adminAccess || permissions.some((code) => code.startsWith('admin:'))
 }
 
 /** 权限码匹配：数组为「或」逻辑，命中任意一个即通过 */
@@ -87,7 +92,7 @@ export function matchRole(roles: string[], required?: string[]): boolean {
 /**
  * 判定结果：
  * 1. 没 token → 去对应登录页
- * 2. 后台要求任意 admin:* 权限，否则 403（学生账号因此被挡在后台外）
+ * 2. 后台要求后台准入（admin:* 或 admin_access），否则 403
  * 3. 再校验具体权限码 / 角色
  */
 export function decideAccess(input: AccessInput): AccessDecision {
@@ -95,7 +100,7 @@ export function decideAccess(input: AccessInput): AccessDecision {
     return { type: 'login' }
   }
 
-  if (input.scope === 'admin' && !hasAdminScope(input.permissions)) {
+  if (input.scope === 'admin' && !hasAdminScope(input.permissions, input.adminAccess)) {
     return { type: 'forbidden', reason: 'scope' }
   }
 

@@ -15,12 +15,12 @@ export function isBuiltinRole(roleCode: string): boolean {
   return BUILTIN_ROLE_SET.has(roleCode)
 }
 
-/** 系统管理员：全权角色，权限页只读、隐藏保存 */
+/** 系统管理员：内置角色，首次创建即全量授权，之后授权可增可减（仅不可删除） */
 export function isSystemAdminRole(roleCode: string): boolean {
   return roleCode === SYSTEM_ADMIN_ROLE_CODE
 }
 
-/** 绑定人数展示：null 表示后端尚无汇总接口，不伪造数字 */
+/** 绑定人数展示：后端 /admin/roles/summary 直接给数字，这里只负责加单位 */
 export function formatUserCount(userCount: number | null | undefined): string {
-  return typeof userCount === 'number' ? `${userCount} 人` : '待接入'
+  return typeof userCount === 'number' ? `${userCount} 人` : '—'
 }

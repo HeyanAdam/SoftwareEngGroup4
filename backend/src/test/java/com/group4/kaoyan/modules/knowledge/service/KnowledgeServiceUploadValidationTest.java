@@ -3,7 +3,7 @@ package com.group4.kaoyan.modules.knowledge.service;
 import cn.dev33.satoken.stp.StpUtil;
 import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.common.ErrorCode;
-import com.group4.kaoyan.common.security.RoleConstants;
+import com.group4.kaoyan.common.security.PermissionConstants;
 import com.group4.kaoyan.modules.knowledge.entity.KbKnowledgeBase;
 import com.group4.kaoyan.modules.knowledge.entity.KnowledgePoint;
 import com.group4.kaoyan.modules.knowledge.mapper.ChunkMapper;
@@ -67,7 +67,7 @@ class KnowledgeServiceUploadValidationTest {
                 "file", "中值定理.md", "text/markdown", "内容".getBytes());
 
         try (MockedStatic<StpUtil> stp = mockStatic(StpUtil.class)) {
-            stp.when(() -> StpUtil.hasRole(RoleConstants.SYSTEM_ADMIN)).thenReturn(true);
+            stp.when(() -> StpUtil.hasPermission(PermissionConstants.DOC_UPLOAD)).thenReturn(true);
             BizException error = assertThrows(BizException.class, () -> service.upload(1L, file,
                     new KnowledgeService.UploadMeta(
                             "英语", "KNOWLEDGE_CARD", List.of(7L), null, null, null, null)));
@@ -90,7 +90,7 @@ class KnowledgeServiceUploadValidationTest {
                 "file", "中值定理.md", "text/markdown", "内容".getBytes());
 
         try (MockedStatic<StpUtil> stp = mockStatic(StpUtil.class)) {
-            stp.when(() -> StpUtil.hasRole(RoleConstants.SYSTEM_ADMIN)).thenReturn(true);
+            stp.when(() -> StpUtil.hasPermission(PermissionConstants.DOC_UPLOAD)).thenReturn(true);
             BizException error = assertThrows(BizException.class, () -> service.upload(1L, file,
                     new KnowledgeService.UploadMeta(
                             "数学一", "KNOWLEDGE_CARD", List.of(7L), null, null, null, null)));

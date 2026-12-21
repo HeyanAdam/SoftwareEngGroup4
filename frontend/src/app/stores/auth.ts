@@ -10,6 +10,8 @@ interface AuthState {
   emailMasked: string | null
   roles: string[]
   permissions: string[]
+  /** 后端判定：是否可进入后台控制台（任意 admin:* 或任一后台菜单所需权限） */
+  adminAccess: boolean
   hasProfile: boolean
 }
 
@@ -22,6 +24,7 @@ export const useAuthStore = defineStore('auth', {
     emailMasked: null,
     roles: [],
     permissions: [],
+    adminAccess: false,
     hasProfile: false,
   }),
 
@@ -35,6 +38,7 @@ export const useAuthStore = defineStore('auth', {
       this.nickname = result.nickname
       this.roles = result.roles ?? []
       this.permissions = result.permissions ?? []
+      this.adminAccess = result.admin_access === true
       this.hasProfile = result.has_profile
     },
 
@@ -52,6 +56,7 @@ export const useAuthStore = defineStore('auth', {
       this.emailMasked = user.email_masked
       this.roles = user.roles ?? []
       this.permissions = user.permissions ?? []
+      this.adminAccess = user.admin_access === true
       this.hasProfile = user.has_profile
     },
 
@@ -84,6 +89,7 @@ export const useAuthStore = defineStore('auth', {
       this.emailMasked = null
       this.roles = []
       this.permissions = []
+      this.adminAccess = false
       this.hasProfile = false
       localStorage.removeItem(TOKEN_STORAGE_KEY)
     },

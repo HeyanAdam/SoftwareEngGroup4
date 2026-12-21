@@ -89,26 +89,48 @@ async function handleReturnStudent(): Promise<void> {
   await router.push(studentReturnTarget())
 }
 
-/** 退出后台：只清 sa_admin_token，回后台登录页，不影响学生端会话 */
+/**
+ * 退出后台。
+ *
+ * <p>两种情况要区分：</p>
+ * <ol>
+ *   <li>独立的后台会话（sa_admin_token 与 sa_token 不同）：调 /auth/logout 吊销后台令牌，回后台登录页；</li>
+ *   <li>与学生端共用同一个会话（学生账号凭 kb:view 这类后台能力直接进后台时就是这种）：
+ *       绝不能调 /auth/logout，否则学生会话一起被吊销。只清本地后台视图，退回学生端原页面即可。</li>
+ * </ol>
+ */
 async function handleLogout(): Promise<void> {
   if (loggingOut.value) return
+  const sharedSession = Boolean(authStore.token) && authStore.token === adminAuthStore.token
   try {
-    await ElMessageBox.confirm('退出后需要重新登录后台，确定退出？', '退出后台', {
-      confirmButtonText: '退出',
-      cancelButtonText: '取消',
-      type: 'warning',
-    })
+    await ElMessageBox.confirm(
+      sharedSession ? '退出后台视图并回到学生端？' : '退出后需要重新登录后台，确定退出？',
+      '退出后台',
+      {
+        confirmButtonText: '退出',
+        cancelButtonText: '取消',
+        type: 'warning',
+      },
+    )
   } catch {
     return
   }
 
   loggingOut.value = true
   try {
-    await adminAuthStore.logout()
+    if (sharedSession) {
+      adminAuthStore.clearAuth()
+    } else {
+      await adminAuthStore.logout()
+    }
   } finally {
     loggingOut.value = false
   }
   ElMessage.success('已退出后台')
+  if (sharedSession) {
+    await router.replace(studentReturnTarget())
+    return
+  }
   void router.replace({ name: 'AdminLogin' })
 }
 </script>

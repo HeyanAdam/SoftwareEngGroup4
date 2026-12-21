@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  decideAccess,
+  hasAdminScope,
   QA_PERMISSION,
   resolveLandingPath,
   STUDY_PLAN_PERMISSIONS,
@@ -37,5 +39,49 @@ describe('resolveLandingPath', () => {
     expect(TODAY_PERMISSION).toBe('today:view')
     expect(QA_PERMISSION).toBe('chat:send')
     expect([...STUDY_PLAN_PERMISSIONS]).toEqual(['study-plan:view', 'study-plan:create'])
+  })
+})
+
+/**
+ * 后台准入：不再只看 admin: 前缀。
+ * 给学生角色补一条 kb:view，后端 admin_access=true，该学生也能进后台（只看到知识库页）。
+ */
+describe('后台准入', () => {
+  it('只有学生侧权限 → 不能进后台', () => {
+    expect(hasAdminScope(['chat:send', 'file:view'])).toBe(false)
+    expect(
+      decideAccess({ scope: 'admin', token: 't', loaded: true, permissions: ['chat:send'] }),
+    ).toEqual({ type: 'forbidden', reason: 'scope' })
+  })
+
+  it('持有 admin:* 权限 → 可进后台', () => {
+    expect(hasAdminScope(['admin:role:list'])).toBe(true)
+  })
+
+  it('只有 kb:view 但后端给出 admin_access → 可进后台，且按菜单权限放行知识库页', () => {
+    expect(hasAdminScope(['kb:view'], true)).toBe(true)
+    expect(
+      decideAccess({
+        scope: 'admin',
+        token: 't',
+        loaded: true,
+        permissions: ['kb:view'],
+        adminAccess: true,
+        requiredPermission: 'kb:view',
+      }),
+    ).toEqual({ type: 'allow' })
+  })
+
+  it('有后台准入但没有该页权限 → 仍 403', () => {
+    expect(
+      decideAccess({
+        scope: 'admin',
+        token: 't',
+        loaded: true,
+        permissions: ['kb:view'],
+        adminAccess: true,
+        requiredPermission: 'admin:user:list',
+      }),
+    ).toEqual({ type: 'forbidden', reason: 'permission' })
   })
 })

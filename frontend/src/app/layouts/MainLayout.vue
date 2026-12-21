@@ -340,7 +340,9 @@ const menuLeaves = computed(() => flattenMenus(menuTree.value))
 
 const drawerNavItems = computed<Array<Omit<MobileNavItem, 'mark'>>>(() => {
   return menuLeaves.value
-    .filter((item) => !item.path?.startsWith('/admin'))
+    // 后台「页面」不进学生导航抽屉，但「管理后台」入口本身（component=admin-entry）要保留：
+    // 否则被授予后台权限的普通角色在窄窗口下永远看不到入口。
+    .filter((item) => item.component === 'admin-entry' || !item.path?.startsWith('/admin'))
     .map((item) => ({
       path: item.path as string,
       label: item.title,

@@ -223,6 +223,9 @@ onMounted(() => {
             v-model="form.permissionCodes"
             placeholder="逗号分隔，任一命中即可见；留空表示登录可见"
           />
+          <div class="admin-menus__hint">
+            特殊值 admin:* 表示「有任意后台能力即可见」（后台入口用的就是它，避免把入口写死成 admin:user:list）。
+          </div>
         </el-form-item>
         <el-row :gutter="16">
           <el-col :span="8">
@@ -271,5 +274,12 @@ onMounted(() => {
 .admin-page__header p {
   margin: 0;
   color: #667085;
+}
+
+.admin-menus__hint {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #98a2b3;
 }
 </style>

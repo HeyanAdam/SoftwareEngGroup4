@@ -83,38 +83,13 @@ export function listRoles(): Promise<AdminRole[]> {
 }
 
 /**
- * 后端是否已实现 `GET /admin/roles/summary`。
+ * 角色汇总：角色实体 + 已授权限数 + 绑定人数。
  *
- * 当前后端 AdminController 只有 `/roles`，访问 `/roles/summary` 会被 Spring 判成不支持的方法，
- * 再被全局异常兜底成 HTTP 500 + 90000，页面会整页报「服务端异常」，后端日志也会刷一条 ERROR。
- * 因此在前端先按「端点未就绪」处理，走降级统计；后端接口上线后把此开关改为 true 即可切换。
+ * 后端 `GET /admin/roles/summary` 用一条聚合 SQL 同时算出权限数与绑定人数，
+ * 前端只发这一个请求，不再逐角色查权限码（N+1），也不再显示「待接入」占位。
  */
-const ROLE_SUMMARY_ENDPOINT_READY = false
-
-/**
- * 角色汇总：角色实体 + 权限数 + 绑定人数。
- *
- * summary 接口就绪时一次拿到统计（避免 N+1）；未就绪时降级为
- * `/roles` 一次 + 每个角色并发查一次权限码（角色数量很少，只统计权限数）。
- * 绑定人数在 summary 就绪前保持 null，页面显示「待接入」而不是编造数字。
- */
-export async function listRoleSummaries(): Promise<AdminRoleSummary[]> {
-  if (ROLE_SUMMARY_ENDPOINT_READY) {
-    const data = await adminGet<AdminRoleSummary[]>('/roles/summary')
-    if (Array.isArray(data)) return data
-  }
-  return buildRoleSummariesFromRoleList()
-}
-
-/** 降级统计：角色列表 + 逐角色权限码条数；userCount 保持 null */
-async function buildRoleSummariesFromRoleList(): Promise<AdminRoleSummary[]> {
-  const roles = (await listRoles()) ?? []
-  return Promise.all(
-    roles.map(async (role) => {
-      const codes = (await getRolePermissionCodes(role.id)) ?? []
-      return { ...role, permissionCount: codes.length, userCount: null }
-    }),
-  )
+export function listRoleSummaries(): Promise<AdminRoleSummary[]> {
+  return adminGet<AdminRoleSummary[]>('/roles/summary')
 }
 
 /** POST /admin/roles 新建角色（roleCode 创建后不可修改） */

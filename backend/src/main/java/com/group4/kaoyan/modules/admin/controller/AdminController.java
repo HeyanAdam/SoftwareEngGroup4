@@ -14,6 +14,7 @@ import com.group4.kaoyan.modules.audit.service.AuditLogService;
 import com.group4.kaoyan.modules.audit.service.LoginLogService;
 import com.group4.kaoyan.modules.auth.entity.SysPermission;
 import com.group4.kaoyan.modules.auth.entity.SysRole;
+import com.group4.kaoyan.modules.auth.vo.RoleSummaryVO;
 import com.group4.kaoyan.modules.knowledge.service.KnowledgeService;
 import com.group4.kaoyan.modules.user.entity.SysUser;
 import jakarta.validation.Valid;
@@ -150,6 +151,19 @@ public class AdminController {
     @GetMapping("/roles")
     public R<List<SysRole>> roles() {
         return R.ok(adminService.listRoles());
+    }
+
+    /**
+     * 角色卡片汇总：角色实体 + 已授权限数 + 绑定用户数，供后台角色页一次渲染。
+     *
+     * <p>权限数口径与 {@code GET /admin/roles/{id}/permissions} 的条数一致，
+     * 绑定人数是 distinct 用户数。必须在 {@code /roles/{id}} 系列之前声明不冲突
+     * （这里没有 GET /roles/{id}），但保持与 {@code /roles} 相邻便于对照。</p>
+     */
+    @SaCheckPermission("admin:role:list")
+    @GetMapping("/roles/summary")
+    public R<List<RoleSummaryVO>> roleSummaries() {
+        return R.ok(adminService.listRoleSummaries());
     }
 
     @SaCheckPermission("admin:role:update")

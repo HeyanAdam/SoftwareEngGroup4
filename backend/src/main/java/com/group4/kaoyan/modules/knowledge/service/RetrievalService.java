@@ -4,7 +4,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.common.config.AiProperties;
-import com.group4.kaoyan.common.security.RoleConstants;
+import com.group4.kaoyan.common.security.PermissionConstants;
 import com.group4.kaoyan.modules.knowledge.KnowledgeConstants;
 import com.group4.kaoyan.modules.knowledge.entity.KbDocument;
 import com.group4.kaoyan.modules.knowledge.entity.KbDocumentChunk;
@@ -83,11 +83,14 @@ public class RetrievalService {
     /**
      * 旧签名：从当前 HTTP 登录态判断管理员视角，仅供尚未迁移的 HTTP 调用方使用。
      *
+     * <p>「管理员视角」按权限码 {@code doc:upload}（文档维护能力）判定，不再看角色名，
+     * 这样后台给普通角色授予文档维护权限后，该角色也能在管理端做检索测试。</p>
+     *
      * <p>流式核心（含 MQ 消费者）必须使用 {@link #retrieve(Long, String, boolean)}，
      * 否则后台线程没有 {@code StpUtil} 上下文会直接失败。</p>
      */
     public List<Retrieved> retrieve(Long kbId, String query) {
-        return retrieve(kbId, query, StpUtil.hasRole(RoleConstants.SYSTEM_ADMIN));
+        return retrieve(kbId, query, StpUtil.hasPermission(PermissionConstants.DOC_UPLOAD));
     }
 
     /**

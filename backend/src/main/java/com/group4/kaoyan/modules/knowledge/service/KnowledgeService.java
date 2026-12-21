@@ -4,7 +4,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.group4.kaoyan.common.BizException;
 import com.group4.kaoyan.common.ErrorCode;
-import com.group4.kaoyan.common.security.RoleConstants;
+import com.group4.kaoyan.common.security.PermissionConstants;
 import com.group4.kaoyan.modules.knowledge.KnowledgeConstants;
 import com.group4.kaoyan.modules.knowledge.entity.KbDocument;
 import com.group4.kaoyan.modules.knowledge.entity.KbDocumentKnowledgePoint;
@@ -39,11 +39,12 @@ import java.util.UUID;
 /**
  * 知识库与文档。
  *
- * 权限模型：
- * - 写（建库、上传、删除、重解析、重建向量）：SYSTEM_ADMIN，
- *   接口层 @SaCheckPermission + 此处二次校验；
- * - 读（列表、详情、文档列表、原文）：SYSTEM_ADMIN。
- * 这样普通用户永远不会触达 Milvus 的写操作。
+ * 权限模型（2026-12 起改为「权限码驱动」，不再看角色名）：
+ * - 读（列表、详情、文档列表、原文）：kb:view；
+ * - 写：建库/改库 kb:create、删库 kb:delete、上传与重解析 doc:upload、
+ *   删文档 doc:delete、重建向量 admin:vector:manage。
+ * 接口层 @SaCheckPermission + 此处二次校验，两道判定用同一套权限码，
+ * 所以后台给任何角色勾上对应权限，该角色用户立刻就能用，不需要改代码。
  */
 // [精读] 所属任务：全文检索（外部接入点：知识库/文档删除）。
 // [精读] 文件定位：删除知识库或文档时，在业务删除的同时调用 SearchIndexSyncProducer.materialDelete 写 sys_message_outbox，异步把该 docId 的切片从 material 索引移出（与向量、对象清理并列，失败可由重建兜底）。
@@ -86,7 +87,7 @@ public class KnowledgeService {
     /** 建库：管理员操作，默认公开，普通用户才能检索到 */
     @Transactional(rollbackFor = Exception.class)
     public KbKnowledgeBase create(String name, String subject, String description, Integer visibility) {
-        requireContentWrite("只有系统管理员可以创建知识库");
+        requireContentWrite(PermissionConstants.KB_CREATE, "缺少 kb:create 权限，无法创建知识库");
         if (name == null || name.isBlank()) {
             throw new BizException("知识库名称不能为空");
         }
@@ -109,7 +110,7 @@ public class KnowledgeService {
     @Transactional(rollbackFor = Exception.class)
     public KbKnowledgeBase update(Long id, String name, String subject, String description,
                                   Integer visibility, String publishStatus) {
-        requireContentWrite("只有系统管理员可以修改知识库");
+        requireContentWrite(PermissionConstants.KB_CREATE, "缺少 kb:create 权限，无法修改知识库");
         KbKnowledgeBase kb = requireKb(id);
         if (name != null && name.isBlank()) {
             throw new BizException("知识库名称不能为空");
@@ -143,7 +144,7 @@ public class KnowledgeService {
 
     @Transactional(rollbackFor = Exception.class)
     public void deleteKnowledgeBase(Long id) {
-        requireContentWrite("只有系统管理员可以删除知识库");
+        requireContentWrite(PermissionConstants.KB_DELETE, "缺少 kb:delete 权限，无法删除知识库");
         KbKnowledgeBase kb = requireKb(id);
         List<KbDocument> docs = documentMapper.selectList(Wrappers.<KbDocument>lambdaQuery()
                 .eq(KbDocument::getKbId, kb.getId()));
@@ -167,7 +168,7 @@ public class KnowledgeService {
     }
 
     public KbDocument upload(Long kbId, MultipartFile file, UploadMeta meta) {
-        requireContentWrite("只有系统管理员可以上传文档");
+        requireContentWrite(PermissionConstants.DOC_UPLOAD, "缺少 doc:upload 权限，无法上传文档");
         KbKnowledgeBase kb = requireKb(kbId);
         if (file == null || file.isEmpty()) {
             throw new BizException("上传文件为空");
@@ -252,7 +253,7 @@ public class KnowledgeService {
 
     @Transactional(rollbackFor = Exception.class)
     public void deleteDocument(Long docId) {
-        requireContentWrite("只有系统管理员可以删除文档");
+        requireContentWrite(PermissionConstants.DOC_DELETE, "缺少 doc:delete 权限，无法删除文档");
         KbDocument doc = getDocument(docId);
         cleanupService.enqueueVectorByDoc(docId);
         cleanupService.enqueueObject(doc.getObjectKey());
@@ -270,7 +271,7 @@ public class KnowledgeService {
      * 已发布文档在重试期间旧版本仍然可检索（契约 14）。</p>
      */
     public void reparse(Long docId) {
-        requireContentWrite("只有系统管理员可以重建文档向量");
+        requireContentWrite(PermissionConstants.ADMIN_VECTOR_MANAGE, "缺少 admin:vector:manage 权限，无法重建文档向量");
         KbDocument doc = getDocument(docId);
         markPending(docId);
         submitDocParse(doc);
@@ -282,7 +283,7 @@ public class KnowledgeService {
      * 不加 @Transactional：任务要先于异步线程可见，否则异步线程可能读到未提交状态。
      */
     public int reindexKnowledgeBase(Long kbId) {
-        requireContentWrite("只有系统管理员可以重建知识库向量");
+        requireContentWrite(PermissionConstants.ADMIN_VECTOR_MANAGE, "缺少 admin:vector:manage 权限，无法重建知识库向量");
         requireKb(kbId);
         List<KbDocument> docs = documentMapper.selectList(Wrappers.<KbDocument>lambdaQuery()
                 .eq(KbDocument::getKbId, kbId));
@@ -406,13 +407,14 @@ public class KnowledgeService {
     }
 
     private void requireContentRead(String message) {
-        if (!hasAnyContentRole()) {
+        if (!StpUtil.hasPermission(PermissionConstants.KB_VIEW)) {
             throw new BizException(ErrorCode.NO_PERMISSION, message);
         }
     }
 
-    private void requireContentWrite(String message) {
-        if (!StpUtil.hasRole(RoleConstants.SYSTEM_ADMIN)) {
+    /** 写操作按权限码判定：调用方传入本次写操作真正需要的权限码。 */
+    private void requireContentWrite(String permissionCode, String message) {
+        if (!StpUtil.hasPermission(permissionCode)) {
             throw new BizException(ErrorCode.NO_PERMISSION, message);
         }
     }
@@ -429,9 +431,5 @@ public class KnowledgeService {
 
     private Long currentUserId() {
         return StpUtil.getLoginIdAsLong();
-    }
-
-    private boolean hasAnyContentRole() {
-        return StpUtil.hasRole(RoleConstants.SYSTEM_ADMIN);
     }
 }

@@ -10,6 +10,7 @@ import com.group4.kaoyan.common.R.PageData;
 import com.group4.kaoyan.common.cache.CacheEvictSupport;
 import com.group4.kaoyan.common.cache.PermissionDictionaryCache;
 import com.group4.kaoyan.common.security.AccountStatusGuard;
+import com.group4.kaoyan.common.security.PermissionConstants;
 import com.group4.kaoyan.common.security.RbacSnapshotCache;
 import com.group4.kaoyan.common.security.RoleConstants;
 import com.group4.kaoyan.modules.admin.dto.AdminUserVO;
@@ -17,6 +18,7 @@ import com.group4.kaoyan.modules.auth.entity.SysPermission;
 import com.group4.kaoyan.modules.auth.entity.SysRole;
 import com.group4.kaoyan.modules.auth.mapper.PermissionMapper;
 import com.group4.kaoyan.modules.auth.mapper.RoleMapper;
+import com.group4.kaoyan.modules.auth.vo.RoleSummaryVO;
 import com.group4.kaoyan.modules.user.entity.SysUser;
 import com.group4.kaoyan.modules.user.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
@@ -162,6 +164,16 @@ public class AdminService {
         return roleMapper.selectList(Wrappers.<SysRole>lambdaQuery().orderByAsc(SysRole::getId));
     }
 
+    /**
+     * 角色卡片汇总：角色实体 + 已授权限数 + 绑定用户数。
+     *
+     * <p>一条聚合 SQL 出全部数据（见 {@code RoleMapper.selectRoleSummaries}），
+     * 不再按角色逐个查权限码，避免角色越多请求越多的 N+1。</p>
+     */
+    public List<RoleSummaryVO> listRoleSummaries() {
+        return roleMapper.selectRoleSummaries();
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public SysRole createRole(String roleCode, String roleName, String description) {
         if (roleMapper.selectCount(Wrappers.<SysRole>lambdaQuery().eq(SysRole::getRoleCode, roleCode)) > 0) {
@@ -273,8 +285,12 @@ public class AdminService {
 
     @Transactional(rollbackFor = Exception.class)
     public void assignPermissions(Long roleId, List<Long> permissionIds) {
-        if (roleMapper.selectById(roleId) == null) {
+        SysRole role = roleMapper.selectById(roleId);
+        if (role == null) {
             throw new BizException("角色不存在");
+        }
+        if (ROLE_ADMIN.equals(role.getRoleCode())) {
+            ensureAdminRoleStillManageable(permissionIds);
         }
         permissionMapper.unbindRolePermissions(roleId);
         if (permissionIds != null) {
@@ -282,6 +298,25 @@ public class AdminService {
         }
         // 该角色的授权变了，角色下所有用户的权限快照立即作废
         snapshotCache.evictByRoleId(roleId);
+    }
+
+    /**
+     * 系统管理员同样可改授权，但必须保留「角色授权维护」权限。
+     *
+     * <p>角色现在和普通角色一样可编辑（不再每次启动被补齐全部权限），
+     * 所以「把 {@code admin:role:update} 也取消掉」会直接把后台锁死：
+     * 没人能再调整任何角色的授权，只能改数据库才能救回来。
+     * 这一条是防呆，不是限制——除此之外管理员想怎么精简都可以。</p>
+     */
+    private void ensureAdminRoleStillManageable(List<Long> permissionIds) {
+        if (permissionIds == null || permissionIds.isEmpty()) {
+            throw new BizException("系统管理员至少保留「角色授权维护（admin:role:update）」，否则后台将无法再调整权限");
+        }
+        boolean keepsRoleUpdate = permissionMapper.selectBatchIds(permissionIds).stream()
+                .anyMatch(permission -> PermissionConstants.ADMIN_ROLE_UPDATE.equals(permission.getPermCode()));
+        if (!keepsRoleUpdate) {
+            throw new BizException("系统管理员至少保留「角色授权维护（admin:role:update）」，否则后台将无法再调整权限");
+        }
     }
 
     /**
