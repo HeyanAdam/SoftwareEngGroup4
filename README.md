@@ -42,22 +42,24 @@ clone 后直接用 IDEA 打开仓库根目录（Maven 项目会自动导入 back
 
 ## 一键启动（Windows）
 
-仓库里唯一的一键启动脚本是 `tools\start-pc0.ps1`（右键「使用 PowerShell 运行」，或在终端执行）：
+双击仓库根目录的 `一键启动.bat` 即可。它只是启动器，逻辑在 `tools\start-entry.ps1`，也可以直接执行：
 
 ```powershell
-pwsh -ExecutionPolicy Bypass -File tools\start-pc0.ps1
+pwsh -File tools\start-entry.ps1                # 启动并打开浏览器
+pwsh -File tools\start-entry.ps1 -Recreate      # 改了代理配置后重建容器
+pwsh -File tools\start-entry.ps1 -NoBrowser     # 只启动，不开浏览器
 ```
 
-脚本幂等，可反复执行，依次完成：
+`一键启动.bat` 同样接受 `--recreate` 与 `--no-browser`。脚本幂等，可反复执行，依次完成：
 
-1. 拉起 Docker Desktop（未运行时）并启动中间件容器（MySQL / Redis / RabbitMQ / Kafka / Nginx / Mailpit / MinIO，只 `docker start` 已存在的容器）；
-2. 启动后端 `backend\target\kaoyan-backend-1.0.0.jar`（工作目录为仓库根，自动读取 `deploy\.env`；启动前需先 `mvn -DskipTests package` 打好 jar）；
-3. 启动识别服务 `vision-service`（8300，调用其 `start-service.ps1`）；
-4. 只读检查 pc1 模型网关，最后打印各项状态汇总。
+1. 检查 Docker 守护进程，未运行时拉起 Docker Desktop 并等待就绪（最多 180 秒）；
+2. 启动入口 nginx 代理（调用 `deploy\start-proxy.ps1`，先校验 `deploy\certs` 里的自签证书）；
+3. 只读体检：HTTPS 入口、明文回滚通道、pc1 模型网关，最后打印状态汇总；
+4. 打开浏览器访问正式入口。
 
-可用参数：`-SkipBackend`（只起中间件和识别服务）、`-SkipVision`（不起识别服务）。
+入口：正式入口 https://100.97.249.103:8443（自签证书，浏览器首次提示不安全时选继续访问），明文回滚通道 http://localhost:8180（只绑 127.0.0.1）。后端与全部中间件都在服务器（pc1）上，体检用 `server\scripts\health-server.ps1`、看日志用 `server\scripts\logs-server.ps1`；本脚本对 pc1 只读，不做任何变更。
 
-入口：前端 http://localhost:8088（Nginx，需 nginx 容器已载入前端构建镜像），后端 http://localhost:8080，识别服务 http://127.0.0.1:8300/health。后端日志在 `logs\backend-stdout.log`、`logs\backend-stderr.log`，识别服务日志在 `vision-service\service.log`。
+HTTPS 自检依赖 PowerShell 7 的 `-SkipCertificateCheck`；只有 Windows PowerShell 5.1 时会跳过该项，改由明文通道和浏览器验证。
 
 ## 容器化答辩部署
 
@@ -94,7 +96,7 @@ docker compose -f deploy\docker-compose.yml up -d --build
 | `前端: 依赖安装` | `npm install` |
 | `前端: 开发服务` | `npm run dev`（启动前自动先装依赖） |
 
-脚本说明：`tools/start-pc0.ps1` 是唯一的一键启动脚本；`tools/start-infra.ps1` 启动核心基础设施（被 `tools/start-backend.ps1` 复用）；`tools/stop-all.ps1` 用于停止容器/记录过的开发进程。
+脚本说明：根目录 `一键启动.bat` 是双击入口，逻辑在 `tools/start-entry.ps1`（只起 pc0 的入口代理并做只读体检）；`deploy/start-proxy.ps1` 单独起代理 nginx；`server/scripts/*.ps1` 通过 ssh 运维 pc1；上面 IDEA 运行配置走的是本地开发路径，对应 `tools/start-infra.ps1`（启动核心基础设施，被 `tools/start-backend.ps1` 复用）与 `tools/stop-all.ps1`（停止容器/记录过的开发进程）。
 
 共享入库：`misc.xml`、`modules.xml`、`vcs.xml`、`encodings.xml`、`compiler.xml`、`runConfigurations/*.xml`、`frontend.iml`。
 个人/机器相关一律忽略：`workspace.xml`、`tasks.xml`、`usage.statistics.xml`、`shelf/`、`jarRepositories.xml`、`dictionaries/`、`dataSources*`、`httpRequests/`，以及 IDEA 导入 Maven 时自动生成的 `backend/*.iml`。

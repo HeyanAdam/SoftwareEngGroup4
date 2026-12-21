@@ -14,8 +14,6 @@ import type {
 /** 浏览器压缩参数（文档 9.2：最大边 1600px、JPEG 0.82） */
 export const COMPRESS_MAX_EDGE = 1600
 export const COMPRESS_QUALITY = 0.82
-/** 置信度低于该值必须提示用户确认（文档 9.4） */
-export const LOW_CONFIDENCE = 0.7
 
 /** 输入区状态（文档 9.3 冻结） */
 export type PickerStage =
@@ -23,7 +21,6 @@ export type PickerStage =
   | 'SELECTED'
   | 'UPLOADING'
   | 'RECOGNIZING'
-  | 'CONFIRMING'
   | 'READY_TO_SEND'
   | 'ERROR'
 
@@ -59,7 +56,6 @@ export type PickerEvent =
   | { type: 'uploaded'; fileId: number; previewUrl: string }
   | { type: 'recognizing'; taskId: number }
   | { type: 'taskUpdated'; view: ImageQuestionTaskView }
-  | { type: 'confirm' }
   | { type: 'sent' }
   | { type: 'failed'; message: string; retryable?: boolean }
   | { type: 'reset' }
@@ -92,7 +88,7 @@ export function pickerReducer(state: PickerState, event: PickerEvent): PickerSta
       if (view.status === 'SUCCEEDED') {
         return {
           ...state,
-          stage: 'CONFIRMING',
+          stage: 'READY_TO_SEND',
           progress: 100,
           taskId: view.taskId,
           fileId: view.fileId ?? state.fileId,
@@ -112,8 +108,6 @@ export function pickerReducer(state: PickerState, event: PickerEvent): PickerSta
       }
       return { ...state, stage: 'RECOGNIZING', progress: Math.max(state.progress, progressOf(view)) }
     }
-    case 'confirm':
-      return { ...state, stage: 'READY_TO_SEND' }
     case 'sent':
       return initialPickerState()
     case 'failed':
@@ -144,22 +138,6 @@ export function isBusy(state: PickerState): boolean {
 
 export function canSend(state: PickerState): boolean {
   return state.stage === 'READY_TO_SEND' && state.taskId !== null
-}
-
-/** 低置信度必须提示确认 */
-export function shouldWarnLowConfidence(confidence: number | null | undefined): boolean {
-  if (confidence === null || confidence === undefined) return false
-  return confidence < LOW_CONFIDENCE
-}
-
-/** 发送用的题干：用户改过就用改过的，否则用识别原文 */
-export function buildQuestionText(
-  recognition: QuestionRecognition | null,
-  editedText: string,
-): string {
-  const edited = editedText.trim()
-  if (edited) return edited
-  return recognition?.questionText?.trim() ?? ''
 }
 
 export interface PollOptions {
@@ -311,10 +289,8 @@ export function stageText(stage: PickerStage): string {
       return '正在上传图片…'
     case 'RECOGNIZING':
       return '正在识别题目…'
-    case 'CONFIRMING':
-      return '请确认识别结果后发送'
     case 'READY_TO_SEND':
-      return '确认无误，发送给 AI 讲解'
+      return '识别完成，可直接讲解，也可以补充你的问题'
     case 'ERROR':
       return '识别未成功，可重试或更换图片'
     default:

@@ -20,7 +20,7 @@ services:
       SERVER_MINIO_PORT: ${SERVER_MINIO_PORT:-10000}
     ports:
       # 8180 明文保留作回滚通道；8443 是正式入口（宿主 443 常被别的程序占用）
-      - "${NGINX_PORT:-8180}:80"
+      - "127.0.0.1:${NGINX_PORT:-8180}:80"
       - "${NGINX_HTTPS_PORT:-8443}:443"
     volumes:
       - ./nginx.conf.template:/etc/nginx/templates/nginx.conf.template:ro

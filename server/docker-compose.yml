@@ -234,7 +234,8 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       RABBITMQ_HOST: rabbitmq
-      MAIL_HOST: mailpit
+      # 默认发往同一网络里的 mailpit；要发真实邮件在 .env 里设 MAIL_HOST 等，见 server/README.md
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
       MINIO_ENDPOINT: http://minio:9000
       AI_LOCAL_VISION_URL: http://vision:8300/recognize
       AI_LOCAL_TRANSCRIBE_URL: http://vision:8300/transcribe
