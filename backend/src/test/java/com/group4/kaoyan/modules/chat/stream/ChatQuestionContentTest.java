@@ -18,4 +18,11 @@ class ChatQuestionContentTest {
         assertEquals("题干", ChatQuestionContent.compose("题干", null));
         assertEquals("题干", ChatQuestionContent.compose("题干", "   "));
     }
+
+    @Test
+    void conversationTitleNeverLeaksRecognizedQuestion() {
+        assertEquals("图片搜题", ChatQuestionContent.conversationTitle(null));
+        assertEquals("图片搜题", ChatQuestionContent.conversationTitle("   "));
+        assertEquals("为什么先判断栈空？", ChatQuestionContent.conversationTitle(" 为什么先判断栈空？ "));
+    }
 }

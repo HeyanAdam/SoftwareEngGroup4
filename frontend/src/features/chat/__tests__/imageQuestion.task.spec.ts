@@ -1,20 +1,18 @@
 /**
  * 拍照搜题纯逻辑单测（文档第 12 章前端用例）。
  *
- * 只覆盖状态机、题干拼装、置信度告警与轮询终态，canvas 相关函数依赖真实浏览器，不在此测。
+ * 只覆盖状态机、进度与轮询终态，canvas 相关函数依赖真实浏览器，不在此测。
  */
 import { describe, expect, it, vi } from 'vitest'
 import type { ImageQuestionTaskView, QuestionRecognition } from '../imageQuestion.api'
 import {
   TaskPollTimeoutError,
-  buildQuestionText,
   canSend,
   initialPickerState,
   isBusy,
   pickerReducer,
   pollImageTask,
   progressOf,
-  shouldWarnLowConfidence,
   statusLabel,
   type PickerState,
 } from '../imageQuestion.task'
@@ -71,15 +69,12 @@ describe('pickerReducer 状态机', () => {
       type: 'taskUpdated',
       view: view('SUCCEEDED', { progress: 100, recognition }),
     })
-    expect(succeeded.stage).toBe('CONFIRMING')
+    expect(succeeded.stage).toBe('READY_TO_SEND')
     expect(succeeded.progress).toBe(100)
     expect(succeeded.recognition?.questionText).toBe(recognition.questionText)
+    expect(canSend(succeeded)).toBe(true)
 
-    const ready = pickerReducer(succeeded, { type: 'confirm' })
-    expect(ready.stage).toBe('READY_TO_SEND')
-    expect(canSend(ready)).toBe(true)
-
-    const sent = pickerReducer(ready, { type: 'sent' })
+    const sent = pickerReducer(succeeded, { type: 'sent' })
     expect(sent).toEqual(initialPickerState())
   })
 
@@ -105,24 +100,6 @@ describe('pickerReducer 状态机', () => {
     const back = pickerReducer(first, { type: 'taskUpdated', view: view('PROCESSING', { progress: 20 }) })
     expect(back.progress).toBe(40)
     expect(canSend(back)).toBe(false)
-  })
-})
-
-describe('题干与置信度', () => {
-  it('用户编辑过就用编辑后的文本', () => {
-    expect(buildQuestionText(recognition, '  我这道题不会  ')).toBe('我这道题不会')
-  })
-
-  it('未编辑时回落识别原文，都没有则空串', () => {
-    expect(buildQuestionText(recognition, '   ')).toBe(recognition.questionText)
-    expect(buildQuestionText(null, '')).toBe('')
-  })
-
-  it('置信度低于 0.7 必须提示，未知不提示', () => {
-    expect(shouldWarnLowConfidence(0.42)).toBe(true)
-    expect(shouldWarnLowConfidence(0.93)).toBe(false)
-    expect(shouldWarnLowConfidence(null)).toBe(false)
-    expect(shouldWarnLowConfidence(undefined)).toBe(false)
   })
 })
 

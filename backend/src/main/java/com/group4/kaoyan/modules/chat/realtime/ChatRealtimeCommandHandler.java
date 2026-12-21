@@ -9,6 +9,7 @@ import com.group4.kaoyan.modules.chat.entity.ChatConversation;
 import com.group4.kaoyan.modules.chat.entity.ChatMessage;
 import com.group4.kaoyan.modules.chat.service.ChatService;
 import com.group4.kaoyan.modules.chat.stream.AiRequestContext;
+import com.group4.kaoyan.modules.chat.stream.ChatQuestionContent;
 import com.group4.kaoyan.modules.chat.stream.PersistentChatLifecycle;
 import com.group4.kaoyan.modules.chat.stream.ChatStreamEvent;
 import com.group4.kaoyan.modules.chat.stream.ChatStreamService;
@@ -110,7 +111,8 @@ public class ChatRealtimeCommandHandler implements RealtimeCommandHandler {
 
         try {
             ChatConversation conversation = chatService.getOrCreate(
-                    context.userId(), conversationId, kbId, content);
+                    context.userId(), conversationId, kbId,
+                    imageTaskId == null ? content : ChatQuestionContent.conversationTitle(askedQuestion));
             String streamId = UUID.randomUUID().toString();
             Map<String, Object> ack = new LinkedHashMap<>();
             ack.put("conversationId", conversation.getId());
